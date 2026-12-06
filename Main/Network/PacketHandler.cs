@@ -290,6 +290,12 @@ public static class PacketHandler
             return;
         }
 
+        if (Plugin.Instance.Network.Server)
+        {
+            // A client-opened popup never reaches the host's own open broadcast; refresh the unlocks here too.
+            Plugin.Instance.Network.Send(BuildHostUnlocksPacket());
+        }
+
         // Find the interactors by scanning the scene rather than via LevelSelectManager.instance.
         // On a client that joined through the mod's networked transition that singleton is NULL (its
         // Awake never ran), which silently broke remote auto-open for the whole life of the feature —
@@ -508,19 +514,37 @@ public static class PacketHandler
 
         foreach (var equippable in PerkManager.instance.allEquippables)
         {
-            if (!equippable.IsUnlocked)
+            var equipment = Equip.Convert(equippable.name);
+            if (equipment == Equipment.Invalid)
             {
                 continue;
             }
 
-            var equipment = Equip.Convert(equippable.name);
-            if (equipment != Equipment.Invalid)
+            if (UnlockedIn(equippable, Equippable.ContentPack.BaseGame))
             {
                 packet.Unlocks.Add(equipment);
+            }
+
+            if (UnlockedIn(equippable, Equippable.ContentPack.DLC_Craaghelm))
+            {
+                packet.CraaghelmUnlocks.Add(equipment);
             }
         }
 
         return packet;
+    }
+
+    private static bool UnlockedIn(Equippable equippable, Equippable.ContentPack pack)
+    {
+        try
+        {
+            return equippable.IsUnlockedInContentPack(pack);
+        }
+        catch (System.Exception)
+        {
+            // A required level the host's install does not have (no DLC).
+            return false;
+        }
     }
 
     private static void HandleHostUnlocks(SteamNetworkingIdentity sender, BasePacket ipacket)
@@ -531,12 +555,20 @@ public static class PacketHandler
         }
 
         var packet = (HostUnlocksPacket)ipacket;
-        HostUnlocks.Session.Clear();
+        HostUnlocks.Reset();
         foreach (var equipment in packet.Unlocks)
         {
             if (equipment != Equipment.Invalid)
             {
                 HostUnlocks.Session.Add(equipment);
+            }
+        }
+
+        foreach (var equipment in packet.CraaghelmUnlocks)
+        {
+            if (equipment != Equipment.Invalid)
+            {
+                HostUnlocks.CraaghelmSession.Add(equipment);
             }
         }
 
