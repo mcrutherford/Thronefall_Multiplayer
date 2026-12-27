@@ -13,6 +13,27 @@ ThronefallMultiplayerContinued 1.2.2), stopped working with Thronefall v2.13. It
 Bemno's fork (1.2.6 to 1.3.9) was developed with the help of Claude (Anthropic), an AI assistant, which wrote much of
 the code and documentation under human direction and in-game testing.
 
+## 1.3.9.3: choosing weapons and perks
+
+All players need this version.
+
+- Your weapon stays the one you picked. Each time somebody changed a perk, the other players' weapons went back to the ones
+  they had in the last level, while the screen still showed the new pick. Opening a level with a saved run gave everyone
+  the host's weapon.
+- The level starts once everyone has pressed Play (or Continue), so nobody is taken along while still choosing. The line at
+  the bottom shows each player's weapon and who is ready. Going back means you are choosing again.
+- With a controller you keep your place in the grid when another player changes something. Before, no button could be
+  reached until the grid was opened again.
+- A player who was still loading when a level was opened gets the screen as soon as they are there.
+- A saved run is only replaced when somebody chose a new run and nobody pressed Continue. A player who joins is offered
+  Continue when the host has a saved run.
+- Opening a level that the host has not unlocked closes the screen again with a message.
+- Start Over in a level: the new weapon counts, and the other players can choose theirs too.
+- The weapon question that appears when no weapon was picked works with a controller, starts at your current weapon and no
+  longer stays open in the level.
+- Looking at the leaderboard no longer closes the screen for the others, and everyone returns to the level's place on the
+  map.
+
 ## 1.3.9.2: gold, movement, day and night, and many smaller fixes
 
 All players need this version. The fixes marked with * are by
