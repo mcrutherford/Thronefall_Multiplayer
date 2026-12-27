@@ -16,6 +16,7 @@ public class SyncLevelDataPacket : BasePacket
     public string Level;
     // The level is being started over: clients must start fresh instead of loading any match save.
     public bool FreshStart;
+    public int EndlessSeed;
     public List<Equipment> Perks = new();
     public List<Player> PlayerData = new();
     
@@ -26,6 +27,7 @@ public class SyncLevelDataPacket : BasePacket
     {
         writer.Write(Level);
         writer.Write(FreshStart);
+        writer.Write(EndlessSeed);
         writer.Write((byte)Perks.Count);
         foreach (var perk in Perks)
         {
@@ -46,6 +48,7 @@ public class SyncLevelDataPacket : BasePacket
         PlayerData.Clear();
         Level = reader.ReadString();
         FreshStart = reader.ReadBoolean();
+        EndlessSeed = reader.ReadInt32();
         
         var perks = reader.ReadByte();
         Perks.Clear();

@@ -66,7 +66,8 @@ public class EnemySpawnerPatch
 	    // EnemySpawner.OnLoad (Awake-time save-load pass) zeroes goldBalanceAtStart and sets
 	    // loadedBalanceFromSave on retry/continue, so both must be read before original.
 	    var loadedBalanceFromSave = Traverse.Create(self).Field<bool>("loadedBalanceFromSave").Value;
-	    var captured = self.goldBalanceAtStart;
+	    // Endless waves bring their own starting gold: the generator overwrites the level's value during original.
+	    var captured = EndlessWavesPatch.IsEndless(self) ? 0 : self.goldBalanceAtStart;
 	    var restored = _loadedBalance;
 	    _loadedBalance = null;
 

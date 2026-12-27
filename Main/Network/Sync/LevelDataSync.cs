@@ -36,7 +36,8 @@ public class LevelDataSync : BaseSync
         var packet = new SyncLevelDataPacket
         {
             Level = SceneTransitionManagerPatch.CurrentScene,
-            FreshStart = _freshLevel != null && _freshLevel == SceneTransitionManagerPatch.CurrentScene
+            FreshStart = _freshLevel != null && _freshLevel == SceneTransitionManagerPatch.CurrentScene,
+            EndlessSeed = EndlessWavesPatch.Seed
         };
         foreach (var player in Plugin.Instance.PlayerManager.GetAllPlayers())
         {
@@ -151,7 +152,12 @@ public class LevelDataSync : BaseSync
             }
 
             Equip.EquipEquipment(Plugin.Instance.PlayerManager.LocalPlayer.Weapon);
-            Plugin.Instance.Network.Send(new RestartLevelPacket { OverwriteSave = packet.OverwriteSave }, true);
+            EndlessWavesPatch.PickSeed();
+            Plugin.Instance.Network.Send(new RestartLevelPacket
+            {
+                OverwriteSave = packet.OverwriteSave,
+                EndlessSeed = EndlessWavesPatch.Seed
+            }, true);
             return;
         }
         
@@ -160,17 +166,22 @@ public class LevelDataSync : BaseSync
             To = packet.To,
             From = packet.From
         };
+        EndlessWavesPatch.PickSeed();
         // The presser chose Continue or Start New in level select; the host must load the same way and
         // must not hand clients the old save when starting over.
         MatchSaveLoadHandler.OverwriteCurrentSave = packet.OverwriteSave;
         _freshLevel = packet.OverwriteSave ? packet.To : null;
         SaveSync.SendSave(packet.To, packet.OverwriteSave);
         Equip.ClearEquipments();
+        var requester = Plugin.Instance.PlayerManager.Get(peer);
         foreach (var perk in packet.Perks)
         {
             if (Equip.Weapons.Contains(perk))
             {
-                _activeRequest.SelectedWeapons[Plugin.Instance.PlayerManager.Get(peer).Id] = perk;
+                if (requester != null)
+                {
+                    _activeRequest.SelectedWeapons[requester.Id] = perk;
+                }
             }
             else
             {
@@ -331,6 +342,7 @@ public class LevelDataSync : BaseSync
 
     private static void HandleSyncPacket(SyncLevelDataPacket packet)
     {
+        EndlessWavesPatch.Seed = packet.EndlessSeed;
         Equip.ClearEquipments();
         foreach (var perk in packet.Perks)
         {
@@ -407,6 +419,7 @@ public class LevelDataSync : BaseSync
                 // Mirror the presser's fresh-vs-continue choice so every peer's save-load pass agrees
                 // (vanilla only ever set it on the machine that clicked the button).
                 MatchSaveLoadHandler.OverwriteCurrentSave = ((RestartLevelPacket)packet).OverwriteSave;
+                EndlessWavesPatch.Seed = ((RestartLevelPacket)packet).EndlessSeed;
                 SceneTransitionManagerPatch.Transition(
                     SceneTransitionManagerPatch.CurrentScene,
                     SceneTransitionManagerPatch.CurrentScene
