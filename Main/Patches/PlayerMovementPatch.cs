@@ -82,6 +82,12 @@ static class PlayerMovementPatch
 		if (!vanillaPlayer)
 		{
 			original(self);
+			// Where MoveScript puts a player who fell through the map.
+			var player = self.GetComponent<PlayerNetworkData>().Player;
+			if (player != null)
+			{
+				Traverse.Create(self).Field<Vector3>("startPosition").Value = player.SpawnLocation;
+			}
 		}
 	}
 
@@ -100,134 +106,124 @@ static class PlayerMovementPatch
 		    PlayerMovement.instance = self;
 	    }
 
-        var hp = Traverse.Create(self).Field<Hp>("hp").Value;
-        var rvoController = Traverse.Create(self).Field<RVOController>("rvoController").Value;
-        var heavyArmorEquipped = Traverse.Create(self).Field<bool>("heavyArmorEquipped").Value;
-        var racingHorseEquipped = Traverse.Create(self).Field<bool>("racingHorseEquipped").Value;
-        
-        var velocity = Traverse.Create(self).Field<Vector3>("velocity");
-        var yVelocity = Traverse.Create(self).Field<float>("yVelocity");
-        var viewTransform = Traverse.Create(self).Field<Transform>("viewTransform");
-        var sprintingToggledOn = Traverse.Create(self).Field<bool>("sprintingToggledOn");
-        var sprinting = Traverse.Create(self).Field<bool>("sprinting");
-        var moving = Traverse.Create(self).Field<bool>("moving");
-        var slowedFor = Traverse.Create(self).Field<float>("slowedFor");
-        var desiredMeshRotation = Traverse.Create(self).Field<Quaternion>("desiredMeshRotation");
-        var controller = Traverse.Create(self).Field<CharacterController>("controller");
-
-        if (viewTransform.Value == null)
+        var fields = Traverse.Create(self);
+        if (fields.Field<Transform>("viewTransform").Value == null)
         {
 	        return;
         }
-        
-        // Normal code
-		var zero = new Vector2(playerNetworkData.SharedData.MoveVertical, playerNetworkData.SharedData.MoveHorizontal);
-		if (LocalGamestate.Instance.PlayerFrozen && playerNetworkData.IsLocal)
-		{
-			zero = Vector2.zero;
-		}
 
-		// Craaghelm's barrage weapon steers the player while it fires (PlayerMovementExt.MoveScript override).
-		if (self is PlayerMovementExt && !LocalGamestate.Instance.PlayerFrozen && Traverse.Create(self).Field<bool>("barrageIntercepted").Value)
-		{
-			zero = Traverse.Create(self).Method("CalculateBarrageInput", zero).GetValue<Vector3>();
-		}
-		
-		var normalized = Vector3.ProjectOnPlane(viewTransform.Value.forward, Vector3.up).normalized;
-		var normalized2 = Vector3.ProjectOnPlane(viewTransform.Value.right, Vector3.up).normalized;
-		velocity.Value = Vector3.zero;
-		velocity.Value += normalized * zero.x;
-		velocity.Value += normalized2 * zero.y;
-		velocity.Value = Vector3.ClampMagnitude(velocity.Value, 1f);
-		var shouldToggleSprint = playerNetworkData.SharedData.SprintToggleButton && !playerNetworkData.PlayerMovementSprintLast;
-		playerNetworkData.PlayerMovementSprintLast = playerNetworkData.SharedData.SprintToggleButton;
-		if (shouldToggleSprint)
+        if (self is PlayerBallMovement)
+        {
+	        MoveBall(self, playerNetworkData);
+	        return;
+        }
+
+        var data = playerNetworkData.SharedData;
+        var input = PlayerInput(playerNetworkData);
+		var sprintingToggledOn = fields.Field<bool>("sprintingToggledOn");
+		if (data.SprintToggleButton && !playerNetworkData.PlayerMovementSprintLast)
 		{
 			sprintingToggledOn.Value = !sprintingToggledOn.Value;
 		}
-		if (sprintingToggledOn.Value && playerNetworkData.SharedData.SprintButton)
+		playerNetworkData.PlayerMovementSprintLast = data.SprintToggleButton;
+		if (sprintingToggledOn.Value && data.SprintButton)
 		{
 			sprintingToggledOn.Value = false;
 		}
-		slowedFor.Value -= Time.deltaTime;
+
+		var hp = fields.Field<Hp>("hp").Value;
+		var sprinting = fields.Field<bool>("sprinting");
+		sprinting.Value = (data.SprintButton || sprintingToggledOn.Value)
+			&& (hp.HpPercentage >= 1f || fields.Field<bool>("canAlwaysSprintEquipped").Value);
+
 		// Slow sources (e.g. the Blood Wand self-slow) call PlayerMovement.Slow locally on the machine they run on,
 		// writing slowedFor. The OWNER derives Slowed from its own slowedFor and the input sync carries it to the
 		// host and other peers; the server also derives it for its own view. NOTE: a slow applied host-side to a
 		// REMOTE pawn does not reach that pawn's owner (input sync never echoes a player's own data back) — that
 		// needs a dedicated packet and is handled with the DamagePlayerWhenEnteringRange rework.
+		var slowedFor = fields.Field<float>("slowedFor");
 		if (Plugin.Instance.Network.Server || playerNetworkData.IsLocal)
 		{
-			playerNetworkData.SharedData.Slowed = slowedFor.Value > 0f;
+			data.Slowed = slowedFor.Value > Time.deltaTime;
 		}
-		sprinting.Value = (playerNetworkData.SharedData.SprintButton || sprintingToggledOn.Value) && hp.HpPercentage >= 1f;
-		velocity.Value *= (sprinting.Value ? self.sprintSpeed : self.speed);
-		velocity.Value *= playerNetworkData.SharedData.Slowed ? Traverse.Create(self).Property<float>("SpeedWhenSlowed").Value : 1f;
-		if (heavyArmorEquipped && DayNightCycle.Instance.CurrentTimestate == DayNightCycle.Timestate.Night)
+		else
 		{
-			velocity.Value *= PerkManager.instance.heavyArmor_SpeedMultiplyer;
+			slowedFor.Value = data.Slowed ? 2f * Time.deltaTime : -1f;
 		}
-		if (racingHorseEquipped)
-		{
-			velocity.Value *= PerkManager.instance.racingHorse_SpeedMultiplyer;
-		}
+
+		// The game's own movement: day and night speeds, the speed while dead, gravity, slows and perks.
+		self.MoveScript(input);
+
 		// Match vanilla: only push velocity into the RVO agent when the controller is enabled. On the overworld
 		// the RVO agent isn't registered with a simulator, and set_velocity NREs otherwise.
+		var velocity = self.Velocity;
+		var rvoController = fields.Field<RVOController>("rvoController").Value;
 		if (rvoController != null && rvoController.enabled)
 		{
-			rvoController.velocity = velocity.Value;
+			rvoController.velocity = velocity;
 		}
-		moving.Value = velocity.Value.sqrMagnitude > 0.1f;
-		if (moving.Value)
+
+		velocity.y = 0f;
+		var moving = velocity.sqrMagnitude > 0.1f;
+		fields.Field<bool>("moving").Value = moving;
+		var desiredMeshRotation = fields.Field<Quaternion>("desiredMeshRotation");
+		if (moving)
 		{
-			desiredMeshRotation.Value = Quaternion.LookRotation(velocity.Value.normalized, Vector3.up);
+			desiredMeshRotation.Value = Quaternion.LookRotation(velocity.normalized, Vector3.up);
 		}
 		if (desiredMeshRotation.Value != self.meshParent.rotation)
 		{
 			self.meshParent.rotation = Quaternion.RotateTowards(self.meshParent.rotation, desiredMeshRotation.Value, self.maxMeshRotationSpeed * Time.deltaTime);
 		}
-		
-		self.meshAnimator.SetBool(Moving, moving.Value);
-		self.meshAnimator.SetBool(Sprinting, sprinting.Value);
-		if (!controller.Value.enabled)
-		{
-			return;
-		}
-		
-		if (controller.Value.isGrounded)
-		{
-			yVelocity.Value = 0f;
-		}
-		else
-		{
-			yVelocity.Value += -9.81f * Time.deltaTime;
-		}
-			
-		velocity.Value += Vector3.up * yVelocity.Value;
-		controller.Value.Move(velocity.Value * Time.deltaTime);
 
-		var yFallThroughMapDetection = Traverse.Create(self).Field<float>("yFallThroughMapDetection");
-		if (!(self.transform.position.y < yFallThroughMapDetection.Value))
+		self.meshAnimator.SetBool(Moving, moving);
+		self.meshAnimator.SetBool(Sprinting, sprinting.Value);
+    }
+
+	private static Vector2 PlayerInput(PlayerNetworkData data)
+	{
+		return LocalGamestate.Instance.PlayerFrozen && data.IsLocal
+			? Vector2.zero
+			: new Vector2(data.SharedData.MoveVertical, data.SharedData.MoveHorizontal);
+	}
+
+	// The bowling challenge has one ball in the level, outside the player object, so every pawn sits in the same ball.
+	// Each machine moves it once per frame with everybody's input together; PositionSync corrects the clients.
+	private static void MoveBall(PlayerMovement self, PlayerNetworkData data)
+	{
+		if (!data.IsLocal)
 		{
 			return;
 		}
-				
-		velocity.Value = Vector3.zero;
-		yVelocity.Value = 0f;
-		self.TeleportTo(
-			Helpers.GetSpawnLocation(
-				Plugin.Instance.PlayerManager.SpawnLocation,
-				playerNetworkData.Player.SpawnID
-			)
-		);
-    }
-	
+
+		var input = Vector2.zero;
+		foreach (var pawn in Plugin.Instance.PlayerManager.GetAllPlayerData())
+		{
+			if (pawn != null)
+			{
+				input += PlayerInput(pawn);
+			}
+		}
+
+		var sprinting = data.SharedData.SprintButton && self.Hp != null && self.Hp.HpPercentage >= 1f;
+		Traverse.Create(self).Field<bool>("sprinting").Value = sprinting;
+		self.MoveScript(Vector2.ClampMagnitude(input, 1f));
+	}
+
 	private static void TeleportTo(On.PlayerMovement.orig_TeleportTo original, PlayerMovement self, Vector3 position)
 	{
-		// On the level-select hub, TelePlayer caches a PlayerMovement reference and teleports it every frame. But
-		// our Awake destroys the vanilla player object and swaps in the networked prefab, so that cached reference
-		// is a destroyed (Unity fake-null) object — calling GetComponent on it NRE-floods the log. Bail out.
+		// On the level-select hub, TelePlayer moves the player to the level they came from. It still holds the vanilla
+		// player object, which our Awake destroyed and replaced, so move our own pawn instead. Every peer does this for
+		// its own pawn.
 		if (self == null)
 		{
+			var local = Plugin.Instance.PlayerManager.LocalPlayer;
+			var pawn = local?.Object != null ? local.Object.GetComponent<PlayerMovement>() : null;
+			if (SceneTransitionManagerPatch.InLevelSelect && pawn != null)
+			{
+				pawn.TeleportTo(Helpers.GetSpawnLocation(position, local.SpawnID));
+			}
+
 			return;
 		}
 

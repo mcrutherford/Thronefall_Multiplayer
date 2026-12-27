@@ -41,11 +41,9 @@ public class PositionSync : BaseTargetSync
 
     protected override bool ShouldUpdate => true;
 
-    private Vector3 CalculatePosition(IdentifierType type, float speed, Vector3 a, Vector3 b)
+    private Vector3 CalculatePosition(IdentifierType type, Vector3 a, Vector3 b)
     {
         var distance = (a - b).magnitude;
-        
-        //var speedModifier = (speed - 10f) / 20f + 10f;
         
         // var ping = Plugin.Instance.PlayerManager.Get(id).Ping;
         // ping = ping < constant.MinPing ? 0 : ping - constant.MinPing;
@@ -53,7 +51,7 @@ public class PositionSync : BaseTargetSync
         // pingModifier = Mathf.Lerp(1f, constant.PingModifier, pingModifier);
         
         var constant = _devianceConstants[type];
-        var maxDistance = constant.MaxDistance;// * speedModifier;
+        var maxDistance = constant.MaxDistance;
         var distanceWeight = (distance - constant.MinDistance) / (maxDistance - constant.MinDistance);
         distanceWeight = Mathf.Clamp(distanceWeight, 0f, 1f);
 
@@ -114,7 +112,7 @@ public class PositionSync : BaseTargetSync
 
     protected override bool Filter(CSteamID peer, IdentifierData id, GameObject target)
     {
-        return id.Type == IdentifierType.Player && Plugin.Instance.PlayerManager.Get(id.Id).SteamID == peer;
+        return id.Type == IdentifierType.Player && Plugin.Instance.PlayerManager.Get(id.Id)?.SteamID == peer;
     }
 
     public override bool CanHandle(BasePacket packet)
@@ -134,23 +132,21 @@ public class PositionSync : BaseTargetSync
         if (sync.Target.Type == IdentifierType.Player)
         {
             var player = target.GetComponent<PlayerNetworkData>();
-            var movement = target.GetComponent<PlayerMovement>();
-            var speed = movement.Sprinting ? movement.sprintSpeed : movement.speed;
-            var heavyArmorEquipped = Traverse.Create(movement).Field<bool>("heavyArmorEquipped");
-            var racingHorseEquipped = Traverse.Create(movement).Field<bool>("racingHorseEquipped");
-            if (heavyArmorEquipped.Value)
+            if (target.TryGetComponent<PlayerBallMovement>(out var ball))
             {
-                speed *= PerkManager.instance.heavyArmor_SpeedMultiplyer;
+                // The pawn follows the level's shared ball, so move the ball. The host's ball is the real one.
+                var body = Traverse.Create(ball).Field<Rigidbody>("rigidbody").Value;
+                if (!Plugin.Instance.Network.Server && body != null)
+                {
+                    body.position += CalculatePosition(IdentifierType.Player, target.transform.position, sync.Position) - target.transform.position;
+                }
+
+                return;
             }
-            if (racingHorseEquipped.Value)
-            {
-                speed *= PerkManager.instance.racingHorse_SpeedMultiplyer;
-            }
-            
+
             player.Player.Controller.enabled = false;
             target.transform.position = CalculatePosition(
                 IdentifierType.Player,
-                speed,
                 target.transform.position,
                 sync.Position
             );
