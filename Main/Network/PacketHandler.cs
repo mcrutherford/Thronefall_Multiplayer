@@ -778,6 +778,12 @@ public static class PacketHandler
         }
         else if (Plugin.Instance.Network.Authenticate(packet.Password))
         {
+            if (!SceneTransitionManagerPatch.InLevelSelect || SceneTransitionManager.instance.SceneTransitionIsRunning)
+            {
+                // Pawns only exist once the level select has loaded. The player asks again every two seconds.
+                return;
+            }
+
             Plugin.Log.LogInfoFiltered("PacketHandler", $"{sender.GetSteamID64()} Authenticated");
             Plugin.Instance.Network.AddPlayer(sender.GetSteamID());
         }

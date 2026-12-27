@@ -199,6 +199,13 @@ public class Network : MonoBehaviour
         SyncManager.OnConnected(id);
         _peers.Add(id);
         _pendingPeers.Remove(id);
+        // Somebody who reconnects would otherwise be in the list twice, and level starts wait for every entry's weapon.
+        var known = Plugin.Instance.PlayerManager.Get(id);
+        if (known != null)
+        {
+            Plugin.Instance.PlayerManager.Remove(known.Id);
+        }
+
         var player = Plugin.Instance.PlayerManager.CreateOrGet(id, Plugin.Instance.PlayerManager.GenerateID());
         player.SpawnID = (byte)(Plugin.Instance.PlayerManager.GetAllPlayers().Max(p => p.SpawnID) + 1);
         Plugin.Instance.PlayerManager.InstantiatePlayer(player, player.SpawnLocation);
@@ -210,13 +217,14 @@ public class Network : MonoBehaviour
         Plugin.Log.LogInfoFiltered("Network", $"Building peer sync");
         foreach (var data in Plugin.Instance.PlayerManager.GetAllPlayers())
         {
-            Plugin.Log.LogInfoFiltered("Network", $" {data.SteamID}:{data.Id} -> {data.Object.transform.position}");
+            var position = data.Object != null ? data.Object.transform.position : data.SpawnLocation;
+            Plugin.Log.LogInfoFiltered("Network", $" {data.SteamID}:{data.Id} -> {position}");
             packet.Players.Add(new PeerListPacket.PlayerData
             {
                 Id = data.Id,
                 SteamId = data.SteamID,
                 SpawnId = data.SpawnID,
-                Position = data.Object.transform.position
+                Position = position
             });
         }
         
@@ -857,6 +865,13 @@ public class Network : MonoBehaviour
             Server = true;
             PacketHandler.AwaitingConnectionApproval = false;
             DlcOwnership.Publish(Lobby);
+            // The other players connect again and get new ids. Entries of those who don't would block level starts.
+            foreach (var other in Plugin.Instance.PlayerManager.GetAllPlayers()
+                         .Where(p => p.Id != Plugin.Instance.PlayerManager.LocalId).ToArray())
+            {
+                Plugin.Instance.PlayerManager.Remove(other.Id);
+            }
+
             // Every dawn the old host sent its match save; keep it so the run continues from the last dawn.
             SaveSync.AdoptHostSaves();
             UIManager.CreateMessageDialog("You are now the host",
