@@ -5,12 +5,19 @@ Co-op multiplayer for Thronefall over Steam lobbies, kept working on the current
 This continues a chain of community forks. All credit for the mod itself goes to
 **Rikhardur Bjarni Einarsson (BadWolf)**, author of the original
 [MunWolf/thronefall_multiplayer](https://github.com/MunWolf/thronefall_multiplayer), who invited anyone to
-fork and release their own version as long as they give credit. The previous fork,
+fork and release their own version as long as they give credit. This repository continues from
+[Bemno/Thronefall_Multiplayer](https://github.com/Bemno/Thronefall_Multiplayer) 1.3.9. The fork before that,
 [Bwarhness/thronefall_multiplayer](https://github.com/Bwarhness/thronefall_multiplayer) (released on Thunderstore as
 ThronefallMultiplayerContinued 1.2.2), stopped working with Thronefall v2.13. Its full history is kept in this repository.
 
-This fork was developed with the help of Claude (Anthropic), an AI assistant, which wrote much of the code
-and documentation under human direction and in-game testing.
+Bemno's fork (1.2.6 to 1.3.9) was developed with the help of Claude (Anthropic), an AI assistant, which wrote much of
+the code and documentation under human direction and in-game testing.
+
+## 1.3.9.1: update check for this fork
+
+- The mod looks for new versions on this repository's Releases page instead of Bemno's. Nothing else changed since 1.3.9.
+- Versions from this fork have a fourth number (1.3.9.1 is Bemno's 1.3.9 plus this fork's changes), so the two are never
+  mistaken for each other. All players still need the same version.
 
 ## 1.3.9: tutorial unit command step
 
@@ -150,6 +157,9 @@ Copy the game DLLs listed in `setup.ps1` (plus `PackageTools`, `Drawing`, `Unity
 `Unity.RenderPipelines.Core.Runtime`) from `Thronefall_Data/Managed` into `lib/`, and `BepInEx/plugins/MMHOOK/MMHOOK_Assembly-CSharp.dll`
 from a game folder where BepInEx has run once. Then `dotnet build Main/ThronefallMP.csproj -c Release`.
 The game's own DLLs are not part of this repository.
+
+On Linux, `./build.sh` does all of this in a .NET container (Docker), using the DLLs of the installed game; BepInEx must
+have run once. `./build.sh --install` also copies the result into the game.
 
 `installer/build-installer.ps1 -Game <Thronefall folder>` packs BepInEx from that game folder and the built DLL into
 `dist/Thronefall-Multiplayer-Installer.exe` (uses IExpress, built into Windows).

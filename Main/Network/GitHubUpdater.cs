@@ -12,7 +12,7 @@ namespace ThronefallMP.Network;
 // Checks the GitHub releases of this fork once per start and offers to install a newer DLL from the title screen.
 public class GitHubUpdater : MonoBehaviour
 {
-    private const string LatestReleaseUrl = "https://api.github.com/repos/Bemno/Thronefall_Multiplayer/releases/latest";
+    private const string LatestReleaseUrl = "https://api.github.com/repos/mcrutherford/Thronefall_Multiplayer/releases/latest";
     private const string DllAssetName = "com.badwolf.thronefall_mp.dll";
 
     [Serializable]
