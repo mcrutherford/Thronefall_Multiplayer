@@ -120,21 +120,7 @@ static class PlayerMovementPatch
 
         var data = playerNetworkData.SharedData;
         var input = PlayerInput(playerNetworkData);
-		var sprintingToggledOn = fields.Field<bool>("sprintingToggledOn");
-		if (data.SprintToggleButton && !playerNetworkData.PlayerMovementSprintLast)
-		{
-			sprintingToggledOn.Value = !sprintingToggledOn.Value;
-		}
-		playerNetworkData.PlayerMovementSprintLast = data.SprintToggleButton;
-		if (sprintingToggledOn.Value && data.SprintButton)
-		{
-			sprintingToggledOn.Value = false;
-		}
-
-		var hp = fields.Field<Hp>("hp").Value;
-		var sprinting = fields.Field<bool>("sprinting");
-		sprinting.Value = (data.SprintButton || sprintingToggledOn.Value)
-			&& (hp.HpPercentage >= 1f || fields.Field<bool>("canAlwaysSprintEquipped").Value);
+		var sprinting = UpdateSprinting(self, playerNetworkData);
 
 		// Slow sources (e.g. the Blood Wand self-slow) call PlayerMovement.Slow locally on the machine they run on,
 		// writing slowedFor. The OWNER derives Slowed from its own slowedFor and the input sync carries it to the
@@ -177,8 +163,30 @@ static class PlayerMovementPatch
 		}
 
 		self.meshAnimator.SetBool(Moving, moving);
-		self.meshAnimator.SetBool(Sprinting, sprinting.Value);
+		self.meshAnimator.SetBool(Sprinting, sprinting);
     }
+
+	private static bool UpdateSprinting(PlayerMovement self, PlayerNetworkData playerData)
+	{
+		var fields = Traverse.Create(self);
+		var data = playerData.SharedData;
+		var sprintingToggledOn = fields.Field<bool>("sprintingToggledOn");
+		if (data.SprintToggleButton && !playerData.PlayerMovementSprintLast)
+		{
+			sprintingToggledOn.Value = !sprintingToggledOn.Value;
+		}
+		playerData.PlayerMovementSprintLast = data.SprintToggleButton;
+		if (sprintingToggledOn.Value && data.SprintButton)
+		{
+			sprintingToggledOn.Value = false;
+		}
+
+		var hp = fields.Field<Hp>("hp").Value;
+		var sprinting = (data.SprintButton || sprintingToggledOn.Value)
+			&& (hp.HpPercentage >= 1f || fields.Field<bool>("canAlwaysSprintEquipped").Value);
+		fields.Field<bool>("sprinting").Value = sprinting;
+		return sprinting;
+	}
 
 	private static Vector2 PlayerInput(PlayerNetworkData data)
 	{
@@ -205,8 +213,7 @@ static class PlayerMovementPatch
 			}
 		}
 
-		var sprinting = data.SharedData.SprintButton && self.Hp != null && self.Hp.HpPercentage >= 1f;
-		Traverse.Create(self).Field<bool>("sprinting").Value = sprinting;
+		UpdateSprinting(self, data);
 		self.MoveScript(Vector2.ClampMagnitude(input, 1f));
 	}
 

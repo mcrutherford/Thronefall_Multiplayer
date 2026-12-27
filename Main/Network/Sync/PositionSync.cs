@@ -134,9 +134,11 @@ public class PositionSync : BaseTargetSync
             var player = target.GetComponent<PlayerNetworkData>();
             if (target.TryGetComponent<PlayerBallMovement>(out var ball))
             {
-                // The pawn follows the level's shared ball, so move the ball. The host's ball is the real one.
+                // The pawn follows the level's shared ball, so move the ball. The host's ball is the real one. Every
+                // pawn reports the same ball, so correct it once per update: with the host's own pawn.
                 var body = Traverse.Create(ball).Field<Rigidbody>("rigidbody").Value;
-                if (!Plugin.Instance.Network.Server && body != null)
+                if (!Plugin.Instance.Network.Server && body != null &&
+                    player.Player?.SteamID == Plugin.Instance.Network.Owner)
                 {
                     body.position += CalculatePosition(IdentifierType.Player, target.transform.position, sync.Position) - target.transform.position;
                 }
