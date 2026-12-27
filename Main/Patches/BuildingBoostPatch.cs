@@ -44,6 +44,10 @@ internal static class BuildingBoostPatch
         {
             if (!slot.IsBoostAvailable)
             {
+                // Somebody else boosted it first. The sender already spent its cores locally; the answer undoes that.
+                var id = new SteamNetworkingIdentity();
+                id.SetSteamID(sender);
+                network.SendSingle(packet, id);
                 return;
             }
 

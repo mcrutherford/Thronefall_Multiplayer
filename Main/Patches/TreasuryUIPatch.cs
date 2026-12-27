@@ -91,6 +91,6 @@ public class TreasuryUIPatch
 	    }
 
 	    // Safety net (and covers the brief window before a local player exists): always show the shared balance.
-	    displayText.Value.text = $"<sprite name=\"coin\">{GlobalData.Balance}";
+	    displayText.Value.text = Traverse.Create(self).Field<string>("coinTextPrefix").Value + GlobalData.Balance;
     }
 }

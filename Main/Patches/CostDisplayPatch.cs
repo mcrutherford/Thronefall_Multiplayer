@@ -1,8 +1,5 @@
 ﻿using System.Collections.Generic;
 using HarmonyLib;
-using ThronefallMP.Components;
-using ThronefallMP.Network.Packets.Game;
-using UnityEngine;
 
 namespace ThronefallMP.Patches;
 
@@ -14,54 +11,69 @@ public class CostDisplayPatch
         On.CostDisplay.CancelFill += CancelFill;
     }
 
+    // Craaghelm charges some buildings and boosts in energy cores; their slots then hold cores instead of coins.
+    private static bool PaysWithEnergyCores(CostDisplay self)
+    {
+        return self.coinPrefab is EnergyCore;
+    }
+
+    private static int GetBalance(CostDisplay self)
+    {
+        return PaysWithEnergyCores(self) ? GlobalData.EnergyCores : GlobalData.Balance;
+    }
+
+    private static void Refund(CostDisplay self, int amount)
+    {
+        if (PaysWithEnergyCores(self))
+        {
+            GlobalData.EnergyCores += amount;
+        }
+        else
+        {
+            GlobalData.Balance += amount;
+        }
+    }
+
+    // Another player spent the shared money while we were filling the slots: give back what is no longer there.
     private static void Deny(On.CostDisplay.orig_Deny original, CostDisplay self)
     {
-        var currentlyActiveCoinslots = Traverse.Create(self).Field<List<Coinslot>>("currentlyActiveCoinslots");
-        var currentlyFilledCoins = Traverse.Create(self).Field<int>("currentlyFilledCoins");
-        if (GlobalData.Balance < 0 && currentlyActiveCoinslots.Value.Count > 0)
+        var slots = Traverse.Create(self).Field<List<Coinslot>>("currentlyActiveCoinslots").Value;
+        var filled = Traverse.Create(self).Field<int>("currentlyFilledCoins");
+        if (GetBalance(self) < 0 && filled.Value < slots.Count)
         {
-            currentlyActiveCoinslots.Value[currentlyFilledCoins.Value].SetEmpty();
+            slots[filled.Value].SetEmpty();
         }
-        
-        while (GlobalData.Balance < 0 && currentlyFilledCoins.Value > 0)
+
+        while (GetBalance(self) < 0 && filled.Value > 0 && filled.Value <= slots.Count)
         {
             // Maybe spawn coins here for flavour?
-            currentlyFilledCoins.Value -= 1;
-            currentlyActiveCoinslots.Value[currentlyFilledCoins.Value].SetEmpty();
-            GlobalData.Balance += 1;
+            filled.Value -= 1;
+            slots[filled.Value].SetEmpty();
+            Refund(self, 1);
         }
-        
-        original(self);
+
+        if (filled.Value < slots.Count)
+        {
+            original(self);
+        }
     }
-    
+
     private static void CancelFill(On.CostDisplay.orig_CancelFill original, CostDisplay self, PlayerInteraction player)
     {
         var count = 0;
-        var activeSlots = Traverse.Create(self).Field<List<Coinslot>>("currentlyActiveCoinslots");
-        foreach (var slot in activeSlots.Value)
+        foreach (var slot in Traverse.Create(self).Field<List<Coinslot>>("currentlyActiveCoinslots").Value)
         {
             if (slot.isFull)
             {
-                // We only spawn this locally as we will get a balance packet anyway.
-                Object.Instantiate(BuildSlotPatch.CoinPrefab, slot.transform.position, slot.transform.rotation)
-                    .GetComponent<Coin>().SetTarget(player);
                 ++count;
             }
-            
-            slot.SetEmpty();
         }
 
-        // Since we can't pick up the coins just give the balance straight away.
+        // The coins that fly back only count on the server, so clients take the refund straight away.
+        original(self, player);
         if (!Plugin.Instance.Network.Server)
         {
-            GlobalData.Balance += count;
+            Refund(self, count);
         }
-        
-        var currentlyFilledCoins = Traverse.Create(self).Field<int>("currentlyFilledCoins");
-        var denied = Traverse.Create(self).Field<bool>("denied");
-        ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.CoinFillCancel);
-        currentlyFilledCoins.Value = 0;
-        CostDisplay.currentlyFilledCoinsFromLastActiveDisplay = 0;
-        denied.Value = false;
     }
 }
