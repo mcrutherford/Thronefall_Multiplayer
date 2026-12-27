@@ -23,6 +23,7 @@ public class PlayerNetworkData : MonoBehaviour
         public bool SelectAllMelee;
         public bool SelectAllRanged;
         public bool SelectAllHeroes;
+        public bool SmartCommandButton;
 
         public void Set(Shared a)
         {
@@ -39,6 +40,7 @@ public class PlayerNetworkData : MonoBehaviour
             SelectAllMelee = a.SelectAllMelee;
             SelectAllRanged = a.SelectAllRanged;
             SelectAllHeroes = a.SelectAllHeroes;
+            SmartCommandButton = a.SmartCommandButton;
         }
 
         public bool Compare(Shared b)
@@ -55,7 +57,8 @@ public class PlayerNetworkData : MonoBehaviour
                 && SelectAllArmy == b.SelectAllArmy
                 && SelectAllMelee == b.SelectAllMelee
                 && SelectAllRanged == b.SelectAllRanged
-                && SelectAllHeroes == b.SelectAllHeroes;
+                && SelectAllHeroes == b.SelectAllHeroes
+                && SmartCommandButton == b.SmartCommandButton;
         }
     }
     
@@ -76,6 +79,8 @@ public class PlayerNetworkData : MonoBehaviour
     public bool SelectAllMeleeLast { get; set; }
     public bool SelectAllRangedLast { get; set; }
     public bool SelectAllHeroesLast { get; set; }
+    // "Command Units Toggle" keeps the command button pressed until it is used again or the units are placed.
+    public bool CommandUnitsToggledOn { get; set; }
 
     private void Update()
     {
@@ -88,12 +93,32 @@ public class PlayerNetworkData : MonoBehaviour
         var input = ReInput.players.GetPlayer(0);
         SharedData.MoveHorizontal = frozen ? 0f : input.GetAxis("Move Horizontal");
         SharedData.MoveVertical = frozen ? 0f : input.GetAxis("Move Vertical");
+        if (!frozen && input.GetButton("Move Towards Mouse"))
+        {
+            var direction = Vector2.ClampMagnitude(
+                (Vector2)Input.mousePosition - new Vector2(Screen.width / 2f, Screen.height / 2f), 1f);
+            SharedData.MoveHorizontal = direction.x;
+            SharedData.MoveVertical = direction.y;
+        }
+
         SharedData.SprintToggleButton = !frozen && input.GetButton("Sprint Toggle");
         SharedData.SprintButton = !frozen && input.GetButton("Sprint");
         SharedData.InteractButton = !frozen && input.GetButton("Interact");
         SharedData.CallNightButton = !frozen && input.GetButton("Call Night");
         SharedData.CallNightFill = frozen ? 0f : Traverse.Create(NightCall.instance).Field<float>("currentFill").Value;
-        SharedData.CommandUnitsButton = !frozen && input.GetButton("Command Units");
+        if (!frozen && input.GetButtonDown("Command Units Toggle"))
+        {
+            CommandUnitsToggledOn = !CommandUnitsToggledOn;
+        }
+
+        var commandButton = input.GetButton("Command Units");
+        if (commandButton)
+        {
+            CommandUnitsToggledOn = false;
+        }
+
+        SharedData.SmartCommandButton = !frozen && input.GetButton("Smart Command Units");
+        SharedData.CommandUnitsButton = !frozen && (commandButton || SharedData.SmartCommandButton || CommandUnitsToggledOn);
         // Group-select hotkeys (1/2/3/4). Held state rather than GetButtonDown: the input sync sends
         // state changes, and the receiving side edge-detects via the *Last fields.
         SharedData.SelectAllArmy = !frozen && input.GetButton("Select All Army");

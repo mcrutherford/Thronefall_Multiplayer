@@ -21,7 +21,7 @@ public class CommandAddPacket : BasePacket
     public override void Send(Buffer writer)
     {
         writer.Write(Player);
-        writer.Write((byte)Units.Count);
+        writer.Write((ushort)Units.Count);
         foreach (var unit in Units)
         {
             writer.Write(unit);
@@ -31,7 +31,7 @@ public class CommandAddPacket : BasePacket
     public override void Receive(Buffer reader)
     {
         Player = reader.ReadUInt16();
-        var count = reader.ReadByte();
+        var count = reader.ReadUInt16();
         Units.Clear();
         for (var i = 0; i < count; ++i)
         {

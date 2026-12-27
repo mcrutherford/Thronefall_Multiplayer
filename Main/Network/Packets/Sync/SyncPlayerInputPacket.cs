@@ -30,6 +30,7 @@ public class SyncPlayerInputPacket : BasePacket
         writer.Write(Data.SelectAllMelee);
         writer.Write(Data.SelectAllRanged);
         writer.Write(Data.SelectAllHeroes);
+        writer.Write(Data.SmartCommandButton);
     }
 
     public override void Receive(Buffer reader)
@@ -47,5 +48,6 @@ public class SyncPlayerInputPacket : BasePacket
         Data.SelectAllMelee = reader.ReadBoolean();
         Data.SelectAllRanged = reader.ReadBoolean();
         Data.SelectAllHeroes = reader.ReadBoolean();
+        Data.SmartCommandButton = reader.ReadBoolean();
     }
 }

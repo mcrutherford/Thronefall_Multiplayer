@@ -675,13 +675,18 @@ public static class PacketHandler
     {
         var packet = (CommandPlacePacket)ipacket;
         var player = Plugin.Instance.PlayerManager.Get(packet.Player);
-        if (player.Object == null)
+        if (player?.Object == null)
         {
             return;
         }
         
         var command = player.Object.GetComponent<CommandUnits>();
         CommandUnitsPatch.EmitWaypoint(command, packet.Units.Count > 0);
+        if (player.Data != null)
+        {
+            player.Data.CommandUnitsToggledOn = false;
+        }
+
         foreach (var unit in packet.Units)
         {
             var component = unit.Unit.Get()?.GetComponent<PathfindMovementPlayerunit>();
