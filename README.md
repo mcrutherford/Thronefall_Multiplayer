@@ -13,6 +13,50 @@ ThronefallMultiplayerContinued 1.2.2), stopped working with Thronefall v2.13. It
 Bemno's fork (1.2.6 to 1.3.9) was developed with the help of Claude (Anthropic), an AI assistant, which wrote much of
 the code and documentation under human direction and in-game testing.
 
+## 1.3.9.2: gold, movement, day and night, and many smaller fixes
+
+All players need this version. The fixes marked with * are by
+[daniilvaino](https://github.com/daniilvaino), from the pull requests on Bemno's repository.
+
+**Gold and energy cores**
+- Retry Day no longer loses the gold that was still flying to the players when the day was saved.*
+- Dusk ran twice per night. Interest was paid double, and temple bonuses were added twice but removed once.
+- Letting go of a building that costs energy cores gives cores back instead of gold.
+- A building is paid for before it is confirmed, so an error while building no longer makes it free.
+- The endless challenge in Totend starts with 20 gold instead of 43.
+
+**Players**
+- Everyone walks at the game's own speed. By day players were about 30% too slow.
+- The always-sprint perk, falling and the speed while knocked out work like in singleplayer.
+- Every player gets their own weapon, for all weapons.* Weapon effects and perks act on the player who has them*, and
+  this now includes Risk Taker, Healing Gold, health regeneration, Dwarven Tech, Weapon Savvy, Absolute Order, Tower
+  Order and Commander.
+- Back on the map, everyone stands at the level they came from.
+
+**Nights and enemies**
+- Boss nights no longer get stuck or end in an instant win.* Totend's last boss and Freifort's reverse siege are
+  synced*, and so are the waves the Scrapper and the Construct Colossus call in.
+- Durststein Speedrun's night starts, and the nights of Freifort and Wildbach that have a time limit end on time.
+- One failing object no longer cancels the rest of a dawn, including its income.
+- The endless challenge has the same waves for everyone.
+
+**Units and buildings**
+- Units: the command toggle, the "smart" command key and calling all units of a barracks work. Flying units are placed
+  correctly.
+- The upgrade outline is refreshed after another player builds.* Free buildings placed by a level are free for
+  everyone, and an open upgrade choice no longer blocks Interact.*
+- The Dwarven Bridge can be switched for everyone.*
+
+**Sessions**
+- Clients use the host's save when a level starts and on Retry Last Day.*
+- A short connection drop no longer removes a player. When the host leaves, the others connect to the new host.
+- A level change is no longer lost on a computer that is still loading the previous level.
+- Chat: messages over 60 characters, accents and other alphabets, and keys that can be changed.*
+- Lobby passwords are no longer written to the log.
+
+Not covered: control groups, the Eternal Trials, and a few effects that only look at the host's own player. Joining is
+only possible in level select.
+
 ## 1.3.9.1: update check for this fork
 
 - The mod looks for new versions on this repository's Releases page instead of Bemno's. Nothing else changed since 1.3.9.
@@ -98,8 +142,7 @@ Craaghelm maps is untested. The same build works with and without the DLC.
   in groups and the old numbering put purchases on the wrong building.
 - Fixes for errors with the Craaghelm player rig and the barrage weapon's steering.
 
-Known gaps: boss phase changes and randomness, energy objects charged at certain waves, and both ends of tunnels
-may not be synced yet.
+Known gaps: boss phase changes and randomness, and both ends of tunnels may not be synced yet.
 
 ## Changes since 1.2.2 (up to 1.2.6)
 
