@@ -119,6 +119,12 @@ public class LevelDataSync : BaseSync
             return;
         }
 
+        if (packet.To == packet.From && SceneTransitionManager.instance.SceneTransitionIsRunning)
+        {
+            // Two players pressed Retry at the same time; the level is already loading.
+            return;
+        }
+
         if (DlcOwnership.BlockTransition(packet.To))
         {
             return;
@@ -343,6 +349,7 @@ public class LevelDataSync : BaseSync
     private static void HandleSyncPacket(SyncLevelDataPacket packet)
     {
         EndlessWavesPatch.Seed = packet.EndlessSeed;
+        SceneTransitionManagerPatch.HostIsAt(packet.Level);
         Equip.ClearEquipments();
         foreach (var perk in packet.Perks)
         {

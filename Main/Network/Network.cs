@@ -404,6 +404,7 @@ public class Network : MonoBehaviour
     public void Local()
     {
         CloseLobby();
+        SceneTransitionManagerPatch.ForgetPending();
         PartnerProgress.Restore();
         
         Plugin.Log.LogInfoFiltered("Network", "Switched to Local");

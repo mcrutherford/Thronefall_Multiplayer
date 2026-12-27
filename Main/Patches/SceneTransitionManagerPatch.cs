@@ -80,6 +80,22 @@ public static class SceneTransitionManagerPatch
         }
     }
 
+    // Drops level changes that still wait for the current one, e.g. after leaving the session.
+    public static void ForgetPending()
+    {
+        _queuedTransition = null;
+        _deferredUntilSaved = null;
+    }
+
+    // The host is at this level: forget a change to another one that it has since left again.
+    public static void HostIsAt(string level)
+    {
+        if (_queuedTransition.HasValue && _queuedTransition.Value.to != level)
+        {
+            _queuedTransition = null;
+        }
+    }
+
     public static void Transition(string to, string from)
     {
         if (WaitingForAfterMatchSave)
