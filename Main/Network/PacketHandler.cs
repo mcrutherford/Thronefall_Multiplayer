@@ -803,6 +803,11 @@ public static class PacketHandler
             
         UIManager.LobbyListPanel.CloseConnectingDialog();
         UIManager.CreateMessageDialog("Disconnected", message);
+        if (!Plugin.Instance.Network.Server)
+        {
+            // Leave the lobby and get an own pawn back; otherwise we stay a client without a host.
+            Plugin.Instance.Network.Local();
+        }
     }
 
     private static void HandleBuildOrUpgrade(SteamNetworkingIdentity sender, BasePacket ipacket)

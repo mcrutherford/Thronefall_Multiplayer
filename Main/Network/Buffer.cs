@@ -178,7 +178,7 @@ public class Buffer
             return;
         }
         
-        var output = Encoding.ASCII.GetBytes(value);
+        var output = Encoding.UTF8.GetBytes(value);
         Write((ushort)output.Length);
         EnsureSize(output.Length);
         output.CopyTo(Data, WriteHead);
@@ -462,7 +462,7 @@ public class Buffer
             return "";
         }
         
-        var output = Encoding.ASCII.GetString(Data, ReadHead, size);
+        var output = Encoding.UTF8.GetString(Data, ReadHead, size);
         ReadHead += size;
         return output;
     }

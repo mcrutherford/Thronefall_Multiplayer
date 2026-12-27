@@ -55,7 +55,6 @@ public class Network : MonoBehaviour
     private readonly IntPtr[] _messages = new IntPtr[MaxMessages];
     private List<(int priority, ChatMessageHandler handler)> _messageHandlers = new();
 
-    public int MaxPlayers { get; set; }
     public bool Authority => Server || !Online;
     public bool Server { get; private set; }
     public bool Online { get; private set; }
@@ -173,7 +172,7 @@ public class Network : MonoBehaviour
     
     public void SendServerMessage(string message)
     {
-        if (!Lobby.IsValid() && Server)
+        if (!Lobby.IsValid() || !Server)
         {
             return;
         }
@@ -192,8 +191,6 @@ public class Network : MonoBehaviour
     
     public bool Authenticate(string password)
     {
-        Plugin.Log.LogInfoFiltered("Network", $"Comparing {password} with {_password}");
-        
         return string.IsNullOrEmpty(_password) || _password == password;
     }
 
@@ -267,6 +264,16 @@ public class Network : MonoBehaviour
     private void OnSessionFailed(SteamNetworkingMessagesSessionFailed_t failed)
     {
         var id = failed.m_info.m_identityRemote.GetSteamID();
+        if (Online && _peers.Contains(id) && IsLobbyMember(id))
+        {
+            // The connection broke but the player has not left the lobby. The next message restarts the session
+            // (AutoRestartBrokenSession), so keep the peer and send it the full state again. Whoever is really gone
+            // leaves the lobby and is removed then.
+            Plugin.Log.LogWarning($"Connection to {id.m_SteamID} was interrupted, trying again");
+            SyncManager.OnConnected(id);
+            return;
+        }
+
         _peers.Remove(id);
         if (!Server && Online && id == Owner && Lobby.IsValid())
         {
@@ -378,7 +385,8 @@ public class Network : MonoBehaviour
             }
             
             _peers.Clear();
-            Lobby.Clear();
+            // Lobby.Clear() would only clear a copy: CSteamID is a struct.
+            Lobby = CSteamID.Nil;
         }
 
         _password = null;
@@ -709,6 +717,7 @@ public class Network : MonoBehaviour
         {
             UIManager.LobbyListPanel.CloseConnectingDialog();
             Plugin.Log.LogInfoFiltered("Network", "IO error encountered");
+            Local();
             return;
         }
         
@@ -736,7 +745,12 @@ public class Network : MonoBehaviour
                     _password = password;
                     Connect(id, _password);
                 },
-                CloseLobby
+                () =>
+                {
+                    // Steam already counts us as a member of this lobby.
+                    SteamMatchmaking.LeaveLobby(id);
+                    Local();
+                }
             );
         }
         else
@@ -748,12 +762,6 @@ public class Network : MonoBehaviour
     private void OnSessionRequest(SteamNetworkingMessagesSessionRequest_t request)
     {
         Plugin.Log.LogInfoFiltered("Network", $"Received session request {request.m_identityRemote.GetSteamID().m_SteamID}");
-        if (_peers.Count < MaxPlayers)
-        {
-            Plugin.Log.LogInfoFiltered("Network", $"Server Full");
-            return;
-        }
-
         var id = request.m_identityRemote.GetSteamID();
         if (_peers.Contains(id))
         {
@@ -869,7 +877,7 @@ public class Network : MonoBehaviour
         {
             // Connect to new host.
             HandleMessage("Server", $"Host disconnected migrating server to {SteamFriends.GetFriendPersonaName(Owner)}");
-            Connect(Owner, _password);
+            Connect(Lobby, _password);
         }
 
         OnOwnerChanged?.Invoke(Owner);
