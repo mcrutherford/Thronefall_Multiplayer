@@ -15,19 +15,30 @@ public static class CommandUnitsPatch
     public static void Apply()
     {
         On.CommandUnits.Awake += Awake;
+        On.CommandUnits.OnUnitAdd += OnUnitAdd;
         On.CommandUnits.Update += Update;
         On.CommandUnits.PlaceCommandedUnitsAndCalculateTargetPositions += PlaceCommandedUnitsAndCalculateTargetPositions;
         On.CommandUnits.MakeUnitsInBufferHoldPosition += MakeUnitsInBufferHoldPosition;
     }
 
     // Vanilla code that reads the singleton (the unit type icons, among others) means the player at this machine, not
-    // whichever pawn woke up last.
+    // whichever pawn woke up last, and never the vanilla player, which the mod replaces.
     private static void Awake(On.CommandUnits.orig_Awake original, CommandUnits self)
     {
         var data = self.GetComponent<PlayerNetworkData>();
-        if (data == null || data.IsLocal)
+        if (data != null && data.IsLocal)
         {
             original(self);
+        }
+    }
+
+    // The mod adds units itself, on the host's word. What is left are the scripts that clear a platform: they add the
+    // units and place them right away on every machine. Clients cannot place, so the units stayed selected there.
+    private static void OnUnitAdd(On.CommandUnits.orig_OnUnitAdd original, CommandUnits self, TaggedObject _t, bool _smartCommand)
+    {
+        if (Plugin.Instance.Network.Server)
+        {
+            original(self, _t, _smartCommand);
         }
     }
 
@@ -555,9 +566,8 @@ public static class CommandUnitsPatch
     
     public static void PlaceUnit(CommandUnits self, PathfindMovementPlayerunit unit, Vector3 home)
     {
-        // Scripts that clear a platform or lift hand the units to the local player of each machine, so on another
-        // peer the unit can be in a different player's list than in the packet's. OnUnitRemove undoes the bonuses of
-        // being commanded, so it has to run once for each list the unit is in.
+        // Scripts that clear a platform or lift hand the units to the host's player, also when somebody else commands
+        // them. OnUnitRemove undoes the bonuses of being commanded, so it has to run once for each list the unit is in.
         foreach (var player in Plugin.Instance.PlayerManager.GetAllPlayers())
         {
             var command = player.Object != null ? player.Object.GetComponent<CommandUnits>() : null;
