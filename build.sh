@@ -9,7 +9,7 @@
 # it to exist. LighterPatcher trims it to the hooks the installed mods use and keeps the full one as .backup; at launch it
 # trims again from that when a mod needs other hooks, so the full one is right to build against.
 #
-# Set THRONEFALL_DIR if the game is somewhere else.
+# Set THRONEFALL_DIR if the game is somewhere else, and BUILD_CPUS to limit the build to that many cores.
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,7 +39,7 @@ out="$repo/bin/Release"
 mkdir -p "$out" "$cache"
 
 # label=disable: SELinux would otherwise block the mounts, and relabelling the game folder is not ours to do.
-docker run --rm --security-opt label=disable --user "$(id -u):$(id -g)" \
+docker run --rm --cpus="${BUILD_CPUS:-0}" --security-opt label=disable --user "$(id -u):$(id -g)" \
     -e HOME=/tmp/home -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_NOLOGO=1 -e NUGET_PACKAGES=/nuget \
     -v "$repo:/repo:ro" -v "$managed:/game:ro" -v "$mmhook:/mmhook.dll:ro" -v "$cache:/nuget" -v "$out:/out" \
     "$image" bash -euc '
