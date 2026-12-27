@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using ThronefallMP.Components;
 using ThronefallMP.Network.Packets.Game;
@@ -110,10 +111,21 @@ public class EnemySpawnerPatch
 	    }
     }
 
+    private static bool IsAliveEnemy(GameObject enemy)
+    {
+	    var hp = enemy.GetComponent<Hp>();
+	    return enemy.activeInHierarchy && hp != null && hp.HpValue > 0f;
+    }
+
     private static void OnStartOfTheDay(On.EnemySpawner.orig_OnStartOfTheDay original, EnemySpawner self)
     {
-	    Identifier.Clear(IdentifierType.Enemy);
-	    _nextEnemyId = 0;
+	    // Enemies that outlive a night with a time limit keep their ids, or they would stop being synced and new
+	    // enemies would get the same ids.
+	    if (!Identifier.GetGameObjects(IdentifierType.Enemy).Any(IsAliveEnemy))
+	    {
+		    Identifier.Clear(IdentifierType.Enemy);
+		    _nextEnemyId = 0;
+	    }
 
 	    var treasureHunterActive = Traverse.Create(self).Field<bool>("treasureHunterActive");
 	    var old = treasureHunterActive.Value;

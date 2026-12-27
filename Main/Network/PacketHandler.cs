@@ -178,11 +178,20 @@ public static class PacketHandler
         
         if (packet.Timestate == DayNightCycle.Timestate.Night)
         {
+            // Nobody asked before an automatic night: close an upgrade choice that is still open, like vanilla.
+            var choices = ChoiceManager.instance;
+            if (DayNightCycle.Instance.AutomatedDaytime && choices != null && choices.ChoiceCoroutineRunning &&
+                choices.ChoiceCoroutineWaiting)
+            {
+                choices.CancelChoice();
+                UIFrameManager.instance.CloseAllFrames();
+            }
+
             NightCallPatch.TriggerNightFall();
         }
         else
         {
-            if (TagManager.instance != null && EnemySpawner.instance != null)
+            if (!packet.TimedOut && TagManager.instance != null && EnemySpawner.instance != null)
             {
                 EnemySpawner.instance.StopSpawnAfterWaveAndReset();
                 foreach (var enemy in Identifier.GetGameObjects(IdentifierType.Enemy))

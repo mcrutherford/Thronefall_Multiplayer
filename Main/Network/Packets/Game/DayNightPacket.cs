@@ -8,6 +8,8 @@ public class DayNightPacket : BasePacket
 
     public DayNightCycle.Timestate Timestate;
     public float NightLength;
+    // The night's time limit ran out: the enemies still alive stay on the map instead of being removed.
+    public bool TimedOut;
 
     public override PacketId TypeID => PacketID;
     public override Channel Channel => Channel.Game;
@@ -18,6 +20,7 @@ public class DayNightPacket : BasePacket
         if (Timestate == DayNightCycle.Timestate.Day)
         {
             writer.Write(NightLength);
+            writer.Write(TimedOut);
         }
     }
 
@@ -27,6 +30,7 @@ public class DayNightPacket : BasePacket
         if (Timestate == DayNightCycle.Timestate.Day)
         {
             NightLength = reader.ReadFloat();
+            TimedOut = reader.ReadBoolean();
         }
     }
 }

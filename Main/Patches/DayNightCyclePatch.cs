@@ -19,9 +19,19 @@ public static class DayNightCyclePatch
 
     private static void Update(On.DayNightCycle.orig_Update original, DayNightCycle self)
     {
-        if (!Plugin.Instance.Network.Server ||
-            LocalGamestate.Instance.CurrentState != LocalGamestate.State.InMatch ||
-            self.CurrentTimestate != DayNightCycle.Timestate.Night)
+        if (LocalGamestate.Instance.CurrentState != LocalGamestate.State.InMatch)
+        {
+            return;
+        }
+
+        if (self.CurrentTimestate == DayNightCycle.Timestate.Day)
+        {
+            UpdateAutomaticDay(self);
+            return;
+        }
+
+        var nightTimedOut = AutomaticNightIsOver(self);
+        if (!Plugin.Instance.Network.Server)
         {
             return;
         }
@@ -32,9 +42,11 @@ public static class DayNightCyclePatch
             TagManager.instance && EnemySpawner.instance &&
             !EnemySpawner.instance.SpawningInProgress &&
             TagManager.instance.CountAllTaggedObjectsWithTag(TagManager.ETag.EnemyOwned) < 1 &&
+            // Also counts enemies a dying one still has to spawn (at most two appear per frame).
+            EnemySpawner.instance.NumberOfEnemiesOnTheMap <= 0 &&
             self.gameObject.activeInHierarchy;
 
-        if (!shouldSwitchToDay)
+        if (!shouldSwitchToDay && !nightTimedOut)
         {
             return;
         }
@@ -43,7 +55,8 @@ public static class DayNightCyclePatch
         Plugin.Instance.Network.Send(new DayNightPacket()
         {
             Timestate = DayNightCycle.Timestate.Day,
-            NightLength = currentNightLength.Value
+            NightLength = currentNightLength.Value,
+            TimedOut = !shouldSwitchToDay
         }, true);
 
         // Vanilla decides victory locally inside SwitchToDayCoroutine off the private, unsynced EnemySpawner
@@ -57,31 +70,72 @@ public static class DayNightCyclePatch
         }
     }
 
-    private static void DawnCallAfterSunrise(On.DayNightCycle.orig_DawnCallAfterSunrise original, DayNightCycle self)
+    // Levels with an AutoDayNight (Durststein Speedrun) start the night by themselves when the day's timer runs out,
+    // and calling the night by hand is blocked there. Every peer counts down for the on-screen timer; the host decides.
+    private static void UpdateAutomaticDay(DayNightCycle self)
     {
-        var afterSunrise = Traverse.Create(self).Field<bool>("afterSunrise");
-        var daytimeSensitiveObjects = Traverse.Create(self).Field<List<DayNightCycle.IDaytimeSensitive>>("daytimeSensitiveObjects");
-
-        afterSunrise.Value = true;
-        Hp.ReviveAllKnockedOutPlayerUnitsAndBuildings();
-        for (var i = daytimeSensitiveObjects.Value.Count - 1; i >= 0; i--)
+        if (!self.AutomatedDaytime || TagManager.instance.CountObjectsWithTag(TagManager.ETag.CastleCenter) <= 0)
         {
-            if (Helpers.UnityNullCheck(daytimeSensitiveObjects.Value[i]))
+            return;
+        }
+
+        var remaining = Traverse.Create(self).Field<float>("remainingAutoDayTime");
+        remaining.Value = Mathf.Max(0f, remaining.Value - Time.deltaTime);
+        if (remaining.Value > 0f || !Plugin.Instance.Network.Server)
+        {
+            return;
+        }
+
+        Plugin.Instance.Network.Send(new DayNightPacket { Timestate = DayNightCycle.Timestate.Night }, true);
+    }
+
+    // The same for levels whose night has a time limit (Freifort MM1, Wildbach MM3).
+    private static bool AutomaticNightIsOver(DayNightCycle self)
+    {
+        if (!self.AutomatedNighttime)
+        {
+            return false;
+        }
+
+        var remaining = Traverse.Create(self).Field<float>("remainingAutoNightTime");
+        remaining.Value = Mathf.Max(0f, remaining.Value - Time.deltaTime);
+        return remaining.Value <= 0f;
+    }
+
+    // One object that throws must not cancel the rest of the sunrise (income, saving, the next day): vanilla catches
+    // and logs per object as well.
+    private static void CallAll(DayNightCycle self, System.Action<DayNightCycle.IDaytimeSensitive> call)
+    {
+        var objects = Traverse.Create(self).Field<List<DayNightCycle.IDaytimeSensitive>>("daytimeSensitiveObjects").Value;
+        objects.RemoveAll(o => !Helpers.UnityNullCheck(o));
+        for (var i = objects.Count - 1; i >= 0; i--)
+        {
+            try
             {
-                daytimeSensitiveObjects.Value[i].OnDawn_AfterSunrise();
+                call(objects[i]);
             }
-            else
+            catch (System.Exception e)
             {
-                daytimeSensitiveObjects.Value.RemoveAt(i);
+                Plugin.Log.LogError(e);
             }
         }
+    }
+
+    private static void DawnCallAfterSunrise(On.DayNightCycle.orig_DawnCallAfterSunrise original, DayNightCycle self)
+    {
+        Traverse.Create(self).Field<bool>("afterSunrise").Value = true;
+        Hp.ReviveAllKnockedOutPlayerUnitsAndBuildings();
+        CallAll(self, o => o.OnDawn_AfterSunrise());
         ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.BuildingRepair);
         var levelDataForActiveScene = LevelProgressManager.instance.GetLevelDataForActiveScene(null);
         var num = GlobalData.NetWorth;
         num += TagManager.instance.freeCoins.Count;
         num += self.CoinCountToBeHarvested;
         levelDataForActiveScene.dayToDayNetworth.Add(num);
-        var players = Plugin.Instance.PlayerManager.GetAllPlayerData().Select(x => x.GetComponent<PlayerInteraction>()).ToArray();
+        var players = Plugin.Instance.PlayerManager.GetAllPlayerData()
+            .Where(x => x != null)
+            .Select(x => x.GetComponent<PlayerInteraction>())
+            .ToArray();
         foreach (var coin in TagManager.instance.freeCoins)
         {
             var closest = Helpers.FindClosest(players, coin.transform.position);
@@ -105,21 +159,10 @@ public static class DayNightCyclePatch
 
     private static void DawnCallBeforeSunrise(On.DayNightCycle.orig_DawnCallBeforeSunrise original, DayNightCycle self)
     {
-        var afterSunrise = Traverse.Create(self).Field<bool>("afterSunrise");
-        var daytimeSensitiveObjects = Traverse.Create(self).Field<List<DayNightCycle.IDaytimeSensitive>>("daytimeSensitiveObjects");
-
-        afterSunrise.Value = false;
-        for (var i = daytimeSensitiveObjects.Value.Count - 1; i >= 0; i--)
-        {
-            if (Helpers.UnityNullCheck(daytimeSensitiveObjects.Value[i]))
-            {
-                daytimeSensitiveObjects.Value[i].OnDawn_BeforeSunrise();
-            }
-            else
-            {
-                daytimeSensitiveObjects.Value.RemoveAt(i);
-            }
-        }
+        var traverse = Traverse.Create(self);
+        traverse.Field<float>("remainingAutoDayTime").Value = traverse.Field<float>("autoDayCycleLength").Value;
+        traverse.Field<bool>("afterSunrise").Value = false;
+        CallAll(self, o => o.OnDawn_BeforeSunrise());
         ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.NightSurvived);
     }
     
@@ -138,27 +181,13 @@ public static class DayNightCyclePatch
         }
     }
 
+    // Only prepares for the game's own dusk, which calls OnDuskEarly and OnDusk on every object. Calling OnDusk here
+    // as well ran it twice per night: interest paid double, and temple blessings were added twice but removed once.
     private static void DuskCall(On.DayNightCycle.orig_DuskCall original, DayNightCycle self)
     {
-        var afterSunrise = Traverse.Create(self).Field<bool>("afterSunrise");
-        var currentNightLength = Traverse.Create(self).Field<float>("currentNightLength");
-        var daytimeSensitiveObjects = Traverse.Create(self).Field<List<DayNightCycle.IDaytimeSensitive>>("daytimeSensitiveObjects");
-
-        afterSunrise.Value = false;
-        currentNightLength.Value = 0f;
+        Traverse.Create(self).Field<List<DayNightCycle.IDaytimeSensitive>>("daytimeSensitiveObjects").Value
+            .RemoveAll(o => !Helpers.UnityNullCheck(o));
         LogUnidentifiedAllies();
-        for (int i = daytimeSensitiveObjects.Value.Count - 1; i >= 0; i--)
-        {
-            if (Helpers.UnityNullCheck(daytimeSensitiveObjects.Value[i]))
-            {
-                daytimeSensitiveObjects.Value[i].OnDusk();
-            }
-            else
-            {
-                daytimeSensitiveObjects.Value.RemoveAt(i);
-            }
-        }
-        
         original(self);
     }
 }
