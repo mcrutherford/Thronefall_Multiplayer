@@ -90,7 +90,6 @@ namespace ThronefallMP
             HpPatch.Apply();
             InGameResignUIHelperPatch.Apply();
             LevelBorderPatch.Apply();
-            LevelSelectManagerPatch.Apply();
             NightCallPatch.Apply();
             PathFinderMovementEnemyPatch.Apply();
             PathfindMovementPlayerunitPatch.Apply();

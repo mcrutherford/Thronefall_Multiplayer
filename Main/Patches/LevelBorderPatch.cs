@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using HarmonyLib;
+﻿using HarmonyLib;
 using UnityEngine;
 
 namespace ThronefallMP.Patches;
@@ -18,9 +17,19 @@ public class LevelBorderPatch
         var fadeOutColor = Traverse.Create(self).Field<Color>("fadeOutColor");
         defaultColor.Value = self.line.Color;
         fadeOutColor.Value = defaultColor.Value with { a = 0f };
-        self.line.Color = fadeOutColor.Value;
+        if (!self.arrayMode)
+        {
+            self.line.Color = fadeOutColor.Value;
+            return;
+        }
+
+        foreach (var line in self.lineArray)
+        {
+            line.Color = fadeOutColor.Value;
+        }
     }
 
+    // Vanilla measures the distance to the first player it finds; the border should react to our own.
     private static void Update(On.LevelBorder.orig_Update original, LevelBorder self)
     {
         var data = Plugin.Instance.PlayerManager.LocalPlayer?.Data;
@@ -28,48 +37,8 @@ public class LevelBorderPatch
         {
             return;
         }
-        
-        var position = data.transform.position;
-        var timer = Traverse.Create(self).Field<float>("timer");
-        var tickTime = Traverse.Create(self).Field<float>("tickTime");
-        var boxCol = Traverse.Create(self).Field<BoxCollider>("boxCol");
-        var fadedIn = Traverse.Create(self).Field<bool>("fadedIn");
-        var fadeInDistance = Traverse.Create(self).Field<float>("fadeInDistance");
-        var currentFade = Traverse.Create(self).Field<Coroutine>("currentFade");
-        
-        var fadeIn = Traverse.Create(self).Method("FadeIn");
-        var fadeOut =  Traverse.Create(self).Method("FadeOut");
-        
-        timer.Value += Time.deltaTime;
-        if (!(timer.Value >= tickTime.Value))
-        {
-            return;
-        }
-        
-        timer.Value = 0f;
-        var num = Vector3.Distance(position, boxCol.Value.ClosestPoint(position));
-        switch (fadedIn.Value)
-        {
-            case true when num > fadeInDistance.Value:
-            {
-                if (currentFade.Value == null)
-                {
-                    var iterator = fadeOut.GetValue<IEnumerator>();
-                    currentFade.Value = self.StartCoroutine(iterator);
-                }
-                fadedIn.Value = false;
-                return;
-            }
-            case false when num <= fadeInDistance.Value:
-            {
-                if (currentFade.Value == null)
-                {
-                    var iterator = fadeIn.GetValue<IEnumerator>();
-                    currentFade.Value = self.StartCoroutine(iterator);
-                }
-                fadedIn.Value = true;
-                break;
-            }
-        }
+
+        Traverse.Create(self).Field<Transform>("target").Value = data.transform;
+        original(self);
     }
 }

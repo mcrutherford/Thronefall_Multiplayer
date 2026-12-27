@@ -133,15 +133,24 @@ public static class SceneTransitionManagerPatch
 
     private static IEnumerator SceneTransitionAnimation(On.SceneTransitionManager.orig_SceneTransitionAnimation original, SceneTransitionManager self, string scene)
     {
-        var value = original(self, scene);
-        if (SceneTransitionManager.instance.SceneTransitionIsRunning || !_queuedTransition.HasValue)
+        var animation = original(self, scene);
+        while (animation.MoveNext())
         {
-            return value;
+            yield return animation.Current;
         }
-        
-        Transition(_queuedTransition.Value.to, _queuedTransition.Value.from);
+
+        // The host changed level again while this one was still loading here (it loads faster than we do).
+        if (!_queuedTransition.HasValue)
+        {
+            yield break;
+        }
+
+        var (to, from) = _queuedTransition.Value;
         _queuedTransition = null;
-        return value;
+        if (CurrentScene != "_StartMenu" && (to != CurrentScene || to == from))
+        {
+            Transition(to, from);
+        }
     }
     
     private static void TransitionToScene(On.SceneTransitionManager.orig_TransitionToScene original, SceneTransitionManager self, string scene)

@@ -21,6 +21,7 @@ public static class PlayerAttackPatch
         if (attack.Value != null)
         {
             attack.Value.Tick();
+            attack.Value.DisableMarkersIfDead();
             var data = self.GetComponent<PlayerNetworkData>();
             if (data != null && data.IsLocal)
             {
