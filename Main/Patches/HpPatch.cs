@@ -15,6 +15,21 @@ public static class HpPatch
     }
 
     public static bool AllowHealthChangeOnClient;
+
+    // Restores the flag even when the action throws: left on, a client would apply damage by itself from then on.
+    public static void WithHealthChangesAllowed(Action action)
+    {
+        var before = AllowHealthChangeOnClient;
+        AllowHealthChangeOnClient = true;
+        try
+        {
+            action();
+        }
+        finally
+        {
+            AllowHealthChangeOnClient = before;
+        }
+    }
     
     private static bool TakeDamage(
         On.Hp.orig_TakeDamage original,

@@ -49,7 +49,12 @@ public class PingPongSync : BaseSync
             default:
             {
                 var sync = (SyncPingInfoPacket)packet;
-                Plugin.Instance.PlayerManager.Get(sync.Peer).Ping = sync.Ping;
+                var player = Plugin.Instance.PlayerManager.Get(sync.Peer);
+                if (player != null)
+                {
+                    player.Ping = sync.Ping;
+                }
+
                 break;
             }
         }

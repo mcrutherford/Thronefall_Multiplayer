@@ -94,6 +94,11 @@ public class EnemyPathfinderSync : BaseTargetSync
         }
         
         var pathfinder = enemy.GetComponent<PathfindMovementEnemy>();
+        if (pathfinder == null)
+        {
+            return;
+        }
+
         var targetPosition = Traverse.Create(pathfinder).Field<Vector3>("seekToTargetPos");
         var walkingHome = Traverse.Create(pathfinder).Field<bool>("currentlyWalkingHome");
         var chasingPlayer = Traverse.Create(pathfinder).Field<bool>("currentlyChasingPlayer");
@@ -103,11 +108,12 @@ public class EnemyPathfinderSync : BaseTargetSync
         var path = Traverse.Create(pathfinder).Field<List<Vector3>>("path");
         var seekToTaggedObj = Traverse.Create(pathfinder).Field<TaggedObject>("seekToTaggedObj");
         var target = sync.TargetObject.Get();
-        var isTargetNull = sync.TargetObject.Type == IdentifierType.Invalid;
+        // A target that already died here (the packet was sent before the kill arrived) counts as none.
+        var isTargetNull = target == null;
         targetPosition.Value = isTargetNull ? pathfinder.HomePosition + homeOffset.Value : target.transform.position;
         seekToTaggedObj.Value = isTargetNull ? null : target.GetComponent<TaggedObject>();
         walkingHome.Value = isTargetNull;
-        chasingPlayer.Value = sync.TargetObject.Type == IdentifierType.Player;
+        chasingPlayer.Value = !isTargetNull && sync.TargetObject.Type == IdentifierType.Player;
         slowedFor.Value = sync.Slowed ? float.MaxValue : float.MinValue;
         nextPathPointIndex.Value = sync.PathIndex;
         path.Value = sync.Path;

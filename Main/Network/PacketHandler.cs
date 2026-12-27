@@ -204,9 +204,7 @@ public static class PacketHandler
                         continue;
                     }
 
-                    HpPatch.AllowHealthChangeOnClient = true;
-                    hp.TakeDamage(9999, null, true);
-                    HpPatch.AllowHealthChangeOnClient = false;
+                    HpPatch.WithHealthChangesAllowed(() => hp.TakeDamage(9999, null, true));
                 }
             }
             
@@ -603,7 +601,7 @@ public static class PacketHandler
     {
         var packet = (TeleportPlayerPacket)ipacket;
         var player = Plugin.Instance.PlayerManager.Get(packet.PlayerId);
-        if (player.Object == null)
+        if (player?.Object == null)
         {
             return;
         }
@@ -648,7 +646,7 @@ public static class PacketHandler
     {
         var packet = (CommandAddPacket)ipacket;
         var player = Plugin.Instance.PlayerManager.Get(packet.Player);
-        if (player.Object == null)
+        if (player?.Object == null)
         {
             return;
         }
@@ -801,10 +799,11 @@ public static class PacketHandler
         }
         
         var packet = (BuildOrUpgradePacket)ipacket;
-        var info = BuildSlotPatch.GetUpgradeInfo(packet.BuildingId, packet.Level, packet.Choice);
-        if (GlobalData.Balance < info.Cost || GlobalData.EnergyCores < info.EnergyCoreCost || info.CurrentLevel > packet.Level)
+        var buyer = Plugin.Instance.PlayerManager.Get(sender.GetSteamID());
+        if (buyer == null || !BuildSlotPatch.TryGetUpgradeInfo(packet.BuildingId, packet.Level, packet.Choice, out var info) ||
+            GlobalData.Balance < info.Cost || GlobalData.EnergyCores < info.EnergyCoreCost || info.CurrentLevel > packet.Level)
         {
-            Plugin.Log.LogInfoFiltered("PacketHandler", $"Cancel building {packet.BuildingId}:{packet.Level}:{packet.Choice} for {info.Cost}");
+            Plugin.Log.LogInfoFiltered("PacketHandler", $"Cancel building {packet.BuildingId}:{packet.Level}:{packet.Choice}");
             Plugin.Instance.Network.SendSingle(new CancelBuildPacket()
             {
                 BuildingId = packet.BuildingId
@@ -813,15 +812,16 @@ public static class PacketHandler
         else
         {
             Plugin.Log.LogInfoFiltered("PacketHandler", $"Confirmed building {packet.BuildingId}:{packet.Level}:{packet.Choice} for {info.Cost}");
+            // Charged first, so an exception while building here does not make the building free.
+            GlobalData.Balance -= info.Cost;
+            GlobalData.EnergyCores -= info.EnergyCoreCost;
             Plugin.Instance.Network.Send(new ConfirmBuildPacket()
             {
                 BuildingId = packet.BuildingId,
                 Level = packet.Level,
                 Choice = packet.Choice,
-                PlayerID = Plugin.Instance.PlayerManager.Get(sender.GetSteamID()).Id
+                PlayerID = buyer.Id
             }, true);
-            GlobalData.Balance -= info.Cost;
-            GlobalData.EnergyCores -= info.EnergyCoreCost;
         }
     }
 
@@ -837,7 +837,7 @@ public static class PacketHandler
     private static void HandleConfirmBuild(SteamNetworkingIdentity sender, BasePacket ipacket)
     {
         var packet = (ConfirmBuildPacket)ipacket;
-        if (packet.PlayerID == Plugin.Instance.PlayerManager.LocalPlayer.Id)
+        if (packet.PlayerID == Plugin.Instance.PlayerManager.LocalId)
         {
             Plugin.Log.LogInfoFiltered("PacketHandler", $"Local build of {packet.BuildingId}:{packet.Level}:{packet.Choice} confirmed");
             GlobalData.LocalBalanceDelta = 0;
@@ -848,14 +848,12 @@ public static class PacketHandler
             Plugin.Log.LogInfoFiltered("PacketHandler", $"Building {packet.BuildingId}:{packet.Level}:{packet.Choice}");
         }
         
-        HpPatch.AllowHealthChangeOnClient = true;
-        BuildSlotPatch.HandleUpgrade(
+        HpPatch.WithHealthChangesAllowed(() => BuildSlotPatch.HandleUpgrade(
             packet.PlayerID,
             packet.BuildingId,
             packet.Level,
             packet.Choice
-        );
-        HpPatch.AllowHealthChangeOnClient = false;
+        ));
     }
 
     private static void HandleDamageFeedback(SteamNetworkingIdentity sender, BasePacket ipacket)
@@ -868,6 +866,9 @@ public static class PacketHandler
         }
 
         var hp = target.GetComponent<Hp>();
-        hp.OnReceiveDamage?.Invoke(packet.CausedByPlayer);
+        if (hp != null)
+        {
+            hp.OnReceiveDamage?.Invoke(packet.CausedByPlayer);
+        }
     }
 }

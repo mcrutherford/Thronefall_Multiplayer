@@ -340,6 +340,11 @@ public class LevelDataSync : BaseSync
         foreach (var data in packet.PlayerData)
         {
             var player = Plugin.Instance.PlayerManager.Get(data.PlayerId);
+            if (player == null)
+            {
+                continue;
+            }
+
             player.SpawnID = data.SpawnId;
             player.Weapon = data.Weapon;
             if (player.Id == Plugin.Instance.PlayerManager.LocalId)
@@ -379,12 +384,13 @@ public class LevelDataSync : BaseSync
 
     private void HandleWeaponResponsePacket(CSteamID peer, WeaponResponsePacket packet)
     {
-        if (_activeRequest == null)
+        var player = Plugin.Instance.PlayerManager.Get(peer);
+        if (_activeRequest == null || player == null)
         {
             return;
         }
         
-        _activeRequest.SelectedWeapons[Plugin.Instance.PlayerManager.Get(peer).Id] = packet.Weapon;
+        _activeRequest.SelectedWeapons[player.Id] = packet.Weapon;
     }
     
     protected override void HandlePacket(CSteamID peer, BasePacket packet)

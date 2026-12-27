@@ -16,8 +16,6 @@ public static class BuildSlotPatch
         public int CurrentLevel;
     }
     
-    public static GameObject CoinPrefab;
-    
     private static bool _disableNetworkHook; 
     
     public static void Apply()
@@ -71,8 +69,6 @@ public static class BuildSlotPatch
                 }
             }
         }
-
-        CoinPrefab = root.buildingInteractor.coinSpawner.coinPrefab;
 
         // Safety net for the phantom-player root cause: a Player-tagged TaggedObject destroyed while
         // inactive never runs OnDisable, so it lingers in TagManager.bufferedPlayers as a Unity-fake-null
@@ -212,25 +208,55 @@ public static class BuildSlotPatch
         }
     }
     
-    public static UpgradeInfo GetUpgradeInfo(ushort id, byte level, byte choice)
+    private static BuildSlot FindSlot(ushort id)
     {
-        var building = Identifier.GetGameObject(IdentifierType.BuildSlot, id).GetComponent<BuildSlot>();
+        var target = Identifier.GetGameObject(IdentifierType.BuildSlot, id);
+        return target != null ? target.GetComponent<BuildSlot>() : null;
+    }
+
+    public static bool TryGetUpgradeInfo(ushort id, byte level, byte choice, out UpgradeInfo info)
+    {
+        info = default;
+        var building = FindSlot(id);
+        if (building == null || level >= building.upgrades.Count ||
+            choice >= building.upgrades[level].upgradeBranches.Count)
+        {
+            return false;
+        }
+
         var upgrade = building.upgrades[level];
-        return new UpgradeInfo()
+        info = new UpgradeInfo()
         {
             Cost = upgrade.cost,
             EnergyCoreCost = upgrade.energyCoreCost,
             // Not building.Level: for group members that returns the activator's level, which rejected valid builds.
             CurrentLevel = Traverse.Create(building).Field<int>("level").Value
         };
+        return true;
+    }
+
+    // With the hook off the build runs locally instead of being requested. Always switched back on, even when the
+    // game throws while building: left off, every later purchase stayed on this machine only.
+    private static void CompleteLocally(BuildSlot building, Choice choice)
+    {
+        _disableNetworkHook = true;
+        try
+        {
+            building.OnUpgradeChoiceComplete(choice);
+        }
+        finally
+        {
+            _disableNetworkHook = false;
+        }
     }
 
     public static void HandleUpgrade(ushort playerId, ushort id, byte level, byte choice)
     {
-        var building = Identifier.GetGameObject(IdentifierType.BuildSlot, id).GetComponent<BuildSlot>();
+        var building = FindSlot(id);
         if (building == null)
         {
-            Plugin.Log.LogInfo($"Unable to build {id}:{level}:{choice} for {playerId}");
+            Plugin.Log.LogWarning($"Unable to build {id}:{level}:{choice} for {playerId}");
+            return;
         }
 
         if (building.buildingInteractor == null)
@@ -243,7 +269,6 @@ public static class BuildSlotPatch
         var branch = upgrade.upgradeBranches[choice];
         var upgradeSelected = Traverse.Create(building).Field<BuildSlot.Upgrade>("upgradeSelected");
         upgradeSelected.Value = upgrade;
-        _disableNetworkHook = true;
         building.buildingInteractor.MarkAsHarvested();
         // Activator-gated / startDeactivated slots (walls, wall-towers, tiered buildings) keep their
         // root GameObject inactive until their activator's OnUpgrade event fires — which never happens
@@ -256,8 +281,7 @@ public static class BuildSlotPatch
         {
             building.gameObject.SetActive(true);
         }
-        building.OnUpgradeChoiceComplete(branch.choiceDetails);
-        _disableNetworkHook = false;
+        CompleteLocally(building, branch.choiceDetails);
         upgradeSelected.Value = null;
         UpgradeDependents(building, id, choice);
 
@@ -387,9 +411,7 @@ public static class BuildSlotPatch
             var selected = Traverse.Create(dependent).Field<BuildSlot.Upgrade>("upgradeSelected");
             dependent.gameObject.SetActive(true);
             selected.Value = upgrade;
-            _disableNetworkHook = true;
-            dependent.OnUpgradeChoiceComplete(branch.choiceDetails);
-            _disableNetworkHook = false;
+            CompleteLocally(dependent, branch.choiceDetails);
             selected.Value = null;
             if (dependent.buildingInteractor != null)
             {
@@ -443,7 +465,6 @@ public static class BuildSlotPatch
 
     public static void CancelBuild(ushort id)
     {
-        var building = Identifier.GetGameObject(IdentifierType.BuildSlot, id).GetComponent<BuildSlot>();
-        building.OnUpgradeChoiceComplete(null);
+        FindSlot(id)?.OnUpgradeChoiceComplete(null);
     }
 }

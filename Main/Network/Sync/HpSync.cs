@@ -37,11 +37,6 @@ public class HpSync : BaseTargetSync
             yield return (new IdentifierData{ Type = IdentifierType.Enemy, Id = data.id}, data.target);
         }
         
-        foreach (var data in Identifier.GetIdentifiers(IdentifierType.Enemy))
-        {
-            yield return (new IdentifierData{ Type = IdentifierType.Enemy, Id = data.id}, data.target);
-        }
-        
         foreach (var data in Identifier.GetDestroyed(IdentifierType.Enemy))
         {
             yield return (new IdentifierData{ Type = IdentifierType.Enemy, Id = data}, null);
@@ -109,8 +104,12 @@ public class HpSync : BaseTargetSync
         }
         
         hp.maxHp = sync.MaxHp;
+        HpPatch.WithHealthChangesAllowed(() => Apply(hp, sync));
+    }
+
+    private static void Apply(Hp hp, SyncHpPacket sync)
+    {
         var difference = sync.Hp - hp.HpValue;
-        HpPatch.AllowHealthChangeOnClient = true;
         // Client-local invulnerability windows (boss phase coroutines, dash i-frames, shields)
         // make Hp.TakeDamage drop authoritative corrections, including the int.MinValue destroy
         // for enemies already dead on the host. Clear the flag while applying the correction,
@@ -126,7 +125,10 @@ public class HpSync : BaseTargetSync
                 if (sync.Target.Type == IdentifierType.Ally)
                 {
                     var component = hp.GetComponent<PathfindMovementPlayerunit>();
-                    component.SnapToNavmesh();
+                    if (component != null)
+                    {
+                        component.SnapToNavmesh();
+                    }
                 }
             }
             else if (!sync.KnockedOut)
@@ -142,6 +144,5 @@ public class HpSync : BaseTargetSync
         }
 
         hp.invulnerable = sync.Invulnerable;
-        HpPatch.AllowHealthChangeOnClient = false;
     }
 }

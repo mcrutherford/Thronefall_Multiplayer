@@ -103,6 +103,11 @@ public class AllyPathfinderSync : BaseTargetSync
         }
         
         var pathfinder = ally.GetComponent<PathfindMovementPlayerunit>();
+        if (pathfinder == null)
+        {
+            return;
+        }
+
         var targetPosition = Traverse.Create(pathfinder).Field<Vector3>("seekToTargetPos");
         var walkingHome = Traverse.Create(pathfinder).Field<bool>("currentlyWalkingHome");
         var hasReachedHomePositionAlready = Traverse.Create(pathfinder).Field<bool>("hasReachedHomePositionAlready");
@@ -112,7 +117,8 @@ public class AllyPathfinderSync : BaseTargetSync
         var path = Traverse.Create(pathfinder).Field<List<Vector3>>("path");
         var seekToTaggedObj = Traverse.Create(pathfinder).Field<TaggedObject>("seekToTaggedObj");
         var target = sync.TargetObject.Get();
-        var isTargetNull = sync.TargetObject.Type == IdentifierType.Invalid;
+        // A target that already died here (the packet was sent before the kill arrived) counts as none.
+        var isTargetNull = sync.TargetObject.Type != IdentifierType.Player && target == null;
         
         pathfinder.HomePosition = sync.HomePosition;
         followingPlayer.Value = sync.TargetObject.Type == IdentifierType.Player;

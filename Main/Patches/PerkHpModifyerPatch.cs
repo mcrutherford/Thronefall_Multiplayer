@@ -9,8 +9,6 @@ public static class PerkHpModifyerPatch
 
     private static void Start(On.PerkHpModifyer.orig_Start original, PerkHpModifyer self)
     {
-        HpPatch.AllowHealthChangeOnClient = true;
-        original(self);
-        HpPatch.AllowHealthChangeOnClient = false;
+        HpPatch.WithHealthChangesAllowed(() => original(self));
     }
 }

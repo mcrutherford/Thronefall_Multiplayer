@@ -73,21 +73,28 @@ public class Identifier : MonoBehaviour
 
     public void OnDestroy()
     {
+        // The id may already belong to a newer object (ids are handed out again after Clear); leave that one alone.
+        if (Type == IdentifierType.Invalid || !Repository[Type].TryGetValue(Id, out var registered) ||
+            registered.GetInstanceID() != gameObject.GetInstanceID())
+        {
+            return;
+        }
+
         Repository[Type].Remove(Id);
         DestroyedRepository[Type].Add(Id);
     }
 
     public void SetIdentity(IdentifierType type, ushort id)
     {
-        if (Repository[type].ContainsKey(id))
+        if (Repository[type].TryGetValue(id, out var registered) && registered != null)
         {
-            if (Repository[type][id].GetInstanceID() == gameObject.GetInstanceID())
+            if (registered == gameObject)
             {
                 return;
             }
-            
+
             Plugin.Log.LogWarning($"Identifier {type}:{id} already registered");
-            Plugin.Log.LogInfo($"{Helpers.GetPath(Repository[type][id].transform)}");
+            Plugin.Log.LogInfo($"{Helpers.GetPath(registered.transform)}");
             Plugin.Log.LogInfo($"{Helpers.GetPath(transform)}");
         }
 
@@ -104,6 +111,9 @@ public class Identifier : MonoBehaviour
     public static void Clear(IdentifierType type)
     {
         Repository[type].Clear();
+        // The host keeps telling clients that these ids are dead. The ids are about to be reused, and a late message
+        // killed the new enemy with that id on the client only.
+        DestroyedRepository[type].Clear();
     }
     
     public static GameObject GetGameObject(IdentifierType type, ushort id)
