@@ -403,6 +403,8 @@ public class Network : MonoBehaviour
     
     public void Local()
     {
+        // An open popup holds the co-op run, which playing on offline would write to the singleplayer save.
+        LoadoutFrames.CloseAllPopupFrames();
         CloseLobby();
         SceneTransitionManagerPatch.ForgetPending();
         PartnerProgress.Restore();
@@ -605,6 +607,7 @@ public class Network : MonoBehaviour
         { LoadoutSelectionPacket.PacketID, typeof(LoadoutSelectionPacket) },
         { LoadoutWeaponPacket.PacketID, typeof(LoadoutWeaponPacket) },
         { LoadoutClosePacket.PacketID, typeof(LoadoutClosePacket) },
+        { LoadoutReadyPacket.PacketID, typeof(LoadoutReadyPacket) },
         { LoadoutStateRequestPacket.PacketID, typeof(LoadoutStateRequestPacket) },
         { HostUnlocksPacket.PacketID, typeof(HostUnlocksPacket) },
         { CombinedPacket.PacketID, typeof(CombinedPacket) },
@@ -866,6 +869,9 @@ public class Network : MonoBehaviour
             Server = true;
             PacketHandler.AwaitingConnectionApproval = false;
             DlcOwnership.Publish(Lobby);
+            // Being the only one left and ready would start the level right away.
+            LoadoutFrames.CloseAllPopupFrames();
+            LoadoutState.Reset();
             // The other players connect again and get new ids. Entries of those who don't would block level starts.
             foreach (var other in Plugin.Instance.PlayerManager.GetAllPlayers()
                          .Where(p => p.Id != Plugin.Instance.PlayerManager.LocalId).ToArray())

@@ -11,6 +11,8 @@ public class RequestLevelPacket : BasePacket
     public Equipment SelectedWeapon;
     public List<Equipment> Perks = new();
     public bool OverwriteSave;
+    // Start Over: the presser went through the in-level loadout grid.
+    public bool PickWeapons;
 
     public override PacketId TypeID => PacketID;
     public override Channel Channel => Channel.Game;
@@ -25,6 +27,7 @@ public class RequestLevelPacket : BasePacket
             writer.Write(perk);
         }
         writer.Write(OverwriteSave);
+        writer.Write(PickWeapons);
     }
 
     public override void Receive(Buffer reader)
@@ -38,5 +41,6 @@ public class RequestLevelPacket : BasePacket
             Perks.Add(reader.ReadEquipment());
         }
         OverwriteSave = reader.ReadBoolean();
+        PickWeapons = reader.ReadBoolean();
     }
 }

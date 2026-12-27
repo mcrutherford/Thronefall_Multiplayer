@@ -127,6 +127,8 @@ public class PlayerManager
         Object.Destroy(data.Object);
         _steamToPlayer.Remove(data.SteamID);
         _players.Remove(player);
+        // A choice of somebody who left must not decide over the others' level start.
+        LoadoutState.Forget((ushort)player);
         
         // TODO: Update spawn ids.
     }

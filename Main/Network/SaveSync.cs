@@ -125,8 +125,14 @@ public class SaveSync : MonoBehaviour
                 var parts = Encoding.UTF8.GetString(data).Split(new[] { '\n' }, 4);
                 if (parts.Length == 4 && parts[0] == Magic)
                 {
-                    HostSaves[parts[1]] = parts[2] == "1" ? parts[3] : null;
-                    Plugin.Log.LogInfo($"SaveSync> received {parts[1]} ({(parts[2] == "1" ? "save" : "no save")})");
+                    var json = parts[2] == "1" ? parts[3] : null;
+                    var changed = !HostSaves.TryGetValue(parts[1], out var known) || known != json;
+                    HostSaves[parts[1]] = json;
+                    Plugin.Log.LogInfo($"SaveSync> received {parts[1]} ({(json != null ? "save" : "no save")})");
+                    if (changed)
+                    {
+                        UI.LoadoutFrames.HostSaveArrived(parts[1], json != null && !JsonUtility.FromJson<MatchSave>(json).runComplete);
+                    }
                 }
             }
             catch (Exception e)
@@ -175,6 +181,7 @@ public class SaveSync : MonoBehaviour
             {
                 Traverse.Create(typeof(MatchSaveLoadHandler)).Field<string>("currentMap").Value = mapName;
                 Traverse.Create(typeof(MatchSaveLoadHandler)).Field<MatchSave>("currentSave").Value = null;
+                MatchSaveLoadHandler.OverwriteCurrentSave = false;
                 Plugin.Log.LogInfo($"SaveSync> host has no save for {mapName}, starting fresh");
                 return false;
             }
@@ -182,6 +189,21 @@ public class SaveSync : MonoBehaviour
             SaveServicesLocator.Instance.WriteAllText(FullPath(mapName), json);
             Plugin.Log.LogInfo($"SaveSync> loading host save for {mapName}");
             return true;
+        }
+    }
+
+    // The save holds the host's loadout, so opening a level with a saved run handed the host's weapon to every client.
+    [HarmonyPatch(typeof(MatchSave), nameof(MatchSave.ApplyLoadout))]
+    public static class ApplyLoadoutPatch
+    {
+        private static void Prefix(out Equipment __state)
+        {
+            __state = IsClient ? Equip.LocalWeapon : Equipment.Invalid;
+        }
+
+        private static void Postfix(Equipment __state)
+        {
+            Equip.LocalWeapon = __state;
         }
     }
 

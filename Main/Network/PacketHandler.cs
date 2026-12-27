@@ -66,6 +66,7 @@ public enum PacketId
     BoostBuilding,
     DeathSpawn,
     TogglePath,
+    LoadoutReady,
 }
 
 public static class PacketHandler
@@ -83,6 +84,7 @@ public static class PacketHandler
         { LoadoutSelectionPacket.PacketID, HandleLoadoutSelection },
         { LoadoutWeaponPacket.PacketID, HandleLoadoutWeapon },
         { LoadoutClosePacket.PacketID, HandleLoadoutClose },
+        { LoadoutReadyPacket.PacketID, HandleLoadoutReady },
         { LoadoutStateRequestPacket.PacketID, HandleLoadoutStateRequest },
         { HostUnlocksPacket.PacketID, HandleHostUnlocks },
         { DamageFeedbackPacket.PacketID, HandleDamageFeedback },
@@ -294,14 +296,18 @@ public static class PacketHandler
     private static void HandleLoadoutOpen(SteamNetworkingIdentity sender, BasePacket ipacket)
     {
         var packet = (LoadoutOpenPacket)ipacket;
-        if (!SceneTransitionManagerPatch.InLevelSelect || UIFrameManager.instance == null)
+        if (!SceneTransitionManagerPatch.InLevelSelect || UIFrameManager.instance == null ||
+            SceneTransitionManager.instance.SceneTransitionIsRunning)
         {
+            // Still loading: the LoadoutWatcher asks for the popup's state once the level select is up.
             return;
         }
 
         if (Plugin.Instance.Network.Server)
         {
-            // A client-opened popup never reaches the host's own open broadcast; refresh the unlocks here too.
+            // A client-opened popup never reaches the host's own open broadcast; refresh the unlocks here too. The save
+            // decides whether that client is offered Continue or a new run.
+            SaveSync.SendSave(packet.Scene);
             Plugin.Instance.Network.Send(BuildHostUnlocksPacket());
         }
 
@@ -324,6 +330,7 @@ public static class PacketHandler
             {
                 // Vanilla InteractionBegin refuses locked levels; progress can differ per machine.
                 Plugin.Log.LogInfo($"LoadoutOpen for locked level '{packet.Scene}', ignoring");
+                RefuseOpen();
                 return;
             }
 
@@ -345,9 +352,10 @@ public static class PacketHandler
                 // The close+reopen completes inside this call — no UI edge — so set only
                 // SuppressNextDiff (the reopen's OnShow can mutate the selection).
                 SelectLevel(info, bonus);
+                LoadoutState.Ready.Clear();
                 LoadoutState.SuppressNextDiff = true;
                 LoadoutFrames.CloseAllPopupFrames();
-                UIFrameManager.ForceOpenLevelSelect();
+                OpenLevelSelectKeepingWeapon();
                 OpenRemoteLoadoutGrid();
                 if (Plugin.Instance.Network.Server)
                 {
@@ -368,7 +376,7 @@ public static class PacketHandler
             {
                 UIFrameManager.TryOpenBonusLevelSelect();
             }
-            UIFrameManager.ForceOpenLevelSelect();
+            OpenLevelSelectKeepingWeapon();
             if (!LoadoutFrames.PopupOpen)
             {
                 // The frame didn't actually open (unexpected active frame) — don't leak the flag.
@@ -381,6 +389,26 @@ public static class PacketHandler
         }
 
         Plugin.Log.LogInfo($"LoadoutOpen for unknown level '{packet.Scene}', ignoring");
+        RefuseOpen();
+    }
+
+    // The host starts the levels, so a client's popup for one it cannot show would wait for ever.
+    private static void RefuseOpen()
+    {
+        if (Plugin.Instance.Network.Server)
+        {
+            LoadoutState.OpenRefused = true;
+            Plugin.Instance.Network.SendServerMessage("The host has not unlocked this level.");
+        }
+    }
+
+    // Opening the level loads its saved run here, and with it the weapon this machine's player used in it. That is
+    // meant for the player who opened the level, not for those who follow.
+    private static void OpenLevelSelectKeepingWeapon()
+    {
+        var weapon = Equip.LocalWeapon;
+        UIFrameManager.ForceOpenLevelSelect();
+        Equip.LocalWeapon = weapon;
     }
 
     private static void OpenRemoteLoadoutGrid()
@@ -406,6 +434,18 @@ public static class PacketHandler
             // would otherwise strip and re-add perks during gameplay). Likewise a machine whose popup
             // isn't open (it ignored the Open: locked level / different scene) must not have its
             // session-persistent loadout silently rewritten by remote toggles.
+            return;
+        }
+
+        if (Plugin.Instance.Network.Server)
+        {
+            LoadoutState.SelectionChanged();
+        }
+
+        var current = CaptureNonWeaponSelection();
+        if (current.SequenceEqual(packet.Selection.OrderBy(e => e)))
+        {
+            // Nothing to change; a rebuild would only take the buttons away from under this player's cursor.
             return;
         }
 
@@ -444,15 +484,7 @@ public static class PacketHandler
         var helper = LoadoutFrames.HelperFor(active);
         if (helper != null)
         {
-            helper.OnShow();
-            // OnShow destroys and recreates the grid's buttons. The vanilla open path calls OnShow via
-            // UIFrame.Activate, which then runs RefetchManagedElements() to re-register the new buttons
-            // with the frame's input system (it drives BOTH mouse and controller off managedElements).
-            // Calling OnShow directly skips that, leaving managedElements pointing at the destroyed
-            // buttons — so after a remote selection the grid renders but every click is dead. This is
-            // why only the last player to open could interact: the others received a rebuild that
-            // orphaned their input. Re-register the rebuilt buttons.
-            active.RefetchManagedElements();
+            LoadoutFrames.RebuildGrid(helper);
             var applied = CaptureNonWeaponSelection();
             requested.Sort();
             if (!applied.SequenceEqual(requested))
@@ -482,6 +514,12 @@ public static class PacketHandler
     private static void HandleLoadoutWeapon(SteamNetworkingIdentity sender, BasePacket ipacket)
     {
         var packet = (LoadoutWeaponPacket)ipacket;
+        if (!LoadoutFrames.PopupOpen)
+        {
+            // A pick means "has the popup open" to the level start; one that arrives after closing would linger.
+            return;
+        }
+
         if (packet.PlayerId == Plugin.Instance.PlayerManager.LocalId)
         {
             // Defensive: the relay excludes the sender, so this only fires via handleLocal sends or a
@@ -492,21 +530,58 @@ public static class PacketHandler
         LoadoutState.WeaponPicks[packet.PlayerId] = packet.Weapon;
     }
 
+    private static void HandleLoadoutReady(SteamNetworkingIdentity sender, BasePacket ipacket)
+    {
+        var packet = (LoadoutReadyPacket)ipacket;
+        if (!LoadoutFrames.PopupOpen || LevelInteractor.lastActiveLevelInfo == null ||
+            LevelInteractor.lastActiveLevelInfo.sceneName != packet.Scene ||
+            packet.PlayerId == Plugin.Instance.PlayerManager.LocalId)
+        {
+            return;
+        }
+
+        if (packet.Ready)
+        {
+            LoadoutState.Ready[packet.PlayerId] = packet.Choice;
+        }
+        else
+        {
+            LoadoutState.Ready.Remove(packet.PlayerId);
+        }
+    }
+
     private static void HandleLoadoutStateRequest(SteamNetworkingIdentity sender, BasePacket ipacket)
     {
-        if (!Plugin.Instance.Network.Server || !LoadoutFrames.PopupOpen ||
-            LevelInteractor.lastActiveLevelInfo == null)
+        if (!LoadoutFrames.PopupOpen || LevelInteractor.lastActiveLevelInfo == null)
         {
             return;
         }
 
         // A peer that finished joining (or returned to the overworld) while the popup is open missed
-        // the original broadcasts — replay the full popup state to just that peer.
+        // the original broadcasts — replay the full popup state to just that peer. The host asks too: a client can be
+        // back in the level select and open a level before the host is.
         Plugin.Log.LogInfo("[LoadoutDiag] replaying loadout state to a late peer");
         var network = Plugin.Instance.Network;
-        network.SendSingle(new LoadoutOpenPacket { Scene = LevelInteractor.lastActiveLevelInfo.sceneName }, sender);
-        network.SendSingle(BuildHostUnlocksPacket(), sender);
+        var scene = LevelInteractor.lastActiveLevelInfo.sceneName;
+        if (network.Server)
+        {
+            SaveSync.SendSave(scene);
+        }
+
+        network.SendSingle(new LoadoutOpenPacket { Scene = scene }, sender);
+        if (network.Server)
+        {
+            network.SendSingle(BuildHostUnlocksPacket(), sender);
+        }
+
         network.SendSingle(new LoadoutSelectionPacket { Selection = CaptureNonWeaponSelection() }, sender);
+        foreach (var ready in LoadoutState.Ready)
+        {
+            network.SendSingle(
+                new LoadoutReadyPacket { PlayerId = ready.Key, Scene = scene, Ready = true, Choice = ready.Value },
+                sender);
+        }
+
         foreach (var pick in LoadoutState.WeaponPicks)
         {
             network.SendSingle(new LoadoutWeaponPacket { PlayerId = pick.Key, Weapon = pick.Value }, sender);
@@ -564,6 +639,12 @@ public static class PacketHandler
         }
 
         var packet = (HostUnlocksPacket)ipacket;
+        if (HostUnlocks.Session.SetEquals(packet.Unlocks.Where(e => e != Equipment.Invalid)) &&
+            HostUnlocks.CraaghelmSession.SetEquals(packet.CraaghelmUnlocks.Where(e => e != Equipment.Invalid)))
+        {
+            return;
+        }
+
         HostUnlocks.Reset();
         foreach (var equipment in packet.Unlocks)
         {
@@ -583,7 +664,11 @@ public static class PacketHandler
 
         if (LoadoutFrames.PopupOpen && UIFrameManager.instance != null)
         {
-            LoadoutFrames.HelperFor(UIFrameManager.instance.ActiveFrame)?.OnShow();
+            var helper = LoadoutFrames.HelperFor(UIFrameManager.instance.ActiveFrame);
+            if (helper != null)
+            {
+                LoadoutFrames.RebuildGrid(helper);
+            }
         }
     }
 
@@ -601,9 +686,14 @@ public static class PacketHandler
             // re-snapshot guard keeps the watcher from broadcasting that revert as a local edit.
             LoadoutState.SuppressNextDiff = true;
             LoadoutFrames.CloseAllPopupFrames();
+            if (!LoadoutState.OpenedLocally)
+            {
+                LoadoutFrames.CloseModePicker();
+            }
         }
 
         LoadoutState.WeaponPicks.Clear();
+        LoadoutState.Ready.Clear();
     }
 
     private static void HandlePlayerTeleport(SteamNetworkingIdentity sender, BasePacket ipacket)

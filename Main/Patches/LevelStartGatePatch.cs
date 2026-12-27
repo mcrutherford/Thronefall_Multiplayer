@@ -1,15 +1,14 @@
 using HarmonyLib;
-using Steamworks;
+using ThronefallMP.Components;
 using ThronefallMP.Network;
 using ThronefallMP.UI;
 
 namespace ThronefallMP.Patches;
 
-// Gates the loadout popup's Start on every player having a weapon pick. The popup's play button is
-// UnityEvent-wired to one of two TransitionToSelectedLevel methods (and PreLevelMenuIsOpen — the
-// vanilla gate point — is dead in the current game build), so both are prefix-patched. Only starts
-// originating from the loadout GRID frame are gated: the Continue button (level-select frame) and the
-// in-map restart flow must pass through to their existing handling.
+// Online, the loadout popup's Play and Continue buttons say "I am done choosing" instead of starting the level: whoever
+// pressed first used to take everyone along with whatever weapon they had equipped. The host starts the level once all
+// players are ready (LoadoutWatcher). The buttons are UnityEvent-wired to one of two TransitionToSelectedLevel methods,
+// so both are prefix-patched. The in-map restart flow uses the same helper and passes through.
 [HarmonyPatch]
 public static class LevelStartGatePatch
 {
@@ -17,47 +16,34 @@ public static class LevelStartGatePatch
     [HarmonyPrefix]
     private static bool GateHelper()
     {
-        return GateAllows();
+        return !MarkReady();
     }
 
     [HarmonyPatch(typeof(LevelSelectUIFrameHelper), nameof(LevelSelectUIFrameHelper.TransitionToSelectedLevel))]
     [HarmonyPrefix]
     private static bool GateFrameHelper()
     {
-        return GateAllows();
+        return !MarkReady();
     }
 
-    private static bool GateAllows()
+    private static bool MarkReady()
     {
         if (!Plugin.Instance.Network.Online || !SceneTransitionManagerPatch.InLevelSelect)
         {
-            return true;
+            return false;
         }
 
-        var ui = UIFrameManager.instance;
-        if (ui == null || LoadoutFrames.HelperFor(ui.ActiveFrame) == null)
+        var frame = UIFrameManager.instance != null ? UIFrameManager.instance.ActiveFrame : null;
+        if (!LoadoutFrames.IsPopupFrame(frame))
         {
-            return true;
+            return false;
         }
 
-        if (Equip.LevelHasNoWeapon(LevelInteractor.lastActiveLevelInfo))
-        {
-            return true;
-        }
-
-        foreach (var player in Plugin.Instance.PlayerManager.GetAllPlayers())
-        {
-            LoadoutState.WeaponPicks.TryGetValue(player.Id, out var pick);
-            if (pick == Equipment.Invalid)
-            {
-                var name = SteamFriends.GetFriendPersonaName(player.SteamID);
-                UIManager.CreateMessageDialog(
-                    "Not so fast",
-                    $"Waiting for {name} to pick a weapon.");
-                return false;
-            }
-        }
-
+        // The flag is set by New Run and Play on the level-select frame, and cleared whenever that frame opens.
+        LoadoutWatcher.SetLocalReady(true,
+            LoadoutFrames.IsLevelSelectFrame(frame) ? LoadoutState.RunChoice.Continue
+            : MatchSaveLoadHandler.OverwriteCurrentSave ? LoadoutState.RunChoice.New
+            : LoadoutState.RunChoice.None);
         return true;
     }
 }

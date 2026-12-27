@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using HarmonyLib;
+using ThronefallMP.Network;
 using ThronefallMP.Patches;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -14,6 +15,8 @@ public static class LoadoutFrames
 {
     private static bool _resolved;
     private static UIFrame _levelSelect;
+    private static UIFrame _leaderboard;
+    private static UIFrame _bonusSelect;
     private static readonly List<LoadoutUIHelper> _loadoutHelpers = new();
 
     static LoadoutFrames()
@@ -25,6 +28,8 @@ public static class LoadoutFrames
     {
         _resolved = false;
         _levelSelect = null;
+        _leaderboard = null;
+        _bonusSelect = null;
         _loadoutHelpers.Clear();
     }
 
@@ -36,6 +41,15 @@ public static class LoadoutFrames
         }
 
         _levelSelect = Traverse.Create(UIFrameManager.instance).Field<UIFrame>("levelSelectFrame").Value;
+        _bonusSelect = Traverse.Create(UIFrameManager.instance).Field<UIFrame>("bonusLevelSelectFrame").Value;
+        foreach (var frame in Object.FindObjectsOfType<UIFrame>(true))
+        {
+            if (frame.name == "Leaderboard Frame")
+            {
+                _leaderboard = frame;
+            }
+        }
+
         foreach (var helper in Object.FindObjectsOfType<LoadoutUIHelper>(true))
         {
             if (!helper.inMatch && helper.frame != null)
@@ -55,8 +69,9 @@ public static class LoadoutFrames
         }
 
         Resolve();
-        if (frame == _levelSelect)
+        if (frame == _levelSelect || frame == _leaderboard)
         {
+            // The leaderboard opens on top of the level-select frame. Looking at it is not closing the popup.
             return true;
         }
 
@@ -69,6 +84,69 @@ public static class LoadoutFrames
         }
 
         return false;
+    }
+
+    // The frame with the Continue button.
+    public static bool IsLevelSelectFrame(UIFrame frame)
+    {
+        Resolve();
+        return frame != null && frame == _levelSelect;
+    }
+
+    // Shows a changed loadout in an open grid. OnShow destroys and recreates the buttons, which the vanilla open path
+    // follows with RefetchManagedElements and a selection: the mouse only sees registered buttons, and a controller moves
+    // from the selected one, so without it a controller could not reach any button until the grid was opened again.
+    public static void RebuildGrid(LoadoutUIHelper helper)
+    {
+        var frame = helper.frame;
+        var selected = frame.CurrentSelection is TFUIEquippable button ? button.Data : null;
+        helper.OnShow();
+        frame.RefetchManagedElements();
+        if (selected == null)
+        {
+            return;
+        }
+
+        var fields = Traverse.Create(helper);
+        foreach (var name in new[] { "weapons", "perks", "mutators" })
+        {
+            foreach (var element in fields.Field<List<TFUIEquippable>>(name).Value)
+            {
+                if (element.Data == selected)
+                {
+                    frame.Select(element);
+                    return;
+                }
+            }
+        }
+    }
+
+    // The host's save for the opened level came in after the popup opened: offer Continue or a new run accordingly.
+    public static void HostSaveArrived(string map, bool hasSave)
+    {
+        var info = LevelInteractor.lastActiveLevelInfo;
+        if (!PopupOpen || info == null || info.sceneName != map)
+        {
+            return;
+        }
+
+        var ui = UIFrameManager.instance;
+        if (IsLevelSelectFrame(ui.ActiveFrame))
+        {
+            var frame = ui.ActiveFrame;
+            frame.GetComponent<LevelSelectUIFrameHelper>().OnShow();
+            frame.Select(frame.firstSelected);
+        }
+        else if (hasSave && !info.ignoreSaves && LoadoutState.OpenedLocally && HelperFor(ui.ActiveFrame) != null)
+        {
+            // Already past the question whether to continue the run; go back to it. The frame selects the button that was
+            // pressed last, which is hidden now.
+            ui.CloseActiveFrame();
+            if (IsLevelSelectFrame(ui.ActiveFrame))
+            {
+                ui.ActiveFrame.Select(ui.ActiveFrame.firstSelected);
+            }
+        }
     }
 
     // The overworld loadout grid helper whose frame is currently shown, or null.
@@ -161,7 +239,15 @@ public static class LoadoutFrames
     public static void CloseAllPopupFrames()
     {
         var ui = UIFrameManager.instance;
-        for (var i = 0; i < 4 && ui != null && IsPopupFrame(ui.ActiveFrame); ++i)
+        if (ui == null || !IsPopupFrame(ui.ActiveFrame))
+        {
+            return;
+        }
+
+        // On the way out the level-select frame opens once more, which loads the level's saved run and the weapon this
+        // machine's player used in it.
+        var weapon = Equip.LocalWeapon;
+        for (var i = 0; i < 4 && IsPopupFrame(ui.ActiveFrame); ++i)
         {
             var helper = HelperFor(ui.ActiveFrame);
             if (helper != null)
@@ -176,6 +262,19 @@ public static class LoadoutFrames
                 }
             }
 
+            ui.CloseActiveFrame();
+        }
+
+        Equip.LocalWeapon = weapon;
+    }
+
+    // A bonus level opened by somebody else came with its mode picker underneath; it goes away with the popup.
+    public static void CloseModePicker()
+    {
+        var ui = UIFrameManager.instance;
+        Resolve();
+        if (ui != null && ui.ActiveFrame != null && ui.ActiveFrame == _bonusSelect)
+        {
             ui.CloseActiveFrame();
         }
     }

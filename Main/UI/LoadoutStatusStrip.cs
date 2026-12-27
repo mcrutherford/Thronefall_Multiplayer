@@ -3,11 +3,10 @@ using UnityEngine;
 
 namespace ThronefallMP.UI;
 
-// Small text strip parented into the loadout grid frame showing each player's weapon pick:
-//   "GenoC: Long Bow   ·   Too Damn FilthY: —"
-// Created lazily on first Show(); it lives inside the frame so it shows/hides with it, but is also
-// toggled explicitly so single-player popups don't show an MP strip. The frame (and thus the strip)
-// is destroyed on scene change; the Unity-null check rebuilds it lazily.
+// Small text strip under the loadout popup showing each player's weapon pick and who is ready:
+//   "GenoC: Long Bow (ready)   ·   Too Damn FilthY: —"
+// Created lazily on first Show(); it lives inside the popup's active frame so it shows/hides with it, but is also
+// toggled explicitly so single-player popups don't show an MP strip.
 public static class LoadoutStatusStrip
 {
     private static GameObject _root;
@@ -29,8 +28,8 @@ public static class LoadoutStatusStrip
             rect.anchorMin = new Vector2(0.5f, 0f);
             rect.anchorMax = new Vector2(0.5f, 0f);
             rect.pivot = new Vector2(0.5f, 0f);
-            rect.anchoredPosition = new Vector2(0f, 24f);
-            rect.sizeDelta = new Vector2(1400f, 40f);
+            rect.anchoredPosition = new Vector2(0f, 4f);
+            rect.sizeDelta = new Vector2(1400f, 62f);
 
             _text = _root.AddComponent<TextMeshProUGUI>();
             // Steal the font from an existing label in the frame so it matches the game's style.
@@ -39,7 +38,7 @@ public static class LoadoutStatusStrip
             {
                 _text.font = existing.font;
             }
-            _text.fontSize = 24f;
+            _text.fontSize = 22f;
             _text.alignment = TextAlignmentOptions.Center;
             _text.color = Color.white;
             _text.raycastTarget = false;
@@ -58,7 +57,19 @@ public static class LoadoutStatusStrip
 
     public static void SetText(string value)
     {
-        if (_text != null)
+        if (_text == null)
+        {
+            return;
+        }
+
+        var frame = UIFrameManager.instance.ActiveFrame;
+        if (frame != null && _root.transform.parent != frame.transform)
+        {
+            // Continue is on the level-select frame, Play on the grid; both need to say who is being waited for.
+            _root.transform.SetParent(frame.transform, false);
+        }
+
+        if (_text.text != value)
         {
             _text.text = value;
         }

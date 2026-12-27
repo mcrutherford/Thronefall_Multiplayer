@@ -4,7 +4,7 @@ using MPUIKIT;
 using Steamworks;
 using ThronefallMP.Components;
 using ThronefallMP.Network;
-using ThronefallMP.Network.Packets.Game;
+using ThronefallMP.Network.Sync;
 using ThronefallMP.Patches;
 using ThronefallMP.UI.Controls;
 using TMPro;
@@ -140,7 +140,11 @@ public class WeaponDialog : BaseUI
             icons.Add(AddWeaponIcon(weapons, choice).GetComponent<Selectable>());
         }
 
-        _selectedEquipment = choices[0];
+        // Confirming without choosing keeps the weapon this player had.
+        var current = SceneTransitionManagerPatch.InLevelSelect
+            ? Equip.LocalWeapon
+            : Plugin.Instance.PlayerManager.LocalPlayer?.Weapon ?? Equipment.Invalid;
+        _selectedEquipment = choices.Contains(current) ? current : choices[0];
         OnWeaponChanged?.Invoke();
 
         var buttons = UIHelper.CreateUIObject("buttons", panel);
@@ -168,23 +172,9 @@ public class WeaponDialog : BaseUI
         UIHelper.SetLayoutElement(_button.gameObject, minWidth: 140);
         _button.OnClick += () =>
         {
-            var response = new WeaponResponsePacket
-            {
-                Weapon = _selectedEquipment
-            };
-
-            if (Plugin.Instance.Network.Server)
-            {
-                var id = new SteamNetworkingIdentity();
-                id.SetSteamID(Plugin.Instance.PlayerManager.LocalPlayer.SteamID);
-                PacketHandler.HandlePacket(id, response);
-            }
-            else
-            {
-                Plugin.Instance.Network.Send(response);
-            }
-            
+            // Before answering: the answer can start the level at once.
             Destroy(gameObject);
+            LevelDataSync.AnswerWeaponRequest(_selectedEquipment);
         };
 
         for (var i = 0; i < icons.Count; ++i)
@@ -228,6 +218,8 @@ public class WeaponDialog : BaseUI
             }
 
             var equipment = Equip.Convert(equippable);
+            // EquippableIsUnlockedPatch adds the host's unlocks in the level select only.
+            unlocked |= HostUnlocks.Contains(equipment);
             if (unlocked && equipment != Equipment.Invalid && !result.Contains(equipment))
             {
                 result.Add(equipment);
@@ -359,9 +351,16 @@ public class WeaponDialog : BaseUI
     public void OnEnable()
     {
         ++UIFramePatch.DisableGameUIInputCount;
-        if (UIFrameManager.instance != null)
+        // In a level the end screen may be underneath, and it saves the match's rewards only when it has finished.
+        if (UIFrameManager.instance != null && SceneTransitionManagerPatch.InLevelSelect)
         {
             UIFrameManager.instance.CloseAllFrames();
+        }
+
+        if (_button != null)
+        {
+            // A controller moves from the selected element; without one it could not use the dialog.
+            _button.Button.Select();
         }
 
         if (LocalGamestate.Instance != null)
@@ -375,7 +374,8 @@ public class WeaponDialog : BaseUI
         --UIFramePatch.DisableGameUIInputCount;
         if (LocalGamestate.Instance != null)
         {
-            LocalGamestate.Instance.SetPlayerFreezeState(false);
+            var frame = UIFrameManager.instance != null ? UIFrameManager.instance.ActiveFrame : null;
+            LocalGamestate.Instance.SetPlayerFreezeState(frame != null && frame.freezePlayer);
         }
     }
 }

@@ -136,11 +136,6 @@ public static class Equip
         Equipment.FalchionAndTrap,
     };
 
-    // Some bonus modes fix the loadout without a weapon ("Just the Way They Are"): vanilla starts them weaponless
-    // and the loadout grid offers no pick, so the mod must not wait for one.
-    public static bool LevelHasNoWeapon(LevelInfo info) =>
-        info != null && info.HasFixedLoadout && !info.fixedLoadout.Exists(e => e is EquippableWeapon);
-
     private static readonly Dictionary<string, Equipment> NameToEquip = new()
     {
         { "", Equipment.Invalid },
@@ -362,6 +357,36 @@ public static class Equip
             EquipmentToEquippable[equipment] = pair.Value;
             EquippableToEquipment[pair.Value] = equipment;
             Plugin.Log.LogInfoFiltered("Equipment", $"- {(int)equipment} = {pair.Key} (dynamic)");
+        }
+    }
+
+    // The weapon this machine's player has picked, Invalid when there is none.
+    public static Equipment LocalWeapon
+    {
+        get
+        {
+            if (PerkManager.instance != null)
+            {
+                foreach (var item in PerkManager.instance.CurrentlyEquipped)
+                {
+                    if (item is EquippableWeapon)
+                    {
+                        return Convert(item);
+                    }
+                }
+            }
+
+            return Equipment.Invalid;
+        }
+        set
+        {
+            if (PerkManager.instance == null || value == Equipment.Invalid || value == LocalWeapon)
+            {
+                return;
+            }
+
+            PerkManager.instance.CurrentlyEquipped.RemoveAll(e => e is EquippableWeapon);
+            EquipEquipment(value);
         }
     }
 

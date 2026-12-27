@@ -4,6 +4,7 @@ using Steamworks;
 using ThronefallMP.Components;
 using ThronefallMP.Network;
 using ThronefallMP.Network.Packets.Game;
+using ThronefallMP.Network.Sync;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -85,6 +86,7 @@ public static class SceneTransitionManagerPatch
     {
         _queuedTransition = null;
         _deferredUntilSaved = null;
+        LevelDataSync.CloseWeaponDialog();
     }
 
     // The host is at this level: forget a change to another one that it has since left again.
@@ -116,6 +118,13 @@ public static class SceneTransitionManagerPatch
         }
         else
         {
+            LevelDataSync.CloseWeaponDialog();
+            if (InLevelSelect && to != "_StartMenu" && !DlcOwnership.IsLevelSelect(to))
+            {
+                // Everyone returns to this level's place on the map, not only the player whose game started it.
+                SceneTransitionManager.instance.SetLastLevelEntered(to);
+            }
+
             // Peers that did not press the button still show the After Match (Defeat/Victory) frame otherwise.
             if (UIFrameManager.instance != null)
             {
@@ -178,6 +187,8 @@ public static class SceneTransitionManagerPatch
                 return;
             }
 
+            var frame = UIFrameManager.instance.ActiveFrame;
+            var grid = frame != null ? frame.GetComponent<LoadoutUIHelper>() : null;
             var packet = new RequestLevelPacket
             {
                 To = scene,
@@ -185,7 +196,8 @@ public static class SceneTransitionManagerPatch
                 // Carries the presser's fresh-vs-continue choice (RestartLastDay sets false,
                 // Start Over sets true) so all peers' save-load passes agree. Only consumed for
                 // To==From restarts; normal level entry intentionally ignores it.
-                OverwriteSave = MatchSaveLoadHandler.OverwriteCurrentSave
+                OverwriteSave = MatchSaveLoadHandler.OverwriteCurrentSave,
+                PickWeapons = grid != null && grid.inMatch
             };
             
             foreach (var item in PerkManager.instance.CurrentlyEquipped)
