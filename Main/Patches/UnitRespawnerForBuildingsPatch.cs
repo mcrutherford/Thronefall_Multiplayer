@@ -1,8 +1,4 @@
-﻿using ThronefallMP.Components;
-using ThronefallMP.Network.Packets.Game;
-using UnityEngine;
-
-namespace ThronefallMP.Patches;
+﻿namespace ThronefallMP.Patches;
 
 public class UnitRespawnerForBuildingsPatch
 {
@@ -15,7 +11,8 @@ public class UnitRespawnerForBuildingsPatch
     {
         if (!Plugin.Instance.Network.Server)
         {
-            return 0;
+            // "No unit revived". 0 means the first unit, which Craaghelm's barracks then counted as alive again.
+            return -1;
         }
 
         var result = original(self);

@@ -118,6 +118,29 @@ public static class BossSpawnRegistry
             }
         }
 
+        // Craaghelm's Scrapper and Construct Colossus call in waves as their health drops.
+        foreach (var spawner in Object.FindObjectsOfType<SpawnerWithTrigger>(true))
+        {
+            var waves = Traverse.Create(spawner).Field<List<Wave>>("waves").Value;
+            if (waves == null)
+            {
+                continue;
+            }
+
+            for (var w = 0; w < waves.Count; ++w)
+            {
+                if (waves[w]?.spawns == null)
+                {
+                    continue;
+                }
+
+                for (var i = 0; i < waves[w].spawns.Count; ++i)
+                {
+                    entries.Add((Helpers.GetPath(spawner.transform), 2000000 + w * 1000 + i, waves[w].spawns[i]));
+                }
+            }
+        }
+
         // Totend's dragon summons a wave each time it loses a health segment, and the Corrupt King when it dies.
         foreach (var dragon in Object.FindObjectsOfType<FinalBossDragon>(true))
         {
