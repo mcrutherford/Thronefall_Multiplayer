@@ -16,7 +16,6 @@ namespace ThronefallMP.Network;
 // SteamID still arrive, so the host announces its lobby to recent partners and joiners ask them for one.
 public class RecentPartners : MonoBehaviour
 {
-    private const int Channel = 92;
     private const string HostMagic = "TFMPHOST1";
     private const string AskMagic = "TFMPASK1";
     private const int MaxPartners = 8;
@@ -35,7 +34,7 @@ public class RecentPartners : MonoBehaviour
     private readonly List<Partner> _partners = new();
     private readonly Dictionary<ulong, CSteamID> _hostedLobbies = new();
     private readonly HashSet<ulong> _announcedLobbies = new();
-    private readonly IntPtr[] _messages = new IntPtr[8];
+    private readonly SteamChannel _channel = new(92, "Partners");
     private CSteamID _lastHostedLobby = CSteamID.Nil;
     private float _nextMemberScan;
     private float _nextAsk;
@@ -68,7 +67,7 @@ public class RecentPartners : MonoBehaviour
             CloseHostingDialog();
         }
 
-        Receive();
+        _channel.Receive((sender, data) => Handle(sender, System.Text.Encoding.ASCII.GetString(data)));
 
         if (network.Online && Time.realtimeSinceStartup >= _nextMemberScan)
         {
@@ -107,9 +106,8 @@ public class RecentPartners : MonoBehaviour
     {
         var self = SteamUser.GetSteamID();
         var changed = false;
-        for (int i = 0, count = SteamMatchmaking.GetNumLobbyMembers(lobby); i < count; ++i)
+        foreach (var member in Network.LobbyMembers(lobby))
         {
-            var member = SteamMatchmaking.GetLobbyMemberByIndex(lobby, i);
             if (member == self || !member.IsValid())
             {
                 continue;
@@ -149,29 +147,6 @@ public class RecentPartners : MonoBehaviour
         if (_partners.Any(p => p.Id == id))
         {
             SteamNetworkingMessages.AcceptSessionWithUser(ref request.m_identityRemote);
-        }
-    }
-
-    private void Receive()
-    {
-        var received = SteamNetworkingMessages.ReceiveMessagesOnChannel(Channel, _messages, _messages.Length);
-        for (var i = 0; i < received; ++i)
-        {
-            try
-            {
-                var message = Marshal.PtrToStructure<SteamNetworkingMessage_t>(_messages[i]);
-                var data = new byte[message.m_cbSize];
-                Marshal.Copy(message.m_pData, data, 0, data.Length);
-                Handle(message.m_identityPeer.GetSteamID(), System.Text.Encoding.ASCII.GetString(data));
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogError($"Partners> {e}");
-            }
-            finally
-            {
-                SteamNetworkingMessage_t.Release(_messages[i]);
-            }
         }
     }
 
@@ -240,22 +215,9 @@ public class RecentPartners : MonoBehaviour
         Send(target, $"{HostMagic} {Plugin.Instance.Network.Lobby.m_SteamID}");
     }
 
-    private static void Send(CSteamID target, string text)
+    private void Send(CSteamID target, string text)
     {
-        var data = System.Text.Encoding.ASCII.GetBytes(text);
-        var identity = new SteamNetworkingIdentity();
-        identity.SetSteamID(target);
-        var handle = GCHandle.Alloc(data, GCHandleType.Pinned);
-        try
-        {
-            SteamNetworkingMessages.SendMessageToUser(
-                ref identity, handle.AddrOfPinnedObject(), (uint)data.Length,
-                Constants.k_nSteamNetworkingSend_Reliable | Constants.k_nSteamNetworkingSend_AutoRestartBrokenSession, Channel);
-        }
-        finally
-        {
-            handle.Free();
-        }
+        _channel.Send(target, System.Text.Encoding.ASCII.GetBytes(text));
     }
 
     private void Load()

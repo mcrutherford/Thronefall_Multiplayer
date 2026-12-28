@@ -18,14 +18,10 @@ namespace ThronefallMP.Tests;
 
 public class PacketTests
 {
-    // An approval is the only thing a player can say before being let in.
-    private static readonly Dictionary<PacketId, Type> Types =
-        Network.Network.PacketTypes.Concat(Network.Network.PendingPeerPacketTypes).ToDictionary(p => p.Key, p => p.Value);
-
     public static TheoryData<PacketId> Packets()
     {
         var data = new TheoryData<PacketId>();
-        foreach (var id in Types.Keys.Where(id => id != PacketId.Combined))
+        foreach (var id in PacketHandler.Known.Where(id => id != PacketId.Combined))
         {
             data.Add(id);
         }
@@ -101,8 +97,7 @@ public class PacketTests
         }
     }
 
-    private static BasePacket Create(PacketId id) =>
-        (BasePacket)Activator.CreateInstance(Types[id]);
+    private static BasePacket Create(PacketId id) => PacketHandler.Create(id);
 
     private static Buffer Transfer(BasePacket sent, BasePacket received)
     {
@@ -225,24 +220,41 @@ public class PacketRegistryTests
     [Fact]
     public void EveryIdHasItsPacket()
     {
-        foreach (var id in Enum.GetValues<PacketId>().Where(id => id is not (PacketId.SyncPlayer or PacketId.Approval)))
+        foreach (var id in Enum.GetValues<PacketId>().Where(id => id != PacketId.SyncPlayer))
         {
-            Assert.True(Network.Network.PacketTypes.ContainsKey(id), $"{id} is not in Network.PacketTypes");
-            Assert.Equal(id, Network.Network.CreatePacket(id).TypeID);
+            Assert.True(PacketHandler.Create(id) != null, $"{id} is not registered in PacketHandler");
+            Assert.Equal(id, PacketHandler.Create(id).TypeID);
         }
     }
 
-    // A packet needs an entry in two tables. Without the second one it arrives and nothing happens.
+    [Fact]
+    public void UnknownIdsAreIgnored()
+    {
+        Assert.Null(PacketHandler.Create((PacketId)9999));
+    }
+
+    // Until the password was right nothing else may be handled, and afterwards an approval would add the player again.
+    [Fact]
+    public void OnlyAnApprovalComesFromAStranger()
+    {
+        foreach (var id in PacketHandler.Known)
+        {
+            Assert.Equal(id == PacketId.Approval, PacketHandler.MayBeSentBy(false, id));
+            Assert.Equal(id != PacketId.Approval, PacketHandler.MayBeSentBy(true, id));
+        }
+    }
+
+    // One registered with a sync that does not know it would arrive and do nothing.
     [Fact]
     public void EveryPacketIsHandled()
     {
         var syncs = typeof(Plugin).Assembly.GetTypes()
             .Where(t => !t.IsAbstract && (t.IsSubclassOf(typeof(BaseSync)) || t.IsSubclassOf(typeof(BaseTargetSync))))
             .Select(Activator.CreateInstance).ToList();
-        foreach (var id in Network.Network.PacketTypes.Keys.Where(id => id != PacketId.Combined))
+        foreach (var id in PacketHandler.Known.Where(id => id != PacketId.Combined))
         {
-            var packet = Network.Network.CreatePacket(id);
-            var handlers = (PacketHandler.Handlers.ContainsKey(id) ? 1 : 0) +
+            var packet = PacketHandler.Create(id);
+            var handlers = (PacketHandler.HasHandler(id) ? 1 : 0) +
                            syncs.Count(s => s is BaseSync a ? a.CanHandle(packet) : ((BaseTargetSync)s).CanHandle(packet));
             Assert.True(handlers == 1, $"{id} is handled {handlers} times");
         }

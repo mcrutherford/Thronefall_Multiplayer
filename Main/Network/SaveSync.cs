@@ -15,7 +15,7 @@ namespace ThronefallMP.Network;
 // and never write match saves themselves.
 public class SaveSync : MonoBehaviour
 {
-    private const int Channel = 93;
+    private static readonly SteamChannel Channel = new(93, "SaveSync");
     private const string Magic = "TFMPSAVE2";
     private const int MaxSize = 500 * 1024;
 
@@ -25,7 +25,6 @@ public class SaveSync : MonoBehaviour
     private static readonly Dictionary<string, (string group, string json)> Early = new();
     // path -> what we last wrote there for the host.
     private static readonly Dictionary<string, string> Written = new();
-    private readonly IntPtr[] _messages = new IntPtr[8];
 
     private static bool IsClient => Plugin.Instance.Network.Online && !Plugin.Instance.Network.Server;
     private static string WeaponKey(CSteamID player) => $"mpWeapon_{player.m_SteamID}";
@@ -66,7 +65,7 @@ public class SaveSync : MonoBehaviour
 
         foreach (var partner in Plugin.Instance.Network.Partners)
         {
-            Send(partner, data);
+            Channel.Send(partner, data);
         }
 
         Plugin.Log.LogInfo($"SaveSync> sent {map} ({(json == null ? "no save" : $"{json.Length} chars")})");
@@ -171,81 +170,56 @@ public class SaveSync : MonoBehaviour
             return;
         }
 
-        var received = SteamNetworkingMessages.ReceiveMessagesOnChannel(Channel, _messages, _messages.Length);
-        for (var i = 0; i < received; ++i)
-        {
-            try
-            {
-                var message = Marshal.PtrToStructure<SteamNetworkingMessage_t>(_messages[i]);
-                if (message.m_identityPeer.GetSteamID() != Plugin.Instance.Network.Owner)
-                {
-                    continue;
-                }
-
-                var data = new byte[message.m_cbSize];
-                Marshal.Copy(message.m_pData, data, 0, data.Length);
-                var parts = Encoding.UTF8.GetString(data).Split(new[] { '\n' }, 5);
-                if (parts.Length == 5 && parts[0] == Magic && parts[3] != PartnerProgress.Group &&
-                    PartnerProgress.Group != "" && parts[3] != "")
-                {
-                    // Somebody joined and this machine has not switched to the new group's files yet.
-                    Plugin.Log.LogInfo($"SaveSync> {parts[1]} is another group's, keeping it until we have switched");
-                    Early[parts[1]] = (parts[3], parts[2] == "1" ? parts[4] : null);
-                    PartnerProgress.SwitchTo(parts[3]);
-                }
-                else if (parts.Length == 5 && parts[0] == Magic)
-                {
-                    var json = parts[2] == "1" ? parts[4] : null;
-                    var changed = !HostSaves.TryGetValue(parts[1], out var known) || known != json;
-                    HostSaves[parts[1]] = json;
-                    if (json == null)
-                    {
-                        LevelLoadQueue.Forget(parts[1]);
-                    }
-                    else
-                    {
-                        LevelLoadQueue.SaveArrived(parts[1]);
-                    }
-
-                    Plugin.Log.LogInfo($"SaveSync> received {parts[1]} ({(json != null ? "save" : "no save")})");
-                    // Right away: whoever hosts next continues from the file on their own machine. Before the host has
-                    // let us in, the group's progress and with it the file's name are not known yet.
-                    if (json != null && !PacketHandler.AwaitingConnectionApproval && PartnerProgress.ActiveKey != null)
-                    {
-                        WriteHostSave(parts[1], json);
-                    }
-
-                    if (changed)
-                    {
-                        UI.LoadoutFrames.HostSaveArrived(parts[1], json != null && !JsonUtility.FromJson<MatchSave>(json).runComplete);
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogError($"SaveSync> {e}");
-            }
-            finally
-            {
-                SteamNetworkingMessage_t.Release(_messages[i]);
-            }
-        }
+        Channel.Receive(OnMessage);
     }
 
-    private static void Send(CSteamID target, byte[] data)
+    private static void OnMessage(CSteamID sender, byte[] data)
     {
-        var identity = new SteamNetworkingIdentity();
-        identity.SetSteamID(target);
-        var handle = GCHandle.Alloc(data, GCHandleType.Pinned);
-        try
+        if (sender != Plugin.Instance.Network.Owner)
         {
-            SteamNetworkingMessages.SendMessageToUser(
-                ref identity, handle.AddrOfPinnedObject(), (uint)data.Length,
-                Constants.k_nSteamNetworkingSend_Reliable | Constants.k_nSteamNetworkingSend_AutoRestartBrokenSession, Channel);
+            return;
         }
-        finally
+
+        var parts = Encoding.UTF8.GetString(data).Split(new[] { '\n' }, 5);
+        if (parts.Length != 5 || parts[0] != Magic)
         {
-            handle.Free();
+            return;
+        }
+
+        var map = parts[1];
+        var json = parts[2] == "1" ? parts[4] : null;
+        var group = parts[3];
+        if (group != PartnerProgress.Group && PartnerProgress.Group != "" && group != "")
+        {
+            // Somebody joined and this machine has not switched to the new group's files yet.
+            Plugin.Log.LogInfo($"SaveSync> {map} is another group's, keeping it until we have switched");
+            Early[map] = (group, json);
+            PartnerProgress.SwitchTo(group);
+            return;
+        }
+
+        var changed = !HostSaves.TryGetValue(map, out var known) || known != json;
+        HostSaves[map] = json;
+        if (json == null)
+        {
+            LevelLoadQueue.Forget(map);
+        }
+        else
+        {
+            LevelLoadQueue.SaveArrived(map);
+        }
+
+        Plugin.Log.LogInfo($"SaveSync> received {map} ({(json != null ? "save" : "no save")})");
+        // Right away: whoever hosts next continues from the file on their own machine. Before the host has let us in, the
+        // group's progress and with it the file's name are not known yet.
+        if (json != null && !Plugin.Instance.Network.AwaitingApproval && PartnerProgress.ActiveKey != null)
+        {
+            WriteHostSave(map, json);
+        }
+
+        if (changed)
+        {
+            UI.LoadoutFrames.HostSaveArrived(map, json != null && !JsonUtility.FromJson<MatchSave>(json).runComplete);
         }
     }
 

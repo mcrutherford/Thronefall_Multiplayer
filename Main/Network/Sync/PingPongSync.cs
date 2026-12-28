@@ -1,4 +1,4 @@
-﻿using Steamworks;
+using Steamworks;
 using ThronefallMP.Network.Packets;
 using ThronefallMP.Network.Packets.Sync;
 
@@ -35,9 +35,7 @@ public class PingPongSync : BaseSync
         {
             case SyncPingPacket.PacketID:
             {
-                var id = new SteamNetworkingIdentity();
-                id.SetSteamID(peer);
-                Plugin.Instance.Network.SendSingle(SyncPongPacket.FromPing((SyncPingPacket)packet), id);
+                Plugin.Instance.Network.SendSingle(SyncPongPacket.FromPing((SyncPingPacket)packet), peer);
                 break;
             }
             case SyncPongPacket.PacketID:

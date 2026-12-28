@@ -135,7 +135,8 @@ public class LoadoutWatcher : MonoBehaviour
 
         // A local weapon click must never be absorbed by the selection-suppress below — remote
         // selections never touch weapon entries, so the weapon diff always runs.
-        var (selection, weapon) = Capture();
+        var selection = Equip.SharedSelection();
+        var weapon = Equip.LocalWeapon;
         if (weapon != _weaponSnapshot)
         {
             _weaponSnapshot = weapon;
@@ -171,7 +172,8 @@ public class LoadoutWatcher : MonoBehaviour
 
     private void OnOpened(Network.Network network)
     {
-        CaptureSnapshot();
+        _selectionSnapshot = Equip.SharedSelection();
+        _weaponSnapshot = Equip.LocalWeapon;
         _lastPlayerCount = Plugin.Instance.PlayerManager.GetAllPlayers().Count();
         LoadoutState.WeaponPicks[Plugin.Instance.PlayerManager.LocalId] = _weaponSnapshot;
 
@@ -319,7 +321,7 @@ public class LoadoutWatcher : MonoBehaviour
             {
                 SaveSync.SendSave(info.sceneName);
                 // The join-time list goes stale as the host unlocks more during the session.
-                network.Send(PacketHandler.BuildHostUnlocksPacket());
+                network.Send(HostUnlocks.BuildPacket());
             }
 
             network.Send(new LoadoutOpenPacket { Scene = info.sceneName });
@@ -350,41 +352,6 @@ public class LoadoutWatcher : MonoBehaviour
             PlayerId = Plugin.Instance.PlayerManager.LocalId,
             Weapon = _weaponSnapshot
         });
-    }
-
-    // Snapshot = (sorted non-weapon Equipment list, the single local weapon or Invalid).
-    private (List<Equipment> selection, Equipment weapon) Capture()
-    {
-        var selection = new List<Equipment>();
-        var weapon = Equipment.Invalid;
-        if (PerkManager.instance != null)
-        {
-            foreach (var item in PerkManager.instance.CurrentlyEquipped)
-            {
-                var equipment = Equip.Convert(item.name);
-                if (equipment == Equipment.Invalid)
-                {
-                    continue;
-                }
-
-                if (Equip.Weapons.Contains(equipment))
-                {
-                    weapon = equipment;
-                }
-                else
-                {
-                    selection.Add(equipment);
-                }
-            }
-        }
-
-        selection.Sort();
-        return (selection, weapon);
-    }
-
-    private void CaptureSnapshot()
-    {
-        (_selectionSnapshot, _weaponSnapshot) = Capture();
     }
 
     private void UpdateStrip()

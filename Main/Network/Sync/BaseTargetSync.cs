@@ -1,10 +1,9 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Steamworks;
 using ThronefallMP.Components;
 using ThronefallMP.Network.Packets;
 using ThronefallMP.Network.Packets.Game;
 using UnityEngine;
-using SteamNetworkingIdentity = Steamworks.SteamNetworkingIdentity;
 
 namespace ThronefallMP.Network.Sync;
 
@@ -142,7 +141,6 @@ public abstract class BaseTargetSync
         }
 
         _elapsed = 0f;
-        var id = new SteamNetworkingIdentity();
         foreach (var pair in toSend)
         {
             if (pair.Value.Count == 0)
@@ -150,7 +148,6 @@ public abstract class BaseTargetSync
                 continue;
             }
                 
-            id.SetSteamID(pair.Key);
             if (pair.Value.Count > CombineThreshold)
             {
                 Plugin.Instance.Network.SendSingle(
@@ -159,14 +156,14 @@ public abstract class BaseTargetSync
                         InnerPacketType = pair.Value[0].TypeID,
                         Packets = pair.Value
                     },
-                    id
+                    pair.Key
                 );
             }
             else
             {
                 foreach (var packet in pair.Value)
                 {
-                    Plugin.Instance.Network.SendSingle(packet, id);
+                    Plugin.Instance.Network.SendSingle(packet, pair.Key);
                 }
             }
         }

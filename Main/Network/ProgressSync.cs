@@ -15,10 +15,9 @@ namespace ThronefallMP.Network;
 // host pushes its copy after every save. Copies are only swapped in level select.
 public class ProgressSync : MonoBehaviour
 {
-    private const int Channel = 94;
     private const string Magic = "TFMPPROG2";
 
-    private readonly IntPtr[] _messages = new IntPtr[4];
+    private static readonly SteamChannel Channel = new(94, "ProgressSync");
     private static (string group, string baseSave, string craaghelmSave, CSteamID from)? _pending;
 
     private static bool IsHost => Plugin.Instance.Network.Online && Plugin.Instance.Network.Server;
@@ -39,7 +38,7 @@ public class ProgressSync : MonoBehaviour
 
         foreach (var partner in Plugin.Instance.Network.Partners)
         {
-            Send(partner, data);
+            Channel.Send(partner, data);
         }
 
         Plugin.Log.LogInfo("ProgressSync> sent group progress");
@@ -54,34 +53,7 @@ public class ProgressSync : MonoBehaviour
             return;
         }
 
-        var received = SteamNetworkingMessages.ReceiveMessagesOnChannel(Channel, _messages, _messages.Length);
-        for (var i = 0; i < received; ++i)
-        {
-            try
-            {
-                var message = Marshal.PtrToStructure<SteamNetworkingMessage_t>(_messages[i]);
-                var data = new byte[message.m_cbSize];
-                Marshal.Copy(message.m_pData, data, 0, data.Length);
-                using var reader = new BinaryReader(new MemoryStream(data));
-                if (reader.ReadString() == Magic)
-                {
-                    _pending = (reader.ReadString(), reader.ReadString(), reader.ReadString(), message.m_identityPeer.GetSteamID());
-                    if (IsClient && _pending.Value.from == Plugin.Instance.Network.Owner)
-                    {
-                        // Also when it is the current group: the last message counts.
-                        PartnerProgress.SwitchTo(_pending.Value.group);
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogError($"ProgressSync> {e}");
-            }
-            finally
-            {
-                SteamNetworkingMessage_t.Release(_messages[i]);
-            }
-        }
+        Channel.Receive(OnMessage);
 
         // Until this machine has switched to the same group its progress must not mix with theirs.
         if (_pending.HasValue && SceneTransitionManagerPatch.InLevelSelect && PartnerProgress.ActiveKey != null &&
@@ -90,6 +62,22 @@ public class ProgressSync : MonoBehaviour
             var pending = _pending.Value;
             _pending = null;
             Apply(pending.baseSave, pending.craaghelmSave, pending.from);
+        }
+    }
+
+    private void OnMessage(CSteamID sender, byte[] data)
+    {
+        using var reader = new BinaryReader(new MemoryStream(data));
+        if (reader.ReadString() != Magic)
+        {
+            return;
+        }
+
+        _pending = (reader.ReadString(), reader.ReadString(), reader.ReadString(), sender);
+        if (IsClient && sender == Plugin.Instance.Network.Owner)
+        {
+            // Also when it is the current group: the last message counts.
+            PartnerProgress.SwitchTo(_pending.Value.group);
         }
     }
 
@@ -110,7 +98,7 @@ public class ProgressSync : MonoBehaviour
                 var data = Pack();
                 if (data != null)
                 {
-                    Send(from, data);
+                    Channel.Send(from, data);
                 }
             }
         }
@@ -280,23 +268,6 @@ public class ProgressSync : MonoBehaviour
         }
 
         SaveServicesLocator.Instance.WriteAllText(SaveServicesLocator.Instance.GetFullSavePath(name), content);
-    }
-
-    private static void Send(CSteamID target, byte[] data)
-    {
-        var identity = new SteamNetworkingIdentity();
-        identity.SetSteamID(target);
-        var handle = GCHandle.Alloc(data, GCHandleType.Pinned);
-        try
-        {
-            SteamNetworkingMessages.SendMessageToUser(
-                ref identity, handle.AddrOfPinnedObject(), (uint)data.Length,
-                Constants.k_nSteamNetworkingSend_Reliable | Constants.k_nSteamNetworkingSend_AutoRestartBrokenSession, Channel);
-        }
-        finally
-        {
-            handle.Free();
-        }
     }
 
     [HarmonyPatch(typeof(SaveLoadManager), nameof(SaveLoadManager.SaveGame))]

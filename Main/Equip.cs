@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using HarmonyLib;
 using ThronefallMP.Utils;
 
@@ -371,7 +371,7 @@ public static class Equip
                 {
                     if (item is EquippableWeapon)
                     {
-                        return Convert(item);
+                        return Convert(item.name);
                     }
                 }
             }
@@ -388,6 +388,28 @@ public static class Equip
             PerkManager.instance.CurrentlyEquipped.RemoveAll(e => e is EquippableWeapon);
             EquipEquipment(value);
         }
+    }
+
+    // The perks and mutators, which all players share, in a fixed order.
+    public static List<Equipment> SharedSelection()
+    {
+        var selection = new List<Equipment>();
+        if (PerkManager.instance == null)
+        {
+            return selection;
+        }
+
+        foreach (var item in PerkManager.instance.CurrentlyEquipped)
+        {
+            var equipment = Convert(item.name);
+            if (equipment != Equipment.Invalid && !Weapons.Contains(equipment))
+            {
+                selection.Add(equipment);
+            }
+        }
+
+        selection.Sort();
+        return selection;
     }
 
     public static void ClearEquipments()

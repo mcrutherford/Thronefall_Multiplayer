@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 
 namespace ThronefallMP.Network.Packets.Game;
 
@@ -28,7 +28,7 @@ public class CombinedPacket : BasePacket
         var count = reader.ReadUInt16();
         for (var i = 0; i < count; ++i)
         {
-            var packet = Network.CreatePacket(InnerPacketType);
+            var packet = PacketHandler.Create(InnerPacketType);
             if (packet == null)
             {
                 Plugin.Log.LogWarning($"Unable to parse Combined packet, could not create packet of type '{InnerPacketType}'");

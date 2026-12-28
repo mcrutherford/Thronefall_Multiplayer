@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using HarmonyLib;
 using Steamworks;
 using ThronefallMP.Network.Packets;
@@ -66,7 +66,6 @@ public abstract class BaseSync
 
         if (CaresAboutPeer)
         {
-            var id = new SteamNetworkingIdentity();
             foreach (var peer in Plugin.Instance.Network.Peers)
             {
                 if (!_states.TryGetValue(peer, out var last))
@@ -78,8 +77,7 @@ public abstract class BaseSync
                 var packet = PacketToSend(last, peer);
                 if (packet != null)
                 {
-                    id.SetSteamID(peer);
-                    Plugin.Instance.Network.SendSingle(packet, id);
+                    Plugin.Instance.Network.SendSingle(packet, peer);
                 }
             }
         }

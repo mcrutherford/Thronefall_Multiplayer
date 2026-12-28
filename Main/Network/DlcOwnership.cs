@@ -53,9 +53,8 @@ public static class DlcOwnership
             return missing;
         }
 
-        for (int i = 0, count = SteamMatchmaking.GetNumLobbyMembers(lobby); i < count; ++i)
+        foreach (var member in Network.LobbyMembers(lobby))
         {
-            var member = SteamMatchmaking.GetLobbyMemberByIndex(lobby, i);
             if (SteamMatchmaking.GetLobbyMemberData(lobby, member, Key) != "1")
             {
                 missing.Add(SteamFriends.GetFriendPersonaName(member));

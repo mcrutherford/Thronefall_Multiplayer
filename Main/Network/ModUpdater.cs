@@ -15,8 +15,8 @@ namespace ThronefallMP.Network;
 // packet protocol (own channels, fixed byte layout) so that it keeps working between any two mod versions.
 public class ModUpdater : MonoBehaviour
 {
-    private const int RequestChannel = 90;
-    private const int ResponseChannel = 91;
+    private readonly SteamChannel _requests = new(90, "Updater");
+    private readonly SteamChannel _responses = new(91, "Updater");
     private const string Magic = "TFMPDLL1";
     public const int MaxDllSize = 500 * 1024;
     private const float TimeoutSeconds = 30f;
@@ -24,7 +24,6 @@ public class ModUpdater : MonoBehaviour
     private static string DllPath => typeof(Plugin).Assembly.Location;
 
     [UsedImplicitly] private Callback<SteamNetworkingMessagesSessionRequest_t> _sessionRequest;
-    private readonly IntPtr[] _messages = new IntPtr[8];
     private CSteamID _awaitingFrom = CSteamID.Nil;
     private CSteamID _awaitingLobby = CSteamID.Nil;
     private float _awaitingSince;
@@ -92,7 +91,7 @@ public class ModUpdater : MonoBehaviour
         _awaitingLobby = lobby;
         _awaitingSince = Time.realtimeSinceStartup;
         UIManager.LobbyListPanel.ShowHideConnectingDialog(true);
-        Send(owner, Encoding.ASCII.GetBytes(Magic), RequestChannel);
+        _requests.Send(owner, Encoding.ASCII.GetBytes(Magic));
         Plugin.Log.LogInfo($"Updater> requested dll from {owner.m_SteamID}");
     }
 
@@ -106,12 +105,12 @@ public class ModUpdater : MonoBehaviour
         var network = Plugin.Instance.Network;
         if (network.Online && network.Server)
         {
-            Receive(RequestChannel, HandleRequest);
+            _requests.Receive(HandleRequest);
         }
 
         if (_awaitingFrom != CSteamID.Nil)
         {
-            Receive(ResponseChannel, HandleResponse);
+            _responses.Receive(HandleResponse);
             if (_awaitingFrom != CSteamID.Nil && Time.realtimeSinceStartup - _awaitingSince > TimeoutSeconds)
             {
                 Fail("The host did not answer. Is the host running a mod version with the updater?");
@@ -123,7 +122,7 @@ public class ModUpdater : MonoBehaviour
     {
         var id = request.m_identityRemote.GetSteamID();
         var network = Plugin.Instance.Network;
-        if (network.Server && IsLobbyMember(network.Lobby, id))
+        if (network.Server && Network.LobbyMembers(network.Lobby).Contains(id))
         {
             SteamNetworkingMessages.AcceptSessionWithUser(ref request.m_identityRemote);
         }
@@ -132,7 +131,7 @@ public class ModUpdater : MonoBehaviour
     private void HandleRequest(CSteamID sender, byte[] data)
     {
         var network = Plugin.Instance.Network;
-        if (!IsLobbyMember(network.Lobby, sender) || Encoding.ASCII.GetString(data) != Magic)
+        if (!Network.LobbyMembers(network.Lobby).Contains(sender) || Encoding.ASCII.GetString(data) != Magic)
         {
             return;
         }
@@ -158,7 +157,7 @@ public class ModUpdater : MonoBehaviour
         writer.Write(dll.Length);
         writer.Write(dll);
         writer.Flush();
-        Send(sender, stream.ToArray(), ResponseChannel);
+        _responses.Send(sender, stream.ToArray());
         Plugin.Log.LogInfo($"Updater> sent dll ({dll.Length} bytes) to {sender.m_SteamID}");
     }
 
@@ -307,62 +306,6 @@ public class ModUpdater : MonoBehaviour
         if (network.Online && !network.Lobby.IsValid())
         {
             network.Local();
-        }
-    }
-
-    private static bool IsLobbyMember(CSteamID lobby, CSteamID id)
-    {
-        for (int i = 0, count = SteamMatchmaking.GetNumLobbyMembers(lobby); i < count; ++i)
-        {
-            if (SteamMatchmaking.GetLobbyMemberByIndex(lobby, i) == id)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private void Receive(int channel, Action<CSteamID, byte[]> handler)
-    {
-        var received = SteamNetworkingMessages.ReceiveMessagesOnChannel(channel, _messages, _messages.Length);
-        for (var i = 0; i < received; ++i)
-        {
-            try
-            {
-                var message = Marshal.PtrToStructure<SteamNetworkingMessage_t>(_messages[i]);
-                var data = new byte[message.m_cbSize];
-                Marshal.Copy(message.m_pData, data, 0, data.Length);
-                handler(message.m_identityPeer.GetSteamID(), data);
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogError($"Updater> {e}");
-            }
-            finally
-            {
-                SteamNetworkingMessage_t.Release(_messages[i]);
-            }
-        }
-    }
-
-    private static void Send(CSteamID target, byte[] data, int channel)
-    {
-        var identity = new SteamNetworkingIdentity();
-        identity.SetSteamID(target);
-        var handle = GCHandle.Alloc(data, GCHandleType.Pinned);
-        try
-        {
-            var result = SteamNetworkingMessages.SendMessageToUser(
-                ref identity, handle.AddrOfPinnedObject(), (uint)data.Length,
-                Constants.k_nSteamNetworkingSend_Reliable | Constants.k_nSteamNetworkingSend_AutoRestartBrokenSession, channel);
-            if (result != EResult.k_EResultOK)
-            {
-                Plugin.Log.LogWarning($"Updater> send to {target.m_SteamID} returned {result}");
-            }
-        }
-        finally
-        {
-            handle.Free();
         }
     }
 }

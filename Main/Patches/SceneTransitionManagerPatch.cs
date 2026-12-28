@@ -307,9 +307,7 @@ public static class SceneTransitionManagerPatch
 
             if (Plugin.Instance.Network.Server)
             {
-                var id = new SteamNetworkingIdentity();
-                id.SetSteamID(Plugin.Instance.Network.Owner);
-                PacketHandler.HandlePacket(id, packet);
+                PacketHandler.Handle(Plugin.Instance.Network.Owner, packet);
             }
             else
             {

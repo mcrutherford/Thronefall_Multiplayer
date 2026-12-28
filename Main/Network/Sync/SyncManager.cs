@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Steamworks;
 using ThronefallMP.Network.Packets;
 
@@ -58,7 +58,7 @@ public static class SyncManager
         }
     }
 
-    public static bool HandlePacket(SteamNetworkingIdentity sender, BasePacket packet)
+    public static bool HandlePacket(CSteamID sender, BasePacket packet)
     {
         foreach (var sync in RegisteredSyncs)
         {
@@ -67,7 +67,7 @@ public static class SyncManager
                 continue;
             }
             
-            sync.Handle(sender.GetSteamID(), packet);
+            sync.Handle(sender, packet);
             return true;
         }
         
@@ -78,7 +78,7 @@ public static class SyncManager
                 continue;
             }
             
-            sync.Handle(sender.GetSteamID(), packet);
+            sync.Handle(sender, packet);
             return true;
         }
         

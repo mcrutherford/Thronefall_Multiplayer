@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Steamworks;
@@ -135,9 +135,7 @@ public class LevelDataSync : BaseSync
         
         if (packet.From != SceneTransitionManagerPatch.CurrentScene)
         {
-            var id = new SteamNetworkingIdentity();
-            id.SetSteamID(peer);
-            Plugin.Instance.Network.SendSingle(CreateSyncPacket(peer), id);
+            Plugin.Instance.Network.SendSingle(CreateSyncPacket(peer), peer);
             return;
         }
 
@@ -358,7 +356,6 @@ public class LevelDataSync : BaseSync
     // Asks only the players who have not picked, so nobody who already did is asked twice.
     private void RequestMissingWeapons()
     {
-        var id = new SteamNetworkingIdentity();
         var request = new WeaponRequestPacket();
         foreach (var player in Plugin.Instance.PlayerManager.GetAllPlayers())
         {
@@ -373,8 +370,7 @@ public class LevelDataSync : BaseSync
                 continue;
             }
 
-            id.SetSteamID(player.SteamID);
-            Plugin.Instance.Network.SendSingle(request, id);
+            Plugin.Instance.Network.SendSingle(request, player.SteamID);
         }
     }
 
@@ -585,9 +581,7 @@ public class LevelDataSync : BaseSync
         var response = new WeaponResponsePacket { Weapon = weapon };
         if (Plugin.Instance.Network.Server)
         {
-            var id = new SteamNetworkingIdentity();
-            id.SetSteamID(Plugin.Instance.PlayerManager.LocalPlayer.SteamID);
-            PacketHandler.HandlePacket(id, response);
+            PacketHandler.Handle(Plugin.Instance.PlayerManager.LocalPlayer.SteamID, response);
         }
         else
         {
