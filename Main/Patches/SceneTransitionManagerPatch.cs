@@ -81,11 +81,15 @@ public static class SceneTransitionManagerPatch
         }
     }
 
+    // The level this machine still has to go to, after the one it is loading or showing now.
+    public static string PendingLevel => _deferredUntilSaved?.to ?? _queuedTransition?.to;
+
     // Drops level changes that still wait for the current one, e.g. after leaving the session.
     public static void ForgetPending()
     {
         _queuedTransition = null;
         _deferredUntilSaved = null;
+        LevelLoadQueue.Forget();
         LevelDataSync.CloseWeaponDialog();
     }
 
@@ -176,6 +180,10 @@ public static class SceneTransitionManagerPatch
         {
             Transition(to, from);
         }
+        else
+        {
+            LevelLoadQueue.Apply();
+        }
     }
     
     private static void TransitionToScene(On.SceneTransitionManager.orig_TransitionToScene original, SceneTransitionManager self, string scene)
@@ -222,6 +230,12 @@ public static class SceneTransitionManagerPatch
         CurrentScene = scene;
         InLevelSelect = DlcOwnership.IsLevelSelect(scene);
         Plugin.Log.LogInfo($"Transitioning '{scene}'");
+        // While another change is running the game ignores this one.
+        if (!self.SceneTransitionIsRunning)
+        {
+            LevelLoadQueue.LevelLoading();
+        }
+
         foreach (var data in Plugin.Instance.PlayerManager.GetAllPlayerData())
         {
             if (data == null)
@@ -255,6 +269,11 @@ public static class SceneTransitionManagerPatch
     private static GameObject _networkRoot;
     private static void OnSceneChanged(Scene scene, LoadSceneMode mode)
     {
+        if (scene.name == CurrentScene)
+        {
+            Plugin.Instance.StartCoroutine(LevelLoadQueue.ReadyAfterLoad());
+        }
+
         if (InLevelSelect)
         {
             // Repurpose this into something else.

@@ -170,6 +170,11 @@ public static class PacketHandler
     private static void HandleDayNight(SteamNetworkingIdentity sender, BasePacket ipacket)
     {
         var packet = (DayNightPacket)ipacket;
+        if (LevelLoadQueue.Defer($"the {packet.Timestate}", () => HandleDayNight(sender, ipacket)))
+        {
+            return;
+        }
+
         if (packet.Timestate == DayNightCycle.Instance.CurrentTimestate)
         {
             return;
@@ -970,6 +975,11 @@ public static class PacketHandler
     private static void HandleConfirmBuild(SteamNetworkingIdentity sender, BasePacket ipacket)
     {
         var packet = (ConfirmBuildPacket)ipacket;
+        if (LevelLoadQueue.Defer($"building {packet.BuildingId}:{packet.Level}", () => HandleConfirmBuild(sender, ipacket)))
+        {
+            return;
+        }
+
         if (packet.PlayerID == Plugin.Instance.PlayerManager.LocalId)
         {
             Plugin.Log.LogInfoFiltered("PacketHandler", $"Local build of {packet.BuildingId}:{packet.Level}:{packet.Choice} confirmed");

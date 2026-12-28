@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using HarmonyLib;
 using ThronefallMP.Components;
+using ThronefallMP.Network;
 using ThronefallMP.Network.Packets.PlayerCommand;
 using UnityEngine;
 
@@ -80,6 +81,8 @@ public static class BuildSlotPatch
                 .Field<List<TaggedObject>>("bufferedPlayers").Value;
             buffered?.RemoveAll(o => o == null);
         }
+
+        LevelLoadQueue.LevelReady();
     }
 
     private static void AssignId(BuildSlot self, ushort id)
