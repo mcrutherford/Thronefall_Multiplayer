@@ -76,41 +76,20 @@ namespace ThronefallMP
                 }
             }
             
+            foreach (var apply in PatchList.BeforeHarmony)
+            {
+                apply();
+            }
+
             Harmony.CreateAndPatchAll(Assembly.GetExecutingAssembly());
+            foreach (var apply in PatchList.AfterHarmony)
+            {
+                apply();
+            }
+
             // Bind now so the [Controls] keys appear in the config file before the Controls menu is first opened.
             _ = ModKeybinds.OpenChat;
             _ = ModKeybinds.PlayerList;
-            
-            // Patch all the methods.
-            BuildingInteractorPatch.Apply();
-            BuildSlotPatch.Apply();
-            CameraRigPatch.Apply();
-            CommandUnitsPatch.Apply();
-            CostDisplayPatch.Apply();
-            DayNightCyclePatch.Apply();
-            EnemySpawnerPatch.Apply();
-            GateOpenerPatch.Apply();
-            HpPatch.Apply();
-            InGameResignUIHelperPatch.Apply();
-            LevelBorderPatch.Apply();
-            NightCallPatch.Apply();
-            PathFinderMovementEnemyPatch.Apply();
-            PathfindMovementPlayerunitPatch.Apply();
-            PerkHpModifyerPatch.Apply();
-            PerkWeaponModifyerPatch.Apply();
-            PlayerAttackPatch.Apply();
-            PlayerInteractionPatch.Apply();
-            PlayerMovementPatch.Apply();
-            PlayerSceptPatch.Apply();
-            RevivePanelPatch.Apply();
-            SceneTransitionManagerPatch.Apply();
-            SteamManagerPatch.Apply();
-            TreasuryUIPatch.Apply();
-            UIFrameManagerPatch.Apply();
-            UIFramePatch.Apply();
-            UnitRespawnerForBuildingsPatch.Apply();
-            UpgradeAssassinsTrainingPatch.Apply();
-            WeaponEquipperPatch.Apply();
             
             // Apply settings.
             Application.runInBackground = true;

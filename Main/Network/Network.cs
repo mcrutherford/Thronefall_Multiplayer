@@ -766,6 +766,7 @@ public class Network : MonoBehaviour
         { LoadoutReadyPacket.PacketID, typeof(LoadoutReadyPacket) },
         { OutfitPacket.PacketID, typeof(OutfitPacket) },
         { BoltPacket.PacketID, typeof(BoltPacket) },
+        { EnemyMovePacket.PacketID, typeof(EnemyMovePacket) },
         { LoadoutStateRequestPacket.PacketID, typeof(LoadoutStateRequestPacket) },
         { HostUnlocksPacket.PacketID, typeof(HostUnlocksPacket) },
         { CombinedPacket.PacketID, typeof(CombinedPacket) },

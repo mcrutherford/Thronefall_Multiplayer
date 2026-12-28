@@ -71,6 +71,7 @@ public enum PacketId
     Outfit,
     PowerUp,
     Bolt,
+    EnemyMove,
 }
 
 public static class PacketHandler
@@ -97,6 +98,7 @@ public static class PacketHandler
         { EnemySpawnPacket.PacketID, HandleEnemySpawn },
         { DeathSpawnPacket.PacketID, HandleDeathSpawn },
         { BoltPacket.PacketID, HandleBolt },
+        { EnemyMovePacket.PacketID, (_, packet) => EnemyMoves.Show((EnemyMovePacket)packet) },
         { LockTargetPacket.PacketID, HandleLockTarget },
         { TeleportPlayerPacket.PacketID, HandlePlayerTeleport },
         { ResignPacket.PacketID, HandleResign },

@@ -217,7 +217,7 @@ public class PacketRegistryTests
             "TeleportPlayer", "WeaponRequest", "WeaponResponse", "BuildOrUpgrade", "CancelBuild", "CommandAdd",
             "CommandHoldPosition", "CommandPlace", "ConfirmBuild", "ManualAttack", "Victory", "LockTarget", "BossSpawn",
             "LoadoutOpen", "LoadoutSelection", "LoadoutWeapon", "LoadoutClose", "LoadoutStateRequest", "HostUnlocks",
-            "BoostBuilding", "DeathSpawn", "TogglePath", "LoadoutReady", "Outfit", "PowerUp", "Bolt"
+            "BoostBuilding", "DeathSpawn", "TogglePath", "LoadoutReady", "Outfit", "PowerUp", "Bolt", "EnemyMove"
         };
         Assert.Equal(expected, Enum.GetValues<PacketId>().OrderBy(id => (int)id).Select(id => id.ToString()));
     }

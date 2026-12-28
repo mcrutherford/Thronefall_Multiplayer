@@ -1,39 +1,59 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 
-// Attaches every patch of the mod to the game's code, in Mono like the game. A patch whose target has changed its
-// parameters compiles, but throws when the game starts and takes the whole mod with it.
+// Attaches every patch of the mod to the game's code, in Mono like the game and in the same order as the plugin.
+//  - A patch whose target has changed its parameters compiles, but throws when the game starts and takes the whole mod
+//    with it.
+//  - A patch on a tiny method never runs if a method that calls it was patched before (see PatchList).
 // Arguments: the mod's DLL, then the folders to look for other DLLs in.
 internal static class Program
 {
     // Its Apply asks Unity for animation ids.
     private static readonly string[] NeedsUnity = { "PlayerMovementPatch" };
 
-    private const BindingFlags AnyStatic = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    // What Mono builds into the caller: methods shorter than this many bytes.
+    private const int InlinedBelow = 20;
+
+    private const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public |
+                                     BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+
+    private static readonly List<MethodBase> Patched = new List<MethodBase>();
+    private static int _failed;
 
     private static int Main(string[] args)
     {
         AppDomain.CurrentDomain.AssemblyResolve += (sender, missing) => args.Skip(1)
             .Select(folder => Path.Combine(folder, new AssemblyName(missing.Name).Name + ".dll"))
             .Where(File.Exists).Select(Assembly.LoadFrom).FirstOrDefault();
-        return AttachAll(Assembly.LoadFrom(args[0]), Assembly.Load("0Harmony"));
+        return Run(Assembly.LoadFrom(args[0]), Assembly.Load("0Harmony"));
     }
 
-    private static int AttachAll(Assembly mod, Assembly harmony)
+    private static int Run(Assembly mod, Assembly harmony)
     {
-        var failed = 0;
-        var methods = 0;
+        var hooks = AttachHooks(mod, "BeforeHarmony");
+        var classes = AttachClasses(mod, harmony);
+        hooks += AttachHooks(mod, "AfterHarmony");
+        CheckOrder();
+        Console.WriteLine("Harmony: " + classes + " classes, On.*: " + hooks + " classes, " + Patched.Count +
+                          " methods, failed: " + _failed);
+        return _failed == 0 ? 0 : 1;
+    }
+
+    private static int AttachClasses(Assembly mod, Assembly harmony)
+    {
         var harmonyType = harmony.GetType("HarmonyLib.Harmony");
         var patchAttribute = harmony.GetType("HarmonyLib.HarmonyPatch");
         var instance = Activator.CreateInstance(harmonyType, "thronefall_mp.tests");
         var createProcessor = harmonyType.GetMethod("CreateClassProcessor", new[] { typeof(Type) });
+        var patchedMethods = harmonyType.GetMethod("GetPatchedMethods");
         var classes = mod.GetTypes().Where(t => t.GetCustomAttributes(patchAttribute, true).Length > 0).ToList();
         foreach (var type in classes)
         {
-            failed += Try(type.FullName, () =>
+            Try(type.FullName, () =>
             {
                 var processor = createProcessor.Invoke(instance, new object[] { type });
                 var patched = (ICollection)processor.GetType().GetMethod("Patch").Invoke(processor, null);
@@ -41,30 +61,101 @@ internal static class Program
                 {
                     throw new InvalidOperationException("patches nothing");
                 }
-
-                methods += patched.Count;
             });
+            Patched.AddRange(((IEnumerable)patchedMethods.Invoke(instance, null)).Cast<MethodBase>().Except(Patched).ToList());
         }
 
-        var hooks = mod.GetTypes().Where(t => t.Namespace == "ThronefallMP.Patches")
-            .Select(t => t.GetMethod("Apply", AnyStatic, null, Type.EmptyTypes, null))
-            .Where(m => m != null && !NeedsUnity.Contains(m.DeclaringType.Name)).ToList();
-        foreach (var apply in hooks)
-        {
-            failed += Try(apply.DeclaringType.Name + ".Apply", () => apply.Invoke(null, null));
-        }
-
-        Console.WriteLine("Harmony: " + classes.Count + " classes on " + methods + " methods, On.*: " + hooks.Count +
-                          " classes, failed: " + failed);
-        return failed == 0 ? 0 : 1;
+        return classes.Count;
     }
 
-    private static int Try(string name, Action attach)
+    private static int AttachHooks(Assembly mod, string list)
+    {
+        var hooks = (Action[])mod.GetType("ThronefallMP.Patches.PatchList", true).GetField(list, Any).GetValue(null);
+        foreach (var hook in hooks)
+        {
+            var type = hook.Method.DeclaringType;
+            if (!NeedsUnity.Contains(type.Name))
+            {
+                Try(type.Name + ".Apply", hook);
+            }
+
+            // On.Type.add_Method
+            var game = Assembly.Load("Assembly-CSharp");
+            foreach (var added in Calls(hook.Method).Where(m => m.Name.StartsWith("add_") && m.DeclaringType.FullName.StartsWith("On.")))
+            {
+                var target = game.GetType(added.DeclaringType.FullName.Substring("On.".Length), true);
+                Patched.AddRange(target.GetMethods(Any).Where(m => m.Name == added.Name.Substring("add_".Length)));
+            }
+        }
+
+        return hooks.Length;
+    }
+
+    private static void CheckOrder()
+    {
+        for (var i = 1; i < Patched.Count; ++i)
+        {
+            var body = Patched[i].GetMethodBody();
+            if (body == null || body.GetILAsByteArray().Length >= InlinedBelow)
+            {
+                continue;
+            }
+
+            foreach (var caller in Patched.Take(i).Where(earlier => Calls(earlier).Contains(Patched[i])))
+            {
+                Fail(Name(Patched[i]), "is so small that it becomes part of " + Name(caller) + ", which is patched before it");
+            }
+        }
+    }
+
+    // Reads the code byte by byte instead of decoding it. What is not a call does not resolve to a method, or not to one
+    // that anybody asks about.
+    private static IEnumerable<MethodBase> Calls(MethodBase method)
+    {
+        const byte call = 0x28;
+        const byte callvirt = 0x6F;
+        var body = method.GetMethodBody();
+        var code = body == null ? new byte[0] : body.GetILAsByteArray();
+        for (var i = 0; i + 4 < code.Length; ++i)
+        {
+            if (code[i] != call && code[i] != callvirt)
+            {
+                continue;
+            }
+
+            MethodBase called = null;
+            try
+            {
+                called = method.Module.ResolveMethod(BitConverter.ToInt32(code, i + 1));
+            }
+            catch (Exception)
+            {
+                // Not a call.
+            }
+
+            if (called != null)
+            {
+                yield return called;
+            }
+        }
+    }
+
+    private static string Name(MethodBase method)
+    {
+        return method.DeclaringType.Name + "." + method.Name;
+    }
+
+    private static void Fail(string name, string reason)
+    {
+        ++_failed;
+        Console.WriteLine("FAILED " + name + ": " + reason);
+    }
+
+    private static void Try(string name, Action attach)
     {
         try
         {
             attach();
-            return 0;
         }
         catch (Exception e)
         {
@@ -73,8 +164,7 @@ internal static class Program
                 e = e.InnerException;
             }
 
-            Console.WriteLine("FAILED " + name + ": " + e.GetType().Name + ", " + e.Message.Split('\n')[0]);
-            return 1;
+            Fail(name, e.GetType().Name + ", " + e.Message.Split('\n')[0]);
         }
     }
 }
