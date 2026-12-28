@@ -8,6 +8,8 @@ public class ResourceSync : BaseSync
 {
     // A client forgets the gold when it enters a level, which can be after the host has sent it.
     protected override float ForceUpdateTimer => 1f;
+    // While the host is loading it still has the last level's.
+    protected override bool ShouldUpdate => base.ShouldUpdate && LevelLoadQueue.Ready;
 
     protected override BasePacket CreateSyncPacket(CSteamID peer)
     {

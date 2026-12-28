@@ -323,6 +323,8 @@ public static class CommandUnitsPatch
     {
         var tagManager = Traverse.Create(self).Field<TagManager>("tagManager");
         var hpPlayer = Traverse.Create(self).Field<Hp>("hpPlayer");
+        // Still set for a player who was knocked out with the button held.
+        data.CommandUnitsButtonLast &= data.SharedData.CommandUnitsButton;
         if (data.SharedData.CommandUnitsButton && !data.CommandUnitsButtonLast && !self.rangeIndicator.Active)
         {
             self.rangeIndicator.Activate();

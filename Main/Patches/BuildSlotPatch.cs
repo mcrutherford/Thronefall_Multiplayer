@@ -422,9 +422,10 @@ public static class BuildSlotPatch
             return;
         }
 
+        // The building itself as well: on Craaghelm the next step can cost energy cores, and gold would come back as those.
         var target = interactor.targetBuilding;
-        if (target != null && target != building &&
-            (building.IsRootOf.Contains(target) || target.ActivatorBuilding == building))
+        if (target != null &&
+            (target == building || building.IsRootOf.Contains(target) || target.ActivatorBuilding == building))
         {
             interactor.costDisplay.CancelFill(player);
         }

@@ -88,9 +88,13 @@ public class EnemySpawnerPatch
 	    // loadedBalanceFromSave on retry/continue, so both must be read before original.
 	    var loadedBalanceFromSave = Traverse.Create(self).Field<bool>("loadedBalanceFromSave").Value;
 	    // Generated waves (the endless challenge, Eternal Trials) bring their own starting gold: the generator overwrites
-	    // the level's value during original.
-	    var generatesWaves = EndlessWavesPatch.IsEndless(self) || self.waveGeneratorScript != null &&
-		    Traverse.Create(self).Property<bool>("isInEternalTrialMode").Value;
+	    // the level's value during original. The mode is the one that was chosen; the spawner's own is only set in original.
+	    // Until then it is what the level was made with: Nordfels Siege says Eternal Trials there, and began with no gold.
+	    var mode = LocalGamestate.GameModeSet
+		    ? LocalGamestate.SelectedGameMode
+		    : Traverse.Create(self).Field<LocalGamestate.GameMode>("currentMode").Value;
+	    var generatesWaves = EndlessWavesPatch.IsEndless(self) ||
+		    self.waveGeneratorScript != null && mode == LocalGamestate.GameMode.EternalTrial;
 	    var captured = generatesWaves ? 0 : self.goldBalanceAtStart;
 	    var restored = _loadedBalance;
 	    _loadedBalance = null;
@@ -103,6 +107,12 @@ public class EnemySpawnerPatch
 	    original(self);
 	    var vanillaBonuses = self.goldBalanceAtStart;
 	    self.goldBalanceAtStart = captured + vanillaBonuses;
+	    // The end screen's graph starts with what original saw.
+	    var netWorth = LevelProgressManager.instance.GetLevelDataForActiveScene(self.gameObject.scene.name)?.dayToDayNetworth;
+	    if (netWorth?.Count > 0)
+	    {
+		    netWorth[netWorth.Count - 1] = self.goldBalanceAtStart;
+	    }
 
 	    GlobalData.LocalBalanceDelta = 0;
 	    GlobalData.LocalEnergyCoreDelta = 0;
@@ -129,11 +139,18 @@ public class EnemySpawnerPatch
 	    }
 	    else
 	    {
-		    Plugin.Log.LogInfo($"Give starting balance {captured + vanillaBonuses}");
-		    GlobalData.Internal.Balance = captured + vanillaBonuses;
-		    GlobalData.Internal.NetWorth = captured + vanillaBonuses;
+		    var balance = captured + vanillaBonuses + TreasureHunterBonus(self);
+		    Plugin.Log.LogInfo($"Give starting balance {balance}");
+		    GlobalData.Internal.Balance = balance;
+		    GlobalData.Internal.NetWorth = balance;
 		    GlobalData.Internal.EnergyCores = 0;
 	    }
+    }
+
+    private static int TreasureHunterBonus(EnemySpawner self)
+    {
+	    return Traverse.Create(self).Field<bool>("treasureHunterActive").Value &&
+	           self.GetTreasureHunterBonus(self.Wavenumber, out var bonus) ? bonus : 0;
     }
 
     private static bool IsAliveEnemy(GameObject enemy)
@@ -160,9 +177,11 @@ public class EnemySpawnerPatch
 	    // game 2024+ replaced the single PerkManager.treasureHunterGoldAmount with per-wave amounts surfaced
 	    // through EnemySpawner.GetTreasureHunterBonus(wave, out amount) (covers the two-before/one-before/final
 	    // waves). Route the bonus through the synced GlobalData.Balance on the server, as before.
-	    if (old && Plugin.Instance.Network.Server && self.GetTreasureHunterBonus(self.Wavenumber, out var treasureHunterBonus))
+	    if (Plugin.Instance.Network.Server)
 	    {
-		    GlobalData.Balance += treasureHunterBonus;
+		    var bonus = TreasureHunterBonus(self);
+		    GlobalData.Internal.Balance += bonus;
+		    GlobalData.Internal.NetWorth += bonus;
 	    }
     }
 
@@ -282,12 +301,7 @@ public class EnemySpawnerPatch
 
     internal static int SceneEnemyIdCount(Spawn self)
     {
-	    if (IsSceneActivation(self) || !self.enemyPrefab.scene.isLoaded)
-	    {
-		    return 1;
-	    }
-
-	    return IdCount(self.enemyPrefab);
+	    return self.enemyPrefab.scene.isLoaded ? IdCount(self.enemyPrefab) : 1;
     }
 
     internal static int IdCount(GameObject enemy)
@@ -328,28 +342,18 @@ public class EnemySpawnerPatch
 
     // Vanilla's TaggedObject-less branch of Spawn.Update: activate the scene object and finish the spawn, with no
     // position roll, coins or buffs. Runs on every peer from the host's packet so the activation happens together.
-    // The object can be an inactive container whose enemy only becomes visible once enabled (Totend's FINAL BOSS FIGHT
-    // holds the dragon); that enemy gets the packet's id so HpSync covers it and its phases stay in step on every peer.
-    private static void ActivateSceneObject(Spawn self, ushort id)
+    // The object can be an inactive container whose enemies only become visible once enabled: Totend's FINAL BOSS FIGHT holds
+    // the dragon, and each base of Freifort's reverse siege hundreds of enemies and buildings.
+    private static void ActivateSceneObject(Spawn self, ushort firstId)
     {
 	    self.enemyPrefab.SetActive(true);
 	    Traverse.Create(self).Field<bool>("finished").Value = true;
-	    TaggedObject enemy = null;
-	    foreach (var tagged in self.enemyPrefab.GetComponentsInChildren<TaggedObject>())
+	    Plugin.Log.LogInfo($"Activated scene object '{self.enemyPrefab.name}'");
+	    // Not every one has enemies in it: a camera animation, a screen shake.
+	    if (self.enemyPrefab.GetComponent<Hp>() != null || ContainerEnemies(self.enemyPrefab).Count > 0)
 	    {
-		    if (tagged.Tags.Contains(TagManager.ETag.EnemyOwned) && tagged.GetComponent<Hp>() != null)
-		    {
-			    enemy = tagged;
-			    break;
-		    }
+		    GiveIds(self.enemyPrefab, firstId);
 	    }
-
-	    if (enemy != null && enemy.GetComponent<Identifier>() == null)
-	    {
-		    enemy.gameObject.AddComponent<Identifier>().SetIdentity(IdentifierType.Enemy, id);
-	    }
-
-	    Plugin.Log.LogInfo($"Activated scene object '{self.enemyPrefab.name}'{(enemy != null ? $", enemy '{enemy.name}' id {id}" : "")}");
     }
 
     private static void UpdateSpawn(Spawn self, int waveNumber, int spawnIndex)
@@ -378,6 +382,14 @@ public class EnemySpawnerPatch
 		var coins = 0;
 		var spawnedUnits = Traverse.Create(self).Field<int>("spawnedUnits");
 		var goldCoinsPerEnemy = Traverse.Create(self).Field<int[]>("goldCoinsPerEnemy");
+		if (goldCoinsPerEnemy.Value == null)
+		{
+			// Bought after nightfall: Moorweg's summoning circles add to the wave that is already running. Without its gold
+			// the wave never ended.
+			self.Reset();
+			return;
+		}
+
 		if (goldCoinsPerEnemy.Value.Length > spawnedUnits.Value)
 		{
 			coins = goldCoinsPerEnemy.Value[spawnedUnits.Value];

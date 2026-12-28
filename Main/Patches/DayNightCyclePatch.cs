@@ -53,23 +53,50 @@ public static class DayNightCyclePatch
             return;
         }
         
+        EndNight(self, !shouldSwitchToDay);
+    }
+
+    private static void EndNight(DayNightCycle self, bool timedOut)
+    {
         Plugin.Log.LogInfo("Sending DayNightPacket.Day");
         Plugin.Instance.Network.Send(new DayNightPacket()
         {
             Timestate = DayNightCycle.Timestate.Day,
-            NightLength = currentNightLength.Value,
+            NightLength = self.CurrentNightLength,
             SpawnPeriod = EnemySpawner.instance.LastSpawnPeriodDuration,
-            TimedOut = !shouldSwitchToDay
+            TimedOut = timedOut
         }, true);
 
         // Vanilla decides victory locally inside SwitchToDayCoroutine off the private, unsynced EnemySpawner
         // wavenumber, so a peer whose wave count lags never transitions and its victory screen sticks. When this
         // (the host) clears the final wave, broadcast victory authoritatively, like defeat's ResignPacket, so all
-        // peers transition together. MatchOver == wavenumber >= waves.Count-1 && !SpawningInProgress, both already
-        // true here, so this only fires on the genuinely final day.
+        // peers transition together. MatchOver == wavenumber >= waves.Count-1 && !SpawningInProgress, so this only
+        // fires on the genuinely final day.
         if (EnemySpawner.instance.MatchOver)
         {
             self.StartCoroutine(AnnounceVictory(self));
+        }
+    }
+
+    // Freifort's Reversed Siege ends the night when a hero falls. Every machine did that by itself, and a client scored the
+    // night as if it had taken no time at all.
+    [HarmonyPatch(typeof(DayNightCycle), nameof(DayNightCycle.SwithToDay))]
+    private static class NightCutShortPatch
+    {
+        private static bool Prefix(DayNightCycle __instance)
+        {
+            if (!Plugin.Instance.Network.Online)
+            {
+                return true;
+            }
+
+            if (Plugin.Instance.Network.Server && __instance.CurrentTimestate == DayNightCycle.Timestate.Night)
+            {
+                // Timed out: the enemies that are left stay where they are instead of dropping their gold.
+                EndNight(__instance, true);
+            }
+
+            return false;
         }
     }
 

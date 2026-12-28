@@ -65,6 +65,20 @@ public static class HpPatch
             self.OnHit?.Invoke(damageComingFrom);
             return false;
         }
+        else
+        {
+            // Only this one. What it sets off, like the blast of an enemy that explodes when it dies, the host has already
+            // taken off everybody's health: applied here again, players and walls died on this machine alone.
+            AllowHealthChangeOnClient = false;
+            try
+            {
+                return original(self, amount, damageComingFrom, causedByPlayer, invokeFeedbackEvents);
+            }
+            finally
+            {
+                AllowHealthChangeOnClient = true;
+            }
+        }
 
         return original(self, amount, damageComingFrom, causedByPlayer, invokeFeedbackEvents);
     }

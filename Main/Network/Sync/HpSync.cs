@@ -147,7 +147,7 @@ public class HpSync : BaseTargetSync
                 hp.Heal(difference / Mathf.Max(0.01f, Traverse.Create(hp).Field<float>("healingMultiplyer").Value));
             }
         }
-        else
+        else if (difference < 0f)
         {
             // _damageComingFrom does not matter as it calls a pathfinding function that is only handled on the server.
             // causedByPlayer and invokeFeedbackEvents handled by DamageFeedbackPacket
@@ -176,7 +176,7 @@ public class HpSync : BaseTargetSync
                 }
             }
 
-            if (difference < 0f && sync.Target.Type == IdentifierType.Enemy)
+            if (sync.Target.Type == IdentifierType.Enemy)
             {
                 BossPhasePatch.HealthLost(hp);
             }

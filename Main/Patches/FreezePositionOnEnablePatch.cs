@@ -14,7 +14,18 @@ public static class FreezePositionOnEnablePatch
     [HarmonyPrefix]
     private static bool Update(FreezePositionOnEnable __instance)
     {
-        // Unity-aware null check: also skips a destroyed parent.
-        return Traverse.Create(__instance).Field<Transform>("oldParent").Value != null;
+        var oldParent = Traverse.Create(__instance).Field<Transform>("oldParent").Value;
+        if (oldParent != null)
+        {
+            return true;
+        }
+
+        if (oldParent is not null)
+        {
+            // Destroyed: the body of a player who left while knocked out.
+            Object.Destroy(__instance.gameObject);
+        }
+
+        return false;
     }
 }

@@ -204,7 +204,8 @@ public static class PacketHandler
             return;
         }
         
-        if (Plugin.Instance.Network.Server && sender.GetSteamID() != Network.SteamId)
+        // Alone there may be no Steam to ask who we are.
+        if (Plugin.Instance.Network.Online && Plugin.Instance.Network.Server && sender.GetSteamID() != Network.SteamId)
         {
             Plugin.Instance.Network.Send(packet);
         }

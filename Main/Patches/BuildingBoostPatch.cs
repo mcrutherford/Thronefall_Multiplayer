@@ -2,6 +2,7 @@ using HarmonyLib;
 using Steamworks;
 using ThronefallMP.Components;
 using ThronefallMP.Network.Packets.PlayerCommand;
+using UnityEngine;
 
 namespace ThronefallMP.Patches;
 
@@ -52,7 +53,8 @@ internal static class BuildingBoostPatch
             }
 
             var boost = Traverse.Create(slot).Field<BuildSlot.Upgrade>("boostUpgrade").Value;
-            GlobalData.EnergyCores -= boost?.energyCoreCost ?? 0;
+            // Two players can spend the last core at once. Both buildings are boosted on their machines by now.
+            GlobalData.EnergyCores = Mathf.Max(0, GlobalData.EnergyCores - (boost?.energyCoreCost ?? 0));
             network.Send(packet);
         }
         else if (packet.PlayerID == Plugin.Instance.PlayerManager.LocalId)
