@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
@@ -13,8 +13,8 @@ namespace ThronefallMP.Patches;
 
 public class TreasuryUIPatch
 {
-	public static bool OverrideFocus = false;
-	
+    public static bool OverrideFocus = false;
+    
     public static void Apply()
     {
         On.TreasuryUI.Start += Start;
@@ -28,7 +28,7 @@ public class TreasuryUIPatch
     
     private static void Start(On.TreasuryUI.orig_Start original, TreasuryUI self)
     {
-	    Plugin.Log.LogInfo($"Registering Treasury UI");
+        Plugin.Log.LogInfo($"Registering Treasury UI");
         DayNightCycle.Instance.RegisterDaytimeSensitiveObject(self);
         var currentState = Traverse.Create(self).Field<TreasuryUI.AnimationState>("currentState");
 
@@ -59,38 +59,38 @@ public class TreasuryUIPatch
 
     private static void Update(On.TreasuryUI.orig_Update original, TreasuryUI self)
     {
-	    var overrideActivation = Traverse.Create(self).Field<bool>("overrideActivation");
-	    var activationCounter = Traverse.Create(self).Field<float>("activationCounter");
-	    var activationLifetime = Traverse.Create(self).Field<float>("activationLifetime");
-	    var displayText = Traverse.Create(self).Field<TextMeshProUGUI>("displayText");
-	    if (!OverrideFocus && overrideActivation.Value)
-	    {
-		    activationCounter.Value = activationLifetime.Value;
-	    }
+        var overrideActivation = Traverse.Create(self).Field<bool>("overrideActivation");
+        var activationCounter = Traverse.Create(self).Field<float>("activationCounter");
+        var activationLifetime = Traverse.Create(self).Field<float>("activationLifetime");
+        var displayText = Traverse.Create(self).Field<TextMeshProUGUI>("displayText");
+        if (!OverrideFocus && overrideActivation.Value)
+        {
+            activationCounter.Value = activationLifetime.Value;
+        }
 
-	    overrideActivation.Value = OverrideFocus;
+        overrideActivation.Value = OverrideFocus;
 
-	    // game 2024+ added TreasuryUI.targetPlayer, set in the vanilla Start (which we override). The vanilla
-	    // Update renders the coin count + spawns coins from targetPlayer.Balance. Lazily bind it to the local
-	    // player, and mirror the shared multiplayer gold (GlobalData.Balance) onto that player's balance so the
-	    // vanilla Update shows the correct amount instead of the per-player value (which is ~0 in shared-gold MP).
-	    var targetPlayer = Traverse.Create(self).Field<PlayerInteraction>("targetPlayer");
-	    if (targetPlayer.Value == null)
-	    {
-		    var localData = Plugin.Instance.PlayerManager.LocalPlayer?.Data;
-		    if (localData != null)
-		    {
-			    targetPlayer.Value = localData.GetComponent<PlayerInteraction>();
-		    }
-	    }
+        // game 2024+ added TreasuryUI.targetPlayer, set in the vanilla Start (which we override). The vanilla
+        // Update renders the coin count + spawns coins from targetPlayer.Balance. Lazily bind it to the local
+        // player, and mirror the shared multiplayer gold (GlobalData.Balance) onto that player's balance so the
+        // vanilla Update shows the correct amount instead of the per-player value (which is ~0 in shared-gold MP).
+        var targetPlayer = Traverse.Create(self).Field<PlayerInteraction>("targetPlayer");
+        if (targetPlayer.Value == null)
+        {
+            var localData = Plugin.Instance.PlayerManager.LocalPlayer?.Data;
+            if (localData != null)
+            {
+                targetPlayer.Value = localData.GetComponent<PlayerInteraction>();
+            }
+        }
 
-	    if (targetPlayer.Value != null)
-	    {
-		    Traverse.Create(targetPlayer.Value).Field<int>("balance").Value = GlobalData.Balance;
-		    original(self);
-	    }
+        if (targetPlayer.Value != null)
+        {
+            Traverse.Create(targetPlayer.Value).Field<int>("balance").Value = GlobalData.Balance;
+            original(self);
+        }
 
-	    // Safety net (and covers the brief window before a local player exists): always show the shared balance.
-	    displayText.Value.text = Traverse.Create(self).Field<string>("coinTextPrefix").Value + GlobalData.Balance;
+        // Safety net (and covers the brief window before a local player exists): always show the shared balance.
+        displayText.Value.text = Traverse.Create(self).Field<string>("coinTextPrefix").Value + GlobalData.Balance;
     }
 }

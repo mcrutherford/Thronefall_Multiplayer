@@ -111,7 +111,7 @@ internal static class SpawnPatch
         var packet = new BossSpawnPacket
         {
             SpawnRef = spawnRef,
-            Id = EnemySpawnerPatch.AllocateEnemyIds(EnemySpawnerPatch.SceneEnemyIdCount(self)),
+            Id = EnemyIds.Reserve(EnemyIds.CountFor(self)),
             Position = position,
             Coins = coins,
             Elite = self.eliteEnemies,

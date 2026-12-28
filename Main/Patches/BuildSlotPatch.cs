@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using HarmonyLib;
 using ThronefallMP.Components;
@@ -18,7 +18,6 @@ public static class BuildSlotPatch
     }
     
     private static bool _disableNetworkHook; 
-    private static readonly List<BuildSlot> Roots = new();
     
     public static void Apply()
     {
@@ -29,113 +28,9 @@ public static class BuildSlotPatch
     private static void Start(On.BuildSlot.orig_Start original, BuildSlot self)
     {
         original(self);
-        if (self.ActivatorBuilding != null)
+        if (self.ActivatorBuilding == null)
         {
-            return;
-        }
-
-        // Nearly every level has one building that all others hang on. In Frostsee's Great Wall the houses stand alone.
-        Roots.RemoveAll(r => r == null);
-        Roots.Add(self);
-        if (Roots.Count == 1)
-        {
-            // TODO: Maybe change this to happen on SceneManager sceneLoaded instead?
-            Plugin.Instance.StartCoroutine(ProcessBuildings());
-        }
-    }
-
-    private static IEnumerator ProcessBuildings()
-    {
-        yield return new WaitForEndOfFrame();
-        var slots = new List<BuildSlot>(Roots);
-        Roots.Clear();
-        slots.RemoveAll(r => r == null);
-        if (slots.Count == 0)
-        {
-            yield break;
-        }
-
-        Identifier.Clear(IdentifierType.BuildSlot);
-        Identifier.Clear(IdentifierType.Building);
-        Identifier.Clear(IdentifierType.Ally);
-        
-        Plugin.Log.LogInfo("Processing buildings");
-        // Craaghelm maps nest build slots in sub-groups, so sibling indices collide; traversal order is
-        // identical on every peer and gives unique ids.
-        var visited = new HashSet<BuildSlot>();
-        ushort nextId = 0;
-        // Several Craaghelm slots share respawners in their subtree; number each respawner's units once.
-        var processedRespawners = new HashSet<UnitRespawnerForBuildings>();
-        ushort nextAllyId = 0;
-        while (slots.Count > 0)
-        {
-            var current = slots[0];
-            slots.RemoveAt(0);
-            if (!visited.Add(current))
-            {
-                continue;
-            }
-            slots.AddRange(current.IsRootOf);
-            var buildingId = nextId++;
-            AssignId(current, buildingId);
-            foreach (var respawn in current.GetComponentsInChildren<UnitRespawnerForBuildings>(true))
-            {
-                if (processedRespawners.Add(respawn))
-                {
-                    ProcessUnits(respawn, ref nextAllyId);
-                }
-            }
-        }
-
-        // Safety net for the phantom-player root cause: a Player-tagged TaggedObject destroyed while
-        // inactive never runs OnDisable, so it lingers in TagManager.bufferedPlayers as a Unity-fake-null
-        // entry into the next gameplay scene (players=3 with 2 players -> gate/PushPlayer2D NREs). Runs
-        // once per gameplay-scene load on every peer (only the activator-less root BuildSlot reaches here).
-        if (TagManager.instance != null)
-        {
-            var buffered = Traverse.Create(TagManager.instance)
-                .Field<List<TaggedObject>>("bufferedPlayers").Value;
-            buffered?.RemoveAll(o => o == null);
-        }
-    }
-
-    private static void AssignId(BuildSlot self, ushort id)
-    {
-        {
-            var identifier = self.gameObject.AddComponent<Identifier>();
-            identifier.SetIdentity(IdentifierType.BuildSlot, id);
-        }
-        {
-            // The slot's own building Hp. The first Hp found under the slot can belong to a nested slot or a unit,
-            // which made HpSync apply another building's health (e.g. 0 from an unbuilt slot) to a new wall.
-            var first = self.GetComponentInChildren<Hp>(true);
-            var building = Traverse.Create(self).Field<Hp>("hpParent").Value ?? first;
-            if (building != first)
-            {
-                Plugin.Log.LogInfo($"[BuildDiag] slot {id} '{self.name}': hpParent '{building?.name}' differs from first Hp '{first?.name}'");
-            }
-
-            if (building != null && System.Array.Exists(building.GetComponents<Identifier>(), i => i.Type == IdentifierType.Building))
-            {
-                Plugin.Log.LogWarning($"[BuildDiag] slot {id} '{self.name}': Hp '{building.name}' already has an id, skipping");
-                building = null;
-            }
-
-            if (building != null)
-            {
-                var identifier = building.gameObject.AddComponent<Identifier>();
-                identifier.SetIdentity(IdentifierType.Building, id);
-            }
-        }
-    }
-
-    private static void ProcessUnits(UnitRespawnerForBuildings respawn, ref ushort nextAllyId)
-    {
-        for (var i = 0; i < respawn.transform.childCount; ++i)
-        {
-            var unit = respawn.transform.GetChild(i);
-            var identifier = unit.gameObject.AddComponent<Identifier>();
-            identifier.SetIdentity(IdentifierType.Ally, nextAllyId++);
+            BuildingIds.AddRoot(self);
         }
     }
 
@@ -177,24 +72,8 @@ public static class BuildSlotPatch
         if (!_disableNetworkHook && choice != null)
         {
             var buildingId = self.GetComponent<Identifier>().Id;
-            var upgradeIndex = 0;
-            for (; upgradeIndex < self.upgrades.Count; ++upgradeIndex)
-            {
-                if (self.upgrades[upgradeIndex] == upgradeSelected)
-                {
-                    break;
-                }
-            }
-
-            var choiceIndex = 0;
-            for (; choiceIndex < upgradeSelected.upgradeBranches.Count; ++choiceIndex)
-            {
-                if (upgradeSelected.upgradeBranches[choiceIndex].choiceDetails == choice)
-                {
-                    break;
-                }
-            }
-
+            var upgradeIndex = self.upgrades.IndexOf(upgradeSelected);
+            var choiceIndex = upgradeSelected.upgradeBranches.FindIndex(b => b.choiceDetails == choice);
             if (Plugin.Instance.Network.Server)
             {
                 var packet = new ConfirmBuildPacket()
@@ -294,20 +173,15 @@ public static class BuildSlotPatch
         var branch = upgrade.upgradeBranches[choice];
         if (playerId != Plugin.Instance.PlayerManager.LocalId)
         {
-            GiveUpOwnChoice(building);
-            TakeBackOwnCoins(building);
+            OpenPurchases.GiveUp(building);
+            OpenPurchases.TakeBackCoins(building);
         }
 
         var upgradeSelected = Traverse.Create(building).Field<BuildSlot.Upgrade>("upgradeSelected");
         upgradeSelected.Value = upgrade;
         building.buildingInteractor.MarkAsHarvested();
-        // Activator-gated / startDeactivated slots (walls, wall-towers, tiered buildings) keep their
-        // root GameObject inactive until their activator's OnUpgrade event fires — which never happens
-        // for a network-driven build on the non-builder peer. Without an active ancestor,
-        // OnUpgradeChoiceComplete's buildingParent.SetActive(true) leaves activeInHierarchy false, so the
-        // 'Main Mesh' GO stays inactive and BuildingMeshTracker.FreezeMeshWithDelay cannot StartCoroutine
-        // to bake the MeshFusionPro combined mesh — the wall/building renders invisible. Mirror vanilla
-        // BuildSlot.Activate()'s root-GO activation here.
+        // Walls and their towers stay switched off until the building they hang on is upgraded by this machine's player. Built
+        // like that, the wall stayed invisible: its mesh is put together by a coroutine.
         if (!building.gameObject.activeSelf)
         {
             building.gameObject.SetActive(true);
@@ -316,177 +190,48 @@ public static class BuildSlotPatch
         upgradeSelected.Value = null;
         UpgradeDependents(building, id, choice);
 
-        // DIAGNOSTIC (walls invisible to remote peers): report the post-build state so we can tell whether the
-        // slot built logically on this peer (bpActive) but its combined wall mesh (MeshFusionPro via
-        // BuildingMeshTracker) failed to re-bake. Remove once the wall sync is fixed.
-        var diagParent = Traverse.Create(building).Field<GameObject>("buildingParent").Value;
-        var diagTracker = Traverse.Create(building).Field<BuildingMeshTracker>("buildingMeshTracker").Value;
-        var diagFuserActive = false;
-        if (diagTracker != null)
-        {
-            var fuser = Traverse.Create(diagTracker).Field<NGS.MeshFusionPro.MeshFusionSource>("meshFuser").Value;
-            diagFuserActive = fuser != null && fuser.gameObject.activeInHierarchy;
-        }
-        Plugin.Log.LogInfo($"[BuildDiag] built id={id} lvl={building.Level} byPlayer={playerId} local={Plugin.Instance.PlayerManager.LocalId} bpActive={(diagParent != null && diagParent.activeInHierarchy)} meshTracker={(diagTracker != null)} fuserActive={diagFuserActive}");
-        if (!diagFuserActive)
-        {
-            LogSlotDetails(building, id, diagParent);
-        }
+        Plugin.Log.LogInfo($"Built '{building.name}' ({id}) to level {building.Level} for player {playerId}");
 
-        var focussed = Traverse.Create(building.buildingInteractor).Field<bool>("focussed");
-        if (playerId == Plugin.Instance.PlayerManager.LocalId && ReleaseChoiceWaits(building))
+        var interactor = building.buildingInteractor;
+        if (playerId == Plugin.Instance.PlayerManager.LocalId && OpenPurchases.Release(building))
         {
+            // Our own choice, and nothing waits for it any more.
         }
-        else if (building.buildingInteractor.IsWaitingForChoice)
+        else if (interactor.IsWaitingForChoice)
         {
+            // It has been built already.
             Plugin.Log.LogInfo("Cancel choice");
-            // We are waiting on choice when the building has already been built, cancel it.
             UIFrameManager.instance.CloseActiveFrame();
             ChoiceManager.instance.CancelChoice();
         }
-        else switch (focussed.Value)
+        else if (Traverse.Create(interactor).Field<bool>("focussed").Value)
         {
-            case true when playerId != Plugin.Instance.PlayerManager.LocalId:
+            if (playerId == Plugin.Instance.PlayerManager.LocalId)
             {
-                Plugin.Log.LogInfo("Redo our focus");
-                //Traverse.Create(building.buildingInteractor).Field<bool>("isWaitingForChoice").Value = true;
-                //building.OnUpgradeChoiceComplete(null);
-                var player = Plugin.Instance.PlayerManager.LocalPlayer.Object.GetComponent<PlayerInteraction>();
-                building.buildingInteractor.Unfocus(player);
-                if (building.buildingInteractor.CanBeInteractedWith && player.FocussedInteractor == building.buildingInteractor)
-                {
-                    // The player still stands there: show the price of the next level, and ask for a new press. Holding on
-                    // bought it with the number of coins the last one had cost.
-                    building.buildingInteractor.Focus(player);
-                    Traverse.Create(building.buildingInteractor).Field<bool>("interactionStarted").Value = false;
-                }
-
-                break;
+                Traverse.Create(interactor).Method("BuildComplete").GetValue();
             }
-            case true:
+            else
             {
-                Traverse.Create(building.buildingInteractor).Method("BuildComplete").GetValue();
-                break;
+                ShowNextPrice(interactor);
             }
         }
 
         // Vanilla refreshes the upgrade cue (dashed outline) only on focus changes, dusk/dawn and the builder's own
         // BuildComplete. On the peer that did not build, a building upgraded to its last level kept its cue all day.
-        building.buildingInteractor.UpdateInteractionState();
+        interactor.UpdateInteractionState();
     }
 
-    // Our own choice, already made: the choice coroutine has finished, so cancelling it does nothing. An interactor the
-    // upgrade does not reach through OnUpgrade (a Craaghelm Royal Forge research; a group member, whose purchase goes
-    // through its activator and fires OnParentUpgrade) stayed waiting for good, kept the focus and swallowed every
-    // Interact press: no attack, no building.
-    private static bool ReleaseChoiceWaits(BuildSlot building)
+    // Somebody else has built where our player stands. A new press is needed: holding on bought the next level with the
+    // number of coins the last one had cost.
+    private static void ShowNextPrice(BuildingInteractor interactor)
     {
-        var released = false;
-        foreach (var interactor in WaitingFor(building))
+        var player = Plugin.Instance.PlayerManager.LocalPlayer.Object.GetComponent<PlayerInteraction>();
+        interactor.Unfocus(player);
+        if (interactor.CanBeInteractedWith && player.FocussedInteractor == interactor)
         {
-            Plugin.Log.LogInfo($"Releasing the choice wait of {interactor.name}");
-            Traverse.Create(interactor).Method("OnTargetUpgrade").GetValue();
-            released = true;
+            interactor.Focus(player);
+            Traverse.Create(interactor).Field<bool>("interactionStarted").Value = false;
         }
-
-        return released;
-    }
-
-    // Somebody else was faster while we were choosing the same upgrade. Once it is built nothing waits for our choice
-    // any more, and the coins paid for it would be gone.
-    private static void GiveUpOwnChoice(BuildSlot building)
-    {
-        var waiting = WaitingFor(building);
-        foreach (var interactor in waiting)
-        {
-            Plugin.Log.LogInfo($"Another player was faster at {interactor.name}, taking our coins back");
-            Traverse.Create(interactor).Method("OnTargetUpgradeCanceled").GetValue();
-        }
-
-        var choices = ChoiceManager.instance;
-        if (waiting.Count > 0 && choices != null && choices.ChoiceCoroutineRunning && choices.ChoiceCoroutineWaiting)
-        {
-            UIFrameManager.instance.CloseActiveFrame();
-            choices.CancelChoice();
-        }
-    }
-
-    // An upgrade shows the price of everything that hangs on the building anew, which empties the slots we are filling.
-    private static void TakeBackOwnCoins(BuildSlot building)
-    {
-        var pawn = Plugin.Instance.PlayerManager.LocalPlayer?.Object;
-        var player = pawn != null ? pawn.GetComponent<PlayerInteraction>() : null;
-        if (player == null || player.FocussedInteractor is not BuildingInteractor interactor ||
-            interactor.IsWaitingForChoice || interactor.costDisplay.CompletelyEmpty)
-        {
-            return;
-        }
-
-        // The building itself as well: on Craaghelm the next step can cost energy cores, and gold would come back as those.
-        var target = interactor.targetBuilding;
-        if (target != null &&
-            (target == building || building.IsRootOf.Contains(target) || target.ActivatorBuilding == building))
-        {
-            interactor.costDisplay.CancelFill(player);
-        }
-    }
-
-    // The connection broke: the answer to a purchase may never come, and an interactor that waits for one keeps the focus
-    // and swallows every press. If the answer does arrive, the building is built all the same.
-    public static void ForgetRequests()
-    {
-        var choices = ChoiceManager.instance;
-        if (TagManager.instance == null || (choices != null && choices.ChoiceCoroutineRunning))
-        {
-            return;
-        }
-
-        foreach (var interactor in TagManager.instance.playerBuildingInteractors)
-        {
-            if (interactor != null && interactor.IsWaitingForChoice)
-            {
-                Plugin.Log.LogInfo($"No longer waiting for an answer about {interactor.name}");
-                Traverse.Create(interactor).Method("OnTargetUpgradeCanceled").GetValue();
-            }
-        }
-
-        GlobalData.LocalBalanceDelta = 0;
-        GlobalData.LocalEnergyCoreDelta = 0;
-    }
-
-    private static List<BuildingInteractor> WaitingFor(BuildSlot building)
-    {
-        var interactors = new HashSet<BuildingInteractor>();
-        if (building.buildingInteractor != null)
-        {
-            interactors.Add(building.buildingInteractor);
-        }
-
-        if (TagManager.instance != null)
-        {
-            interactors.UnionWith(TagManager.instance.playerBuildingInteractors);
-        }
-
-        var waiting = new List<BuildingInteractor>();
-        foreach (var interactor in interactors)
-        {
-            if (interactor == null || !interactor.IsWaitingForChoice)
-            {
-                continue;
-            }
-
-            // The castle is the activator of nearly everything, but only a group is upgraded along with it.
-            var target = interactor.targetBuilding;
-            if (interactor != building.buildingInteractor && target != building &&
-                (target == null || !target.ActivatorUpgradesThis || target.ActivatorBuilding != building))
-            {
-                continue;
-            }
-
-            waiting.Add(interactor);
-        }
-
-        return waiting;
     }
 
     // Vanilla TryToBuildOrUpgradeAndPay also builds the slots its activator upgrades along with it (the gate in a
@@ -530,50 +275,8 @@ public static class BuildSlotPatch
             {
                 dependent.buildingInteractor.UpdateInteractionState();
             }
-            Plugin.Log.LogInfo($"[BuildDiag] slot {id}: also built dependent '{dependent.name}' to level {dependentLevel + 1}");
+            Plugin.Log.LogInfo($"Slot {id}: also built '{dependent.name}' to level {dependentLevel + 1}");
         }
-    }
-
-    // DIAGNOSTIC (wall parts missing on the host when a client builds): describe the slot so it can be identified.
-    private static void LogSlotDetails(BuildSlot building, ushort id, GameObject buildingParent)
-    {
-        var path = building.name;
-        for (var node = building.transform.parent; node != null; node = node.parent)
-        {
-            path = node.name + "/" + path;
-        }
-
-        var inactive = new List<string>();
-        if (buildingParent != null)
-        {
-            foreach (var child in buildingParent.GetComponentsInChildren<Transform>(true))
-            {
-                if (!child.gameObject.activeSelf)
-                {
-                    inactive.Add(child.name);
-                }
-            }
-        }
-
-        var dependents = Traverse.Create(building).Field<List<BuildSlot>>("builtSlotsThatRelyOnThisBuilding").Value;
-        var dependentInfo = new List<string>();
-        if (dependents != null)
-        {
-            foreach (var dependent in dependents)
-            {
-                if (dependent != null)
-                {
-                    dependentInfo.Add($"{dependent.name}(upgradesThis={dependent.ActivatorUpgradesThis}, active={dependent.gameObject.activeInHierarchy})");
-                }
-            }
-        }
-
-        var tracker = Traverse.Create(building).Field<BuildingMeshTracker>("buildingMeshTracker").Value;
-        var fuser = tracker != null ? Traverse.Create(tracker).Field<NGS.MeshFusionPro.MeshFusionSource>("meshFuser").Value : null;
-        Plugin.Log.LogInfo($"[BuildDiag] slot {id} path={path} activator={(building.ActivatorBuilding != null ? building.ActivatorBuilding.name : "none")} " +
-                           $"upgradesThis={building.ActivatorUpgradesThis} startDeactivated={Traverse.Create(building).Field<bool>("startDeactivated").Value} " +
-                           $"gotActivated={Traverse.Create(building).Field<bool>("gotActivated").Value} fuser={(fuser != null ? fuser.name : "null")} " +
-                           $"dependents=[{string.Join(", ", dependentInfo)}] inactive=[{string.Join(", ", inactive)}]");
     }
 
     public static void CancelBuild(ushort id)

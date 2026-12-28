@@ -167,7 +167,7 @@ public partial class Network : MonoBehaviour
             SyncManager.OnConnected(id);
             if (!Server)
             {
-                BuildSlotPatch.ForgetRequests();
+                OpenPurchases.Forget();
             }
 
             return;

@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace ThronefallMP.Utils;
 
@@ -78,7 +78,7 @@ public static class Helpers
         {
             return Object.Instantiate(original, parent, worldPositionStays);
         }
-		
+        
         var (coreObject, coreObjectTransform) = CreateDisabledCoreObject(parent);
         var instance = Object.Instantiate(original, coreObjectTransform, worldPositionStays);
         SetActiveState(instance, false);
@@ -96,7 +96,7 @@ public static class Helpers
         {
             return Object.Instantiate(original, position, rotation, parent);
         }
-		
+        
         (GameObject coreObject, Transform coreObjectTransform) = CreateDisabledCoreObject(parent);
         T instance = Object.Instantiate(original, position, rotation, coreObjectTransform);
         SetActiveState(instance, false);
@@ -104,7 +104,7 @@ public static class Helpers
         Object.Destroy(coreObject);
         return instance;
     }
-	
+    
     private static (GameObject coreObject, Transform coreObjectTransform) CreateDisabledCoreObject(Transform parent = null)
     {
         GameObject coreObject = new GameObject(string.Empty);

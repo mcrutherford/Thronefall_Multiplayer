@@ -32,7 +32,7 @@ internal static class DeathSpawnPatch
             network.Send(new DeathSpawnPacket
             {
                 PrefabName = prefab.name,
-                Id = EnemySpawnerPatch.AllocateEnemyIds(EnemySpawnerPatch.IdCount(prefab)),
+                Id = EnemyIds.Reserve(EnemyIds.CountFor(prefab)),
                 Position = position,
                 Rotation = rotation,
                 Elite = elite
@@ -54,7 +54,7 @@ internal static class DeathSpawnPatch
         // The game's SpawnDeathSpawn, which does not hand out what it has made.
         var spawned = Object.Instantiate(prefab, packet.Position, packet.Rotation, null);
         Spawn.AdjustEnemyParametersAfterSpawn(spawned, packet.Elite);
-        EnemySpawnerPatch.GiveIds(spawned, packet.Id);
+        EnemyIds.Give(spawned, packet.Id);
     }
 
     private static GameObject FindPrefab(string name)

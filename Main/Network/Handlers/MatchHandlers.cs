@@ -57,29 +57,9 @@ internal static class MatchHandlers
             if (!packet.TimedOut && TagManager.instance != null && EnemySpawner.instance != null)
             {
                 EnemySpawner.instance.StopSpawnAfterWaveAndReset();
-                foreach (var enemy in Identifier.GetGameObjects(IdentifierType.Enemy))
-                {
-                    // A boss/minion that already died can linger in the Enemy identifier list as a
-                    // destroyed (Unity fake-null) GameObject, or an enemy may have no Hp. Calling
-                    // GetComponent on a destroyed object — or TakeDamage on a null Hp — throws, and
-                    // that NRE escapes the whole handler so the day-transition coroutine below never
-                    // starts: the host then re-sends DayNightPacket.Day every frame (observed after
-                    // defeating a boss). Skip the dead/invalid entries.
-                    if (enemy == null)
-                    {
-                        continue;
-                    }
-
-                    var hp = enemy.GetComponent<Hp>();
-                    if (hp == null)
-                    {
-                        continue;
-                    }
-
-                    HpPatch.WithHealthChangesAllowed(() => hp.TakeDamage(9999, null, true));
-                }
+                KillRemainingEnemies();
             }
-            
+
             Traverse.Create(DayNightCycle.Instance).Field<float>("currentNightLength").Value = packet.NightLength;
             if (EnemySpawner.instance != null)
             {
@@ -88,6 +68,20 @@ internal static class MatchHandlers
 
             var switchToDayCoroutine = Traverse.Create(DayNightCycle.Instance).Method("SwitchToDayCoroutine");
             DayNightCycle.Instance.StartCoroutine(switchToDayCoroutine.GetValue<IEnumerator>());
+        }
+    }
+
+    private static void KillRemainingEnemies()
+    {
+        foreach (var enemy in Identifier.GetGameObjects(IdentifierType.Enemy))
+        {
+            // A boss that has just died can still be in the list although its object is gone. An exception here would keep
+            // the day from starting, and the host would announce it again every frame.
+            var hp = enemy != null ? enemy.GetComponent<Hp>() : null;
+            if (hp != null)
+            {
+                HpPatch.WithHealthChangesAllowed(() => hp.TakeDamage(9999, null, true));
+            }
         }
     }
 
@@ -121,8 +115,7 @@ internal static class MatchHandlers
             FinalBossDragonPatch.ActivateStage2(stage2, packet.Position);
         }
 
-        // Spawns the minion with its authoritative Identifier id and advances the Spawn's
-        // spawnedUnits/finished bookkeeping so the boss' wave loop terminates on this peer too.
+        // Also counts it for the Spawn, so the boss's waves come to an end here too.
         EnemySpawnerPatch.SpawnEnemy(spawn, packet.DifficultyMulti, packet.Position, packet.Id, packet.Coins, packet.Elite);
     }
 
@@ -149,12 +142,7 @@ internal static class MatchHandlers
     public static void DamageFeedback(DamageFeedbackPacket packet)
     {
         var target = packet.Target.Get();
-        if (target == null)
-        {
-            return;
-        }
-
-        var hp = target.GetComponent<Hp>();
+        var hp = target != null ? target.GetComponent<Hp>() : null;
         if (hp != null)
         {
             hp.OnReceiveDamage?.Invoke(packet.CausedByPlayer);
@@ -166,43 +154,25 @@ internal static class MatchHandlers
 
     public static void Resign(ResignPacket _)
     {
-        try
-        {
-            if (MatchIsOver)
-            {
-                return;
-            }
-
-            Plugin.Log.LogDebug("Resign");
-            UIFrameManager.instance.CloseAllFrames();
-            LocalGamestate.Instance.SetState(LocalGamestate.State.AfterMatchDefeat, false, true);
-        }
-        catch
-        {
-            Plugin.Log.LogError("InGameResignUIHelper: Bro we can not resign here.");
-        }
+        EndMatch(LocalGamestate.State.AfterMatchDefeat, true);
     }
 
+    // The game decides a victory on each machine by its own count of the waves, which can be one behind on a client.
     public static void Victory(VictoryPacket _)
     {
-        // Host-authoritative victory. The server auto-rebroadcasts this (ShouldPropagate) just like ResignPacket, so
-        // we must NOT re-Send here. SetState early-returns if already in a post-match state, so it's idempotent with
-        // the vanilla SwitchToDayCoroutine trigger and with the host's own loopback copy.
-        try
-        {
-            if (MatchIsOver)
-            {
-                // Usually already won by its own sunrise, or lost during it. The end screen must stay open.
-                return;
-            }
+        EndMatch(LocalGamestate.State.AfterMatchVictory, false);
+    }
 
-            Plugin.Log.LogInfo("Victory, announced by the host");
-            UIFrameManager.instance.CloseAllFrames();
-            LocalGamestate.Instance.SetState(LocalGamestate.State.AfterMatchVictory);
-        }
-        catch
+    private static void EndMatch(LocalGamestate.State result, bool immediate)
+    {
+        if (LocalGamestate.Instance == null || UIFrameManager.instance == null || MatchIsOver)
         {
-            Plugin.Log.LogError("Could not transition to victory state.");
+            // Usually already won by its own sunrise, or lost during it. The end screen must stay open.
+            return;
         }
+
+        Plugin.Log.LogInfo($"The match is over: {result}");
+        UIFrameManager.instance.CloseAllFrames();
+        LocalGamestate.Instance.SetState(result, false, immediate);
     }
 }

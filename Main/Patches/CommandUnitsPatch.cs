@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Data.Common;
 using HarmonyLib;
 using Pathfinding;
@@ -415,9 +415,9 @@ public static class CommandUnitsPatch
         var astarPath = Traverse.Create(self).Field<AstarPath>("astarPath");
         var groundConstraint = Traverse.Create(self).Field<NNConstraint>("nearestConstraint").Value;
         var airConstraint = Traverse.Create(self).Field<NNConstraint>("nearestConstraintAir").Value;
-	    for (var i = 0; i < units.Count; i++)
-	    {
-		    var vector = 
+        for (var i = 0; i < units.Count; i++)
+        {
+            var vector = 
                 Quaternion.AngleAxis(360f * i / units.Count, Vector3.up) *
                 Vector3.right * self.unitDistanceMoveStep;
             var randomVector = new Vector3(Random.value - 0.5f, 0f, Random.value - 0.5f);
@@ -425,14 +425,14 @@ public static class CommandUnitsPatch
                 self.transform.position + vector + randomVector * self.unitDistanceMoveStep * 0.1f,
                 units[i].Flying ? airConstraint : groundConstraint
             ).position;
-	    }
+        }
         
-	    for (var j = 0; j < self.maxPositioningRepeats; j++)
-	    {
-		    var flag = false;
-		    for (var k = 0; k < units.Count; k++)
-		    {
-			    for (var l = k + 1; l < units.Count; l++)
+        for (var j = 0; j < self.maxPositioningRepeats; j++)
+        {
+            var flag = false;
+            for (var k = 0; k < units.Count; k++)
+            {
+                for (var l = k + 1; l < units.Count; l++)
                 {
                     var difference =
                         units[k].HomePosition -
@@ -450,13 +450,13 @@ public static class CommandUnitsPatch
                         units[l].HomePosition - vector2, units[l].Flying ? airConstraint : groundConstraint).position;
                     flag = true;
                 }
-		    }
+            }
             
-		    if (!flag)
-		    {
-			    break;
-		    }
-	    }
+            if (!flag)
+            {
+                break;
+            }
+        }
 
         var unitBuffer = Traverse.Create(self).Field<List<PathfindMovementPlayerunit>>("playerUnitsCommandingBuffer");
         unitBuffer.Value.Clear();
