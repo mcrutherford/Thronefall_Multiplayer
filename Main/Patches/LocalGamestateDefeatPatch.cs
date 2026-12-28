@@ -1,4 +1,5 @@
 using HarmonyLib;
+using ThronefallMP.Network;
 using ThronefallMP.Network.Packets.Game;
 
 namespace ThronefallMP.Patches;
@@ -27,8 +28,8 @@ public static class LocalGamestateDefeatPatch
             // The host runs the authoritative simulation, so its vital-object death is the real defeat.
             // Tell every client to follow (ResignPacket -> HandleResign sets AfterMatchDefeat), then let
             // vanilla apply the host's own defeat. Only meaningful while InMatch — vanilla guards on that
-            // too, so mirror it to avoid a spurious broadcast during teardown.
-            if (LocalGamestate.Instance != null &&
+            // too, so mirror it to avoid a spurious broadcast during teardown. Not from a level that is being left.
+            if (LevelLoadQueue.Ready && LocalGamestate.Instance != null &&
                 LocalGamestate.Instance.CurrentState == LocalGamestate.State.InMatch)
             {
                 network.Send(new ResignPacket());

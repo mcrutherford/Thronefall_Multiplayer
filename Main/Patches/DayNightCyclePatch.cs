@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using ThronefallMP.Network;
 using ThronefallMP.Network.Packets.Game;
 using ThronefallMP.Utils;
 using UnityEngine;
@@ -93,7 +94,8 @@ public static class DayNightCyclePatch
 
         var remaining = Traverse.Create(self).Field<float>("remainingAutoDayTime");
         remaining.Value = Mathf.Max(0f, remaining.Value - Time.deltaTime);
-        if (remaining.Value > 0f || !Plugin.Instance.Network.Server)
+        // A level that is being left would start the night in the one that follows.
+        if (remaining.Value > 0f || !Plugin.Instance.Network.Server || !LevelLoadQueue.Ready)
         {
             return;
         }

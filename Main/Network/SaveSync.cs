@@ -28,6 +28,7 @@ public class SaveSync : MonoBehaviour
     private readonly IntPtr[] _messages = new IntPtr[8];
 
     private static bool IsClient => Plugin.Instance.Network.Online && !Plugin.Instance.Network.Server;
+    private static string WeaponKey(CSteamID player) => $"mpWeapon_{player.m_SteamID}";
     private static bool IsHost => Plugin.Instance.Network.Online && Plugin.Instance.Network.Server;
 
     private static string FullPath(string map) =>
@@ -282,13 +283,23 @@ public class SaveSync : MonoBehaviour
         }
     }
 
-    // The save holds the host's loadout, so opening a level with a saved run handed the host's weapon to every client.
+    // The save holds the host's loadout, so opening a level with a saved run handed the host's weapon to every client, and
+    // to whoever hosts the run next.
     [HarmonyPatch(typeof(MatchSave), nameof(MatchSave.ApplyLoadout))]
     public static class ApplyLoadoutPatch
     {
-        private static void Prefix(out Equipment __state)
+        private static void Prefix(MatchSave __instance, out Equipment __state)
         {
-            __state = IsClient ? Equip.LocalWeapon : Equipment.Invalid;
+            __state = Equipment.Invalid;
+            var weapon = "";
+            if (IsClient)
+            {
+                __state = Equip.LocalWeapon;
+            }
+            else if (IsHost && __instance.TryLoadValue(WeaponKey(SteamUser.GetSteamID()), ref weapon))
+            {
+                __state = Equip.Convert(weapon);
+            }
         }
 
         private static void Postfix(Equipment __state)
@@ -359,7 +370,24 @@ public class SaveSync : MonoBehaviour
         private static bool Prefix()
         {
             // After leaving the session inside a level its run would go into the singleplayer file.
-            return !IsClient && !Patches.SceneTransitionManagerPatch.LeftOnlineLevel;
+            if (IsClient || Patches.SceneTransitionManagerPatch.LeftOnlineLevel)
+            {
+                return false;
+            }
+
+            if (IsHost && MatchSaveLoadHandler.CurrentSave != null)
+            {
+                foreach (var player in Plugin.Instance.PlayerManager.GetAllPlayers())
+                {
+                    var weapon = Equip.Convert(player.Weapon);
+                    if (weapon != null)
+                    {
+                        MatchSaveLoadHandler.CurrentSave.AddValue(WeaponKey(player.SteamID), weapon.name);
+                    }
+                }
+            }
+
+            return true;
         }
 
         private static void Postfix()

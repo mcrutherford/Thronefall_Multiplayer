@@ -225,9 +225,9 @@ public static class LoadoutFrames
     // re-showing the level-select frame, whose OnShow would reload the save's loadout) keeps the selection.
     public static void LockInActiveGrid()
     {
-        var ui = UIFrameManager.instance;
-        var helper = ui != null ? HelperFor(ui.ActiveFrame) : null;
-        var cancel = helper != null ? helper.GetComponentInChildren<ResetLoadoutOnCancel>(true) : null;
+        // Also the one inside a level (Start Over), which HelperFor does not know.
+        var frame = UIFrameManager.instance != null ? UIFrameManager.instance.ActiveFrame : null;
+        var cancel = frame != null ? frame.GetComponentInChildren<ResetLoadoutOnCancel>(true) : null;
         if (cancel != null)
         {
             cancel.LockInLoadout();

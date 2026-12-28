@@ -330,6 +330,10 @@ public static class SceneTransitionManagerPatch
             {
                 // Somebody who last played Eternal Trials keeps that mode, and a defeat would end the run there.
                 LocalGamestate.SelectedGameMode = LocalGamestate.GameMode.Classic;
+                if (!Plugin.Instance.Network.Server)
+                {
+                    RememberLevel(scene);
+                }
             }
 
             LevelLoadQueue.LevelLoading();
@@ -347,6 +351,20 @@ public static class SceneTransitionManagerPatch
         }
         
         original(self, scene);
+    }
+
+    // The game notes the level when its popup opens or its save is loaded, and a client can be taken along without either.
+    // It then stood on the last level it had looked at, or on the tutorial, where Try Again starts over without asking.
+    private static void RememberLevel(string scene)
+    {
+        Traverse.Create(typeof(MatchSaveLoadHandler)).Field<string>("currentMap").Value = scene;
+        var level = LevelProgressManager.instance != null
+            ? LevelProgressManager.instance.GetLevelInfoFromSceneName(scene)
+            : null;
+        if (level != null)
+        {
+            LevelInteractor.lastActiveLevelInfo = level;
+        }
     }
 
     private static GameObject _networkRoot;

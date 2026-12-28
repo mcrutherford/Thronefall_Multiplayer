@@ -21,6 +21,9 @@ public static class LevelLoadQueue
     private static readonly List<Entry> Waiting = new();
     private static bool _ready = true;
 
+    // False from the moment this machine starts to leave a level until the next one can be played.
+    public static bool Ready => _ready && SceneTransitionManagerPatch.PendingLevel == null;
+
     // Returns true if the action was kept for later.
     public static bool Defer(string what, Action apply)
     {
