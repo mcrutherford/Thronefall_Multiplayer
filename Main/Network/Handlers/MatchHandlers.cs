@@ -149,9 +149,6 @@ internal static class MatchHandlers
         }
     }
 
-    private static bool MatchIsOver =>
-        LocalGamestate.Instance.CurrentState is LocalGamestate.State.AfterMatchVictory or LocalGamestate.State.AfterMatchDefeat;
-
     public static void Resign(ResignPacket _)
     {
         EndMatch(LocalGamestate.State.AfterMatchDefeat, true);
@@ -165,7 +162,7 @@ internal static class MatchHandlers
 
     private static void EndMatch(LocalGamestate.State result, bool immediate)
     {
-        if (LocalGamestate.Instance == null || UIFrameManager.instance == null || MatchIsOver)
+        if (LocalGamestate.Instance == null || UIFrameManager.instance == null || AfterMatchSave.MatchIsOver)
         {
             // Usually already won by its own sunrise, or lost during it. The end screen must stay open.
             return;

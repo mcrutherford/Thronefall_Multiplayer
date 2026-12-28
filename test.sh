@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests the mod without starting the game. Takes about a minute; run it before installing or releasing a build.
+# Tests the mod without starting the game. Takes a few seconds; run it before installing or releasing a build.
 #
 #   Tests/Unit             the mod's own logic: messages, saves, updates, menus
 #   Tests/CheckReferences  everything the mod uses of the game, by reference or by name, exists in the installed version

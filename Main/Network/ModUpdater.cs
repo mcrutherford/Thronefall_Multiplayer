@@ -23,6 +23,10 @@ public class ModUpdater : MonoBehaviour
 
     private static string DllPath => typeof(Plugin).Assembly.Location;
 
+    // An update was installed and the game not started again since.
+    private static bool _installed;
+    private static string RunningDll => _installed ? DllPath + ".old" : DllPath;
+
     [UsedImplicitly] private Callback<SteamNetworkingMessagesSessionRequest_t> _sessionRequest;
     private CSteamID _awaitingFrom = CSteamID.Nil;
     private CSteamID _awaitingLobby = CSteamID.Nil;
@@ -136,7 +140,7 @@ public class ModUpdater : MonoBehaviour
             return;
         }
 
-        var dll = File.ReadAllBytes(DllPath);
+        var dll = File.ReadAllBytes(RunningDll);
         if (dll.Length > MaxDllSize)
         {
             Plugin.Log.LogError($"Updater> dll too large to send ({dll.Length} bytes)");
@@ -205,14 +209,25 @@ public class ModUpdater : MonoBehaviour
 
     public static void InstallDll(byte[] dll, string version)
     {
-        // A loaded DLL cannot be overwritten on Windows but can be renamed; the .old copy is removed on next start.
+        // A loaded DLL cannot be overwritten or deleted on Windows but can be renamed; the .old copy is removed on next start.
         var temp = DllPath + ".new";
         File.WriteAllBytes(temp, dll);
-        if (File.Exists(DllPath + ".old"))
+        if (RunningDll == DllPath)
         {
-            File.Delete(DllPath + ".old");
+            if (File.Exists(DllPath + ".old"))
+            {
+                File.Delete(DllPath + ".old");
+            }
+
+            File.Move(DllPath, DllPath + ".old");
+            _installed = true;
         }
-        File.Move(DllPath, DllPath + ".old");
+        else
+        {
+            // The second update since the game was started.
+            File.Delete(DllPath);
+        }
+
         File.Move(temp, DllPath);
 
         Plugin.Log.LogInfo($"Updater> installed {version}");

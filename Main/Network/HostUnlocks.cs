@@ -47,7 +47,7 @@ public static class HostUnlocks
         return packet;
     }
 
-    private static bool UnlockedIn(Equippable equippable, Equippable.ContentPack pack)
+    public static bool UnlockedIn(Equippable equippable, Equippable.ContentPack pack)
     {
         try
         {

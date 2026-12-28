@@ -384,7 +384,10 @@ On Linux, with Docker:
 - `./test.sh` runs the tests: the mod's own logic, that everything it uses exists in the installed game, and that every
   patch attaches to the game's code. It takes a few seconds and does not start the game.
 
+Set `THRONEFALL_DIR` if the game is not in one of Steam's own folders.
+
 On Windows, run `setup.ps1` to copy the game's DLLs into `lib/`, then `dotnet build Main/ThronefallMP.csproj -c Release`.
+The DLL ends up in `bin/Main/Release/netstandard2.1/`; copy it to `BepInEx/plugins/ThronefallMultiplayer/`.
 `installer/build-installer.ps1 -Game <Thronefall folder>` packs BepInEx from that game folder and the built DLL into
 `dist/Thronefall-Multiplayer-Installer.exe` (uses IExpress, built into Windows).
 

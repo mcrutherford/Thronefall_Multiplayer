@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using HarmonyLib;
 using MPUIKIT;
 using Steamworks;
@@ -192,7 +192,7 @@ public class WeaponDialog : BaseUI
             ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.ButtonApply);
             // Before answering: the answer can start the level at once.
             Destroy(gameObject);
-            LevelDataSync.AnswerWeaponRequest(_selectedEquipment);
+            WeaponQuestion.Answer(_selectedEquipment);
         };
 
         LayoutRebuilder.ForceRebuildLayoutImmediate(panelBorders.GetComponent<RectTransform>());

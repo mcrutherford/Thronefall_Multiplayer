@@ -373,13 +373,13 @@ public partial class Network : MonoBehaviour
         var waited = 0f;
         while (AwaitingApproval)
         {
-            if (SceneTransitionManagerPatch.WaitingForAfterMatchSave && waited < 60f)
+            if (AfterMatchSave.Pending && waited < 60f)
             {
                 // Being let in ends the end screen, which has not saved the match yet.
                 waited += Time.unscaledDeltaTime;
                 if (waited > 10f)
                 {
-                    SceneTransitionManagerPatch.AcceptUnlock();
+                    AfterMatchSave.AcceptUnlock();
                 }
 
                 yield return null;

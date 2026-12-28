@@ -412,6 +412,19 @@ public static class Equip
         return selection;
     }
 
+    // Replaces everything that is equipped, weapons included.
+    public static void WearShared(IEnumerable<Equipment> selection)
+    {
+        ClearEquipments();
+        foreach (var equipment in selection)
+        {
+            if (equipment != Equipment.Invalid && !Weapons.Contains(equipment))
+            {
+                EquipEquipment(equipment);
+            }
+        }
+    }
+
     public static void ClearEquipments()
     {
         PerkManager.instance.CurrentlyEquipped.Clear();

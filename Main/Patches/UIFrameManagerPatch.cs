@@ -36,7 +36,7 @@ public static class UIFrameManagerPatch
 
     private static void OpenMenu(On.UIFrameManager.orig_OpenMenu original, UIFrameManager self)
     {
-        if (MenuNavigator.BlocksGameMenus || UIFramePatch.Paused)
+        if (MenuNavigator.BlocksGameMenus || (UIFramePatch.Paused && self.ActiveFrame != null))
         {
             return;
         }

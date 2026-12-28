@@ -32,17 +32,12 @@ public class LevelDataSync : BaseSync
     private const float RestartWeaponTimeout = 30f;
     // Normally everyone has a weapon when a level starts. Somebody whose machine stopped answering keeps the last one.
     private const float StartWeaponTimeout = 60f;
-    // A repeated request can cross the answer to the first one; asking again would leave a dialog open in the level.
-    private const float RepeatAnswerTime = 10f;
-    
+
     private LevelRequest _activeRequest;
     // Where the host said it is, on a client.
     private static string _hostLevel;
     private static string _freshLevel;
-    private static WeaponDialog _activeDialog;
-    private static Equipment _answer;
-    private static float _answeredAt = float.MinValue;
-    
+
     protected override bool ShouldUpdate =>
         Plugin.Instance.Network.Server &&
         SceneTransitionManagerPatch.CurrentScene != "_StartMenu";
@@ -64,19 +59,8 @@ public class LevelDataSync : BaseSync
                 Weapon = player.Weapon
             });
         }
-            
-        foreach (var item in PerkManager.instance.CurrentlyEquipped)
-        {
-            var equipment = Equip.Convert(item.name);
-            // Weapons are per player (PlayerData); the host's own must not reach the clients as a shared perk.
-            if (Equip.Weapons.Contains(equipment))
-            {
-                continue;
-            }
-            
-            packet.Perks.Add(equipment);
-        }
-        
+
+        packet.Perks.AddRange(Equip.SharedSelection());
         return packet;
     }
 
@@ -84,30 +68,10 @@ public class LevelDataSync : BaseSync
     {
         var a = (SyncLevelDataPacket)current;
         var b = (SyncLevelDataPacket)last;
-        if (a.FreshStart != b.FreshStart || a.Perks.Count != b.Perks.Count || a.PlayerData.Count != b.PlayerData.Count)
-        {
-            return false;
-        }
+        return a.Level == b.Level && a.FreshStart == b.FreshStart && a.Perks.SequenceEqual(b.Perks) &&
+               a.PlayerData.Select(Values).SequenceEqual(b.PlayerData.Select(Values));
 
-        for (var i = 0; i < a.Perks.Count; ++i)
-        {
-            if (a.Perks[i] != b.Perks[i])
-            {
-                return false;
-            }
-        }
-
-        for (var i = 0; i < a.PlayerData.Count; ++i)
-        {
-            var pa = a.PlayerData[i];
-            var pb = b.PlayerData[i];
-            if ((pa.PlayerId, pa.SpawnId, pa.Weapon) != (pb.PlayerId, pb.SpawnId, pb.Weapon))
-            {
-                return false;
-            }
-        }
-        
-        return a.Level == b.Level;
+        static (int, int, Equipment) Values(SyncLevelDataPacket.Player player) => (player.PlayerId, player.SpawnId, player.Weapon);
     }
 
     public override bool CanHandle(BasePacket packet)
@@ -158,36 +122,41 @@ public class LevelDataSync : BaseSync
 
         if (packet.To == packet.From)
         {
-            // The restart path skips the weapon-request handshake, but the pressing machine just
-            // re-applied its loadout (RestartLastDay's ApplyLoadout / the Start Over perk re-pick),
-            // which only mutated PerkManager on THAT machine. Difficulty getters and the win bonus
-            // read the host's PerkManager, so adopt the presser's perks here; the regular
-            // SyncLevelDataPacket diff then propagates them to everyone else.
-            var restart = new LevelRequest
-            {
-                To = packet.To,
-                From = packet.From,
-                Perks = packet.Perks,
-                OverwriteSave = packet.OverwriteSave,
-                Restart = true,
-                PickWeapons = packet.PickWeapons
-            };
-            var info = LevelProgressManager.instance.GetLevelInfoFromSceneName(packet.To);
-            if (!packet.PickWeapons || info == null || info.HasFixedLoadout)
-            {
-                Restart(restart);
-                return;
-            }
+            RequestRestart(peer, packet);
+        }
+        else
+        {
+            RequestStart(peer, packet);
+        }
+    }
 
-            // Start Over shows the presser the loadout grid, weapons included. Everyone else gets to pick a weapon too.
-            _activeRequest = restart;
-            SelectWeaponFrom(packet, peer);
-            AnnounceMissingWeapons();
-            RequestMissingWeapons();
-            Plugin.Instance.StartCoroutine(RequestHandler());
+    // Retry or Start Over. The perks are those of the one who asked: the choice changed them on that machine only.
+    private void RequestRestart(CSteamID peer, RequestLevelPacket packet)
+    {
+        var restart = new LevelRequest
+        {
+            To = packet.To,
+            From = packet.From,
+            Perks = packet.Perks,
+            OverwriteSave = packet.OverwriteSave,
+            Restart = true,
+            PickWeapons = packet.PickWeapons
+        };
+        var info = LevelProgressManager.instance.GetLevelInfoFromSceneName(packet.To);
+        if (!packet.PickWeapons || info == null || info.HasFixedLoadout)
+        {
+            Restart(restart);
             return;
         }
-        
+
+        // Start Over shows the presser the loadout grid, weapons included. Everyone else gets to pick a weapon too.
+        _activeRequest = restart;
+        SelectWeaponFrom(packet, peer);
+        AskForMissingWeapons();
+    }
+
+    private void RequestStart(CSteamID peer, RequestLevelPacket packet)
+    {
         _activeRequest = new LevelRequest
         {
             To = packet.To,
@@ -196,30 +165,15 @@ public class LevelDataSync : BaseSync
             OverwriteSave = packet.OverwriteSave
         };
         EndlessWavesPatch.PickSeed();
-        // The presser chose Continue or Start New in level select; the host must load the same way and
-        // must not hand clients the old save when starting over.
+        // Continue or a new run was chosen on the machine that asked. Everybody has to load the same, and nobody may get the
+        // old save when starting over.
         MatchSaveLoadHandler.OverwriteCurrentSave = packet.OverwriteSave;
         _freshLevel = packet.OverwriteSave ? packet.To : null;
         SaveSync.SendSave(packet.To, packet.OverwriteSave);
-        Equip.ClearEquipments();
+        // The game reads the difficulty and the bonus for a win from what the host has equipped.
+        Equip.WearShared(packet.Perks);
         SelectWeaponFrom(packet, peer);
-        foreach (var perk in packet.Perks)
-        {
-            if (!Equip.Weapons.Contains(perk))
-            {
-                // Re-equip non-weapon perks AND mutators on the authoritative host. The game's difficulty getters
-                // (PerkManager.*Active -> IsEquipped -> currentlyEquipped.Contains) and the win reward
-                // (ScoreManager.VictoryMutatorBonus, which iterates PerkManager.CurrentlyEquipped and multiplies by
-                // EquippableMutation.scoreMultiplyerOnWin) both read CurrentlyEquipped on the host. Without this the
-                // host enters the level with only weapons equipped, so mutator difficulty never applies and the win
-                // bonus computes as 0. Clients already do this in HandleSyncPacket; this restores host parity.
-                Equip.EquipEquipment(perk);
-            }
-        }
-
-        // Pre-fill weapon picks made in the shared loadout popup so the legacy weapon-request dialog is
-        // skipped. (The popup's Start gate guarantees picks exist for popup-initiated starts; the dialog
-        // below remains as a fallback for start paths that bypass the popup, e.g. the Continue button.)
+        // Chosen in the window before the level. Starts that go around it (Continue) still ask by dialog.
         foreach (var pick in LoadoutState.WeaponPicks)
         {
             if (pick.Value != Equipment.Invalid && !_activeRequest.SelectedWeapons.ContainsKey(pick.Key))
@@ -241,17 +195,23 @@ public class LevelDataSync : BaseSync
             }
         }
 
-        var allPicked = Plugin.Instance.PlayerManager.GetAllPlayers()
-            .All(p => _activeRequest.SelectedWeapons.ContainsKey(p.Id));
-        if (!allPicked)
+        AskForMissingWeapons();
+    }
+
+    // Goes on once everybody has one.
+    private void AskForMissingWeapons()
+    {
+        if (!EverybodyHasPicked)
         {
-            Plugin.Log.LogInfo("Sending weapon request.");
             AnnounceMissingWeapons();
             RequestMissingWeapons();
         }
 
         Plugin.Instance.StartCoroutine(RequestHandler());
     }
+
+    private bool EverybodyHasPicked =>
+        Plugin.Instance.PlayerManager.GetAllPlayers().All(p => _activeRequest.SelectedWeapons.ContainsKey(p.Id));
 
     private void SelectWeaponFrom(RequestLevelPacket packet, CSteamID peer)
     {
@@ -268,7 +228,7 @@ public class LevelDataSync : BaseSync
     // The others would start the level at once, while this machine, which runs it, is still on the end screen.
     private IEnumerator RestartAfterEndScreen(LevelRequest request)
     {
-        var ending = SceneTransitionManagerPatch.FinishEndScreen();
+        var ending = AfterMatchSave.Finish();
         while (ending.MoveNext())
         {
             yield return ending.Current;
@@ -303,7 +263,7 @@ public class LevelDataSync : BaseSync
 
     private void Restart(LevelRequest request)
     {
-        if (SceneTransitionManagerPatch.WaitingForAfterMatchSave)
+        if (AfterMatchSave.Pending)
         {
             _activeRequest = request;
             Plugin.Instance.Network.SendServerMessage("The host is still on the end screen.");
@@ -320,15 +280,7 @@ public class LevelDataSync : BaseSync
             }
         }
 
-        Equip.ClearEquipments();
-        foreach (var perk in request.Perks)
-        {
-            if (perk != Equipment.Invalid && !Equip.Weapons.Contains(perk))
-            {
-                Equip.EquipEquipment(perk);
-            }
-        }
-
+        Equip.WearShared(request.Perks);
         Equip.EquipEquipment(Plugin.Instance.PlayerManager.LocalPlayer.Weapon);
         EndlessWavesPatch.PickSeed();
         // The new weapons have to be there before the pawns of the restarted level arm themselves.
@@ -366,7 +318,7 @@ public class LevelDataSync : BaseSync
 
             if (player.Id == Plugin.Instance.PlayerManager.LocalId)
             {
-                HandleWeaponRequestPacket();
+                WeaponQuestion.Ask();
                 continue;
             }
 
@@ -381,9 +333,7 @@ public class LevelDataSync : BaseSync
         while (
             _activeRequest != null &&
             waited < (_activeRequest.Restart ? RestartWeaponTimeout : StartWeaponTimeout) &&
-            !Plugin.Instance.PlayerManager.GetAllPlayers().All(
-                p => _activeRequest.SelectedWeapons.ContainsKey(p.Id)
-            ))
+            !EverybodyHasPicked)
         {
             // Unscaled: the presser of Start Over may have the game paused.
             timer += Time.unscaledDeltaTime;
@@ -420,14 +370,7 @@ public class LevelDataSync : BaseSync
             // While this waited, somebody may have opened a level again, which loads that level's save and its loadout.
             MatchSaveLoadHandler.TryLoadRun(_activeRequest.To);
             MatchSaveLoadHandler.OverwriteCurrentSave = _activeRequest.OverwriteSave;
-            Equip.ClearEquipments();
-            foreach (var perk in _activeRequest.Perks)
-            {
-                if (!Equip.Weapons.Contains(perk))
-                {
-                    Equip.EquipEquipment(perk);
-                }
-            }
+            Equip.WearShared(_activeRequest.Perks);
         }
         
         foreach (var weapon in _activeRequest.SelectedWeapons)
@@ -473,7 +416,7 @@ public class LevelDataSync : BaseSync
 
         foreach (var candidate in PerkManager.instance.allEquippables)
         {
-            if (candidate is EquippableWeapon && candidate.IsAvailableInContentPack(pack) && UnlockedIn(candidate, pack))
+            if (candidate is EquippableWeapon && candidate.IsAvailableInContentPack(pack) && HostUnlocks.UnlockedIn(candidate, pack))
             {
                 var replacement = Equip.Convert(candidate);
                 if (replacement != Equipment.Invalid)
@@ -485,18 +428,6 @@ public class LevelDataSync : BaseSync
         }
 
         return weapon;
-    }
-
-    private static bool UnlockedIn(Equippable equippable, Equippable.ContentPack pack)
-    {
-        try
-        {
-            return equippable.IsUnlockedInContentPack(pack);
-        }
-        catch (System.Exception)
-        {
-            return false;
-        }
     }
 
     private static void HandleSyncPacket(SyncLevelDataPacket packet)
@@ -512,11 +443,7 @@ public class LevelDataSync : BaseSync
         var applyLoadout = !choosing || !LoadoutFrames.PopupOpen;
         if (applyLoadout)
         {
-            Equip.ClearEquipments();
-            foreach (var perk in packet.Perks)
-            {
-                Equip.EquipEquipment(perk);
-            }
+            Equip.WearShared(packet.Perks);
         }
 
         foreach (var data in packet.PlayerData)
@@ -561,50 +488,6 @@ public class LevelDataSync : BaseSync
         }
     }
 
-    public static void CloseWeaponDialog()
-    {
-        _answeredAt = float.MinValue;
-        if (_activeDialog != null)
-        {
-            Object.Destroy(_activeDialog.gameObject);
-        }
-
-        _activeDialog = null;
-    }
-
-    // Called by the dialog's Confirm button.
-    public static void AnswerWeaponRequest(Equipment weapon)
-    {
-        _activeDialog = null;
-        _answer = weapon;
-        _answeredAt = Time.unscaledTime;
-        var response = new WeaponResponsePacket { Weapon = weapon };
-        if (Plugin.Instance.Network.Server)
-        {
-            PacketHandler.Handle(Plugin.Instance.PlayerManager.LocalPlayer.SteamID, response);
-        }
-        else
-        {
-            Plugin.Instance.Network.Send(response);
-        }
-    }
-
-    private static void HandleWeaponRequestPacket()
-    {
-        if (_activeDialog != null)
-        {
-            return;
-        }
-
-        if (Time.unscaledTime - _answeredAt < RepeatAnswerTime)
-        {
-            AnswerWeaponRequest(_answer);
-            return;
-        }
-        
-        _activeDialog = UIManager.CreateWeaponDialog();
-    }
-
     private void HandleWeaponResponsePacket(CSteamID peer, WeaponResponsePacket packet)
     {
         var player = Plugin.Instance.PlayerManager.Get(peer);
@@ -616,6 +499,29 @@ public class LevelDataSync : BaseSync
         _activeRequest.SelectedWeapons[player.Id] = packet.Weapon;
     }
     
+    private static void HandleRestartPacket(RestartLevelPacket packet)
+    {
+        if (!Plugin.Instance.Network.Server && _hostLevel != null && packet.Level != _hostLevel)
+        {
+            // Both arrived together after a gap in the connection: the host has gone on to another level since.
+            return;
+        }
+
+        // The game only sets this on the machine that pressed the button.
+        MatchSaveLoadHandler.OverwriteCurrentSave = packet.OverwriteSave;
+        if (packet.OverwriteSave && !Plugin.Instance.Network.Server)
+        {
+            // A Retry before the first dawn would otherwise bring the abandoned run back.
+            SaveSync.ForgetHostSave(packet.Level);
+        }
+
+        EndlessWavesPatch.Seed = packet.EndlessSeed;
+        // Whatever still waits was meant for the start before this one.
+        LevelLoadQueue.Forget();
+        // Not this machine's current one: it can still be on the end screen of the level before.
+        SceneTransitionManagerPatch.Transition(packet.Level, packet.Level);
+    }
+
     protected override void HandlePacket(CSteamID peer, BasePacket packet)
     {
         switch (packet.TypeID)
@@ -627,30 +533,10 @@ public class LevelDataSync : BaseSync
                 HandleRequestPacket(peer, (RequestLevelPacket)packet);
                 break;
             case RestartLevelPacket.PacketID:
-                // Mirror the presser's fresh-vs-continue choice so every peer's save-load pass agrees
-                // (vanilla only ever set it on the machine that clicked the button).
-                var restart = (RestartLevelPacket)packet;
-                if (!Plugin.Instance.Network.Server && _hostLevel != null && restart.Level != _hostLevel)
-                {
-                    // Both arrived together after a gap in the connection: the host has gone on to another level since.
-                    break;
-                }
-
-                MatchSaveLoadHandler.OverwriteCurrentSave = restart.OverwriteSave;
-                if (restart.OverwriteSave && !Plugin.Instance.Network.Server)
-                {
-                    // A Retry before the first dawn would otherwise bring the abandoned run back.
-                    SaveSync.ForgetHostSave(restart.Level);
-                }
-
-                EndlessWavesPatch.Seed = restart.EndlessSeed;
-                // Whatever still waits was meant for the start before this one.
-                LevelLoadQueue.Forget();
-                // Not this machine's current one: it can still be on the end screen of the level before.
-                SceneTransitionManagerPatch.Transition(restart.Level, restart.Level);
+                HandleRestartPacket((RestartLevelPacket)packet);
                 break;
             case WeaponRequestPacket.PacketID:
-                HandleWeaponRequestPacket();
+                WeaponQuestion.Ask();
                 break;
             case WeaponResponsePacket.PacketID:
                 HandleWeaponResponsePacket(peer, (WeaponResponsePacket)packet);

@@ -29,44 +29,12 @@ public static class SceneTransitionManagerPatch
 
     private static (string to, string from)? _queuedTransition;
 
-    // The end screen awards XP and saves the beaten level, score and progress only at the end of its animation.
-    // A transition started by another player cut that short, so only the player who pressed Continue kept the win.
-    private static bool _afterMatchSaved = true;
+    // Waits for the end screen, see AfterMatchSave.
     private static (string to, string from)? _deferredUntilSaved;
-    // From then on unlocks are accepted for a player who left the end screen open.
-    private const float AcceptUnlocksAfter = 45f;
-    private const float AfterMatchSaveTimeout = 90f;
-
-    public static bool WaitingForAfterMatchSave =>
-        !_afterMatchSaved && LocalGamestate.Instance != null &&
-        LocalGamestate.Instance.CurrentState is LocalGamestate.State.AfterMatchVictory or LocalGamestate.State.AfterMatchDefeat;
-
-    // Waits until the end screen has saved the match, and helps it along when nobody is looking.
-    public static IEnumerator FinishEndScreen()
-    {
-        var waited = 0f;
-        while (WaitingForAfterMatchSave && waited < AfterMatchSaveTimeout)
-        {
-            waited += Time.unscaledDeltaTime;
-            if (waited > AcceptUnlocksAfter)
-            {
-                AcceptUnlock();
-            }
-
-            yield return null;
-        }
-
-        if (WaitingForAfterMatchSave)
-        {
-            SaveBeatenLevel();
-        }
-
-        _afterMatchSaved = true;
-    }
 
     private static IEnumerator TransitionAfterMatchSave()
     {
-        var ending = FinishEndScreen();
+        var ending = AfterMatchSave.Finish();
         while (ending.MoveNext())
         {
             yield return ending.Current;
@@ -77,38 +45,6 @@ public static class SceneTransitionManagerPatch
         if (deferred.HasValue)
         {
             Transition(deferred.Value.to, deferred.Value.from);
-        }
-    }
-
-    // The end screen stops at every unlock until it is accepted, and goes on by itself otherwise.
-    public static void AcceptUnlock()
-    {
-        var frames = UIFrameManager.instance;
-        if (frames != null && frames.ActiveFrame != null &&
-            frames.ActiveFrame == Traverse.Create(frames).Field<UIFrame>("levelUpRewardFrame").Value)
-        {
-            frames.CloseActiveFrame();
-        }
-    }
-
-    // The last resort: what the game saves at the end of the end screen. Missing XP comes from the other players' copy.
-    private static void SaveBeatenLevel()
-    {
-        if (LocalGamestate.SelectedGameMode != LocalGamestate.GameMode.Classic)
-        {
-            return;
-        }
-
-        try
-        {
-            var level = SceneTransitionManager.instance.ComingFromGameplayScene;
-            Plugin.Log.LogInfo($"The end screen of '{level}' was left open, saving the result without it");
-            LevelProgressManager.instance.GetLevelDataForScene(level).SaveScoreAndStatsToBestIfBest(true);
-            SaveLoadManager.instance.SaveGame();
-        }
-        catch (System.Exception e)
-        {
-            Plugin.Log.LogError($"Could not save the result: {e}");
         }
     }
 
@@ -131,33 +67,6 @@ public static class SceneTransitionManagerPatch
         }
     }
 
-    [HarmonyPatch(typeof(LocalGamestate), nameof(LocalGamestate.SetState))]
-    private static class SetStatePatch
-    {
-        private static void Postfix(LocalGamestate __instance)
-        {
-            if (__instance.CurrentState is LocalGamestate.State.AfterMatchVictory or LocalGamestate.State.AfterMatchDefeat)
-            {
-                // The screen between two Eternal Trials stages saves nothing.
-                _afterMatchSaved = __instance.CurrentState == LocalGamestate.State.AfterMatchVictory &&
-                                   LocalGamestate.SelectedGameMode == LocalGamestate.GameMode.EternalTrial;
-            }
-        }
-    }
-
-    [HarmonyPatch(typeof(SaveLoadManager), nameof(SaveLoadManager.SaveGame))]
-    private static class SaveGamePatch
-    {
-        private static void Postfix()
-        {
-            if (LocalGamestate.Instance != null &&
-                LocalGamestate.Instance.CurrentState is LocalGamestate.State.AfterMatchVictory or LocalGamestate.State.AfterMatchDefeat)
-            {
-                _afterMatchSaved = true;
-            }
-        }
-    }
-
     // The level this machine still has to go to, after the one it is loading or showing now.
     public static string PendingLevel => _deferredUntilSaved?.to ?? _queuedTransition?.to;
 
@@ -167,7 +76,7 @@ public static class SceneTransitionManagerPatch
         _queuedTransition = null;
         _deferredUntilSaved = null;
         LevelLoadQueue.Forget();
-        LevelDataSync.CloseWeaponDialog();
+        WeaponQuestion.Close();
     }
 
     // The host is at this level: forget a change to another one that it has since left again.
@@ -181,7 +90,7 @@ public static class SceneTransitionManagerPatch
 
     public static void Transition(string to, string from)
     {
-        if (WaitingForAfterMatchSave && !LeftOnlineLevel)
+        if (AfterMatchSave.Pending && !LeftOnlineLevel)
         {
             if (_deferredUntilSaved == null)
             {
@@ -204,7 +113,7 @@ public static class SceneTransitionManagerPatch
         }
         else
         {
-            LevelDataSync.CloseWeaponDialog();
+            WeaponQuestion.Close();
             if (InLevelSelect && to != "_StartMenu" && !DlcOwnership.IsLevelSelect(to))
             {
                 // Everyone returns to this level's place on the map, not only the player whose game started it.
@@ -287,39 +196,7 @@ public static class SceneTransitionManagerPatch
                 return;
             }
 
-            var frame = UIFrameManager.instance.ActiveFrame;
-            var grid = frame != null ? frame.GetComponent<LoadoutUIHelper>() : null;
-            var packet = new RequestLevelPacket
-            {
-                To = scene,
-                From = CurrentScene,
-                // Carries the presser's fresh-vs-continue choice (RestartLastDay sets false,
-                // Start Over sets true) so all peers' save-load passes agree. Only consumed for
-                // To==From restarts; normal level entry intentionally ignores it.
-                OverwriteSave = MatchSaveLoadHandler.OverwriteCurrentSave,
-                PickWeapons = grid != null && grid.inMatch
-            };
-            
-            foreach (var item in PerkManager.instance.CurrentlyEquipped)
-            {
-                packet.Perks.Add(Equip.Convert(item.name));
-            }
-
-            if (Plugin.Instance.Network.Server)
-            {
-                PacketHandler.Handle(Plugin.Instance.Network.Owner, packet);
-            }
-            else
-            {
-                Plugin.Instance.Network.Send(packet);
-            }
-
-            if (!WaitingForAfterMatchSave)
-            {
-                // Closing it would stop the end screen before it has saved.
-                UIFrameManager.instance.CloseAllFrames();
-            }
-
+            RequestLevel(scene);
             return;
         }
         
@@ -359,6 +236,41 @@ public static class SceneTransitionManagerPatch
         original(self, scene);
     }
 
+    // The host decides, see LevelDataSync.
+    private static void RequestLevel(string scene)
+    {
+        var frame = UIFrameManager.instance.ActiveFrame;
+        var grid = frame != null ? frame.GetComponent<LoadoutUIHelper>() : null;
+        var packet = new RequestLevelPacket
+        {
+            To = scene,
+            From = CurrentScene,
+            // Continue or a new run, so that every machine loads the same.
+            OverwriteSave = MatchSaveLoadHandler.OverwriteCurrentSave,
+            PickWeapons = grid != null && grid.inMatch
+        };
+        
+        foreach (var item in PerkManager.instance.CurrentlyEquipped)
+        {
+            packet.Perks.Add(Equip.Convert(item.name));
+        }
+
+        if (Plugin.Instance.Network.Server)
+        {
+            PacketHandler.Handle(Plugin.Instance.Network.Owner, packet);
+        }
+        else
+        {
+            Plugin.Instance.Network.Send(packet);
+        }
+
+        if (!AfterMatchSave.Pending)
+        {
+            // Closing it would stop the end screen before it has saved.
+            UIFrameManager.instance.CloseAllFrames();
+        }
+    }
+
     // The game notes the level when its popup opens or its save is loaded, and a client can be taken along without either.
     // It then stood on the last level it had looked at, or on the tutorial, where Try Again starts over without asking.
     private static void RememberLevel(string scene)
@@ -380,7 +292,6 @@ public static class SceneTransitionManagerPatch
         private static bool Prefix(string _levelname) => !DlcOwnership.BlockTransition(_levelname);
     }
 
-    private static GameObject _networkRoot;
     private static void OnSceneChanged(Scene scene, LoadSceneMode mode)
     {
         if (scene.name == CurrentScene)
@@ -388,100 +299,5 @@ public static class SceneTransitionManagerPatch
             _enteredOnline |= _enteringOnline;
             Plugin.Instance.StartCoroutine(LevelLoadQueue.ReadyAfterLoad());
         }
-
-        if (InLevelSelect)
-        {
-            // Repurpose this into something else.
-            //InitializeLevelSelectObjects();
-        }
-        else if (_networkRoot != null)
-        {
-            Object.Destroy(_networkRoot);
-        }
-    }
-
-    private static void InitializeLevelSelectObjects()
-    {
-        _networkRoot = new GameObject("Network")
-        {
-            transform = { position = new Vector3(26.3f, 0.0f, 19.0f) }
-        };
-        var flag = Object.Instantiate(GameObject.Find("Levels/Neuland/Unlocked Level"), _networkRoot.transform);
-        flag.transform.localPosition = new Vector3(25.0f - 26.3f, 0.05f, 16.4f - 19.0f);
-        // TODO: Add interaction component
-        
-        var panel = Object.Instantiate(GameObject.Find("Levels/Neuland/Quest Counter"), _networkRoot.transform);
-        panel.transform.localPosition = new Vector3(25.0f - 26.3f, 11.2f, 16.4f - 19.0f);
-        Object.Destroy(panel.transform.Find("Quests Canvas/Focus Panel").gameObject);
-        Object.Destroy(panel.transform.Find("Quests Canvas/Background").gameObject);
-        
-        var text = panel.transform.Find("Quests Canvas/Cant be Played Panel").gameObject;
-        text.transform.localPosition = Vector3.zero;
-        text.GetComponentInChildren<TextMeshProUGUI>().text = "Multiplayer";
-        text.SetActive(false);
-
-        var interactor = flag.AddComponent<MpFlagInteractor>();
-        interactor.Indicator = text;
-        interactor.InteractionDistance = 3.5f;
-        
-        var outline = Object.Instantiate(GameObject.Find("Terrain/LevelOutlines/Pathline"), _networkRoot.transform);
-        outline.transform.localPosition = new Vector3(0.0f, 0.05f, 0.0f);
-        while (outline.transform.childCount > 0)
-        {
-            Object.DestroyImmediate(outline.transform.GetChild(0).gameObject);
-        }
-        
-        var outlinePoints = new []
-        {
-            new Vector3(14.5f - 26.3f, 0.0f, 22.8f - 19.0f),
-            new Vector3(22.6f - 26.3f, 0.0f, 6.0f - 19.0f),
-            new Vector3(30.7f - 26.3f, 0.0f, 10.1f - 19.0f),
-            new Vector3(35.34f - 26.3f, 0.0f, 25.1f - 19.0f),
-            new Vector3(28.2f - 26.3f, 0.0f, 31.2f - 19.0f)
-        };
-        
-        foreach (var point in outlinePoints)
-        {
-            var obj = new GameObject();
-            obj.transform.parent = outline.transform;
-            obj.transform.localPosition = point;
-            obj.transform.localScale = new Vector3(0.2f, 0.4f, 0.4f);
-        }
-        
-        var path = outline.GetComponent<PathMesher>();
-        path.UpdateMesh();
-
-        var plane = Object.Instantiate(GameObject.Find("Terrain/Planes/Neuland"), _networkRoot.transform);
-        plane.transform.localPosition = new Vector3(0.0f, 0.0f, 0.0f);
-        plane.transform.localScale = new Vector3(1, 1, 1);
-        plane.transform.rotation = Quaternion.Euler(0, 0, 0);
-        var mesh = new Mesh
-        {
-            name = "Network Land",
-            vertices = outlinePoints,
-            normals = new []
-            {
-                Vector3.up,
-                Vector3.up,
-                Vector3.up,
-                Vector3.up,
-                Vector3.up
-            },
-            triangles = new[]
-            {
-                0, 2, 1,
-                0, 3, 2,
-                0, 4, 3
-            }
-        };
-        
-        var filter = plane.GetComponent<MeshFilter>();
-        filter.mesh = mesh;
-        
-        var renderer = plane.GetComponent<MeshRenderer>();
-        renderer.material = new Material(renderer.material)
-        {
-            color = new Color(0.4f, 0.3f, 0.15f)
-        };
     }
 }

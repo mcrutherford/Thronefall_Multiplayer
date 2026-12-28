@@ -197,7 +197,7 @@ public partial class Network
         }
 
         _nextLobbyCheck = Time.realtimeSinceStartup + LobbyCheckInterval;
-        if (SceneTransitionManagerPatch.WaitingForAfterMatchSave || (Server && !SceneTransitionManagerPatch.InLevelSelect))
+        if (AfterMatchSave.Pending || (Server && !SceneTransitionManagerPatch.InLevelSelect))
         {
             // The end screen still saves the group's progress. And a host's level needs nobody else; without a lobby it
             // ends on the way back to the level select.
