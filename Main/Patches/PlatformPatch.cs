@@ -53,15 +53,15 @@ internal static class PlatformPatch
     }
 }
 
-// A tunnel builds its other entrance along with it. The game refuses that while an upgrade choice is open, which can be
-// the case on the machine of a player who is not building it.
-[HarmonyPatch(typeof(Tunnel), nameof(Tunnel.BuildMeToo))]
-internal static class TunnelPatch
+// The game refuses to build anything while an upgrade choice is open. The choice can belong to a player who has nothing to
+// do with what is built: the other entrance of a tunnel, or the house of the Builders' Guild.
+[HarmonyPatch(typeof(BuildSlot), "ExecuteUpgrade")]
+internal static class BuildDuringChoicePatch
 {
-    private static void Prefix(out bool __state)
+    private static void Prefix(bool _presentChoice, out bool __state)
     {
         var choices = ChoiceManager.instance;
-        __state = Plugin.Instance.Network.Online && choices != null && choices.ChoiceCoroutineRunning;
+        __state = Plugin.Instance.Network.Online && !_presentChoice && choices != null && choices.ChoiceCoroutineRunning;
         if (__state)
         {
             Traverse.Create(choices).Field<bool>("choiceCoroutineRunning").Value = false;

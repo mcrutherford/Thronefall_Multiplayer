@@ -295,6 +295,7 @@ public static class BuildSlotPatch
         if (playerId != Plugin.Instance.PlayerManager.LocalId)
         {
             GiveUpOwnChoice(building);
+            TakeBackOwnCoins(building);
         }
 
         var upgradeSelected = Traverse.Create(building).Field<BuildSlot.Upgrade>("upgradeSelected");
@@ -352,6 +353,14 @@ public static class BuildSlotPatch
                 //building.OnUpgradeChoiceComplete(null);
                 var player = Plugin.Instance.PlayerManager.LocalPlayer.Object.GetComponent<PlayerInteraction>();
                 building.buildingInteractor.Unfocus(player);
+                if (building.buildingInteractor.CanBeInteractedWith && player.FocussedInteractor == building.buildingInteractor)
+                {
+                    // The player still stands there: show the price of the next level, and ask for a new press. Holding on
+                    // bought it with the number of coins the last one had cost.
+                    building.buildingInteractor.Focus(player);
+                    Traverse.Create(building.buildingInteractor).Field<bool>("interactionStarted").Value = false;
+                }
+
                 break;
             }
             case true:
@@ -399,6 +408,25 @@ public static class BuildSlotPatch
         {
             UIFrameManager.instance.CloseActiveFrame();
             choices.CancelChoice();
+        }
+    }
+
+    // An upgrade shows the price of everything that hangs on the building anew, which empties the slots we are filling.
+    private static void TakeBackOwnCoins(BuildSlot building)
+    {
+        var pawn = Plugin.Instance.PlayerManager.LocalPlayer?.Object;
+        var player = pawn != null ? pawn.GetComponent<PlayerInteraction>() : null;
+        if (player == null || player.FocussedInteractor is not BuildingInteractor interactor ||
+            interactor.IsWaitingForChoice || interactor.costDisplay.CompletelyEmpty)
+        {
+            return;
+        }
+
+        var target = interactor.targetBuilding;
+        if (target != null && target != building &&
+            (building.IsRootOf.Contains(target) || target.ActivatorBuilding == building))
+        {
+            interactor.costDisplay.CancelFill(player);
         }
     }
 
