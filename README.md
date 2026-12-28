@@ -13,6 +13,14 @@ ThronefallMultiplayerContinued 1.2.2), stopped working with Thronefall v2.13. It
 Bemno's fork (1.2.6 to 1.3.9) was developed with the help of Claude (Anthropic), an AI assistant, which wrote much of
 the code and documentation under human direction and in-game testing.
 
+## 1.3.9.12: updates from GitHub
+
+All players need this version.
+
+- The game offers new versions on the title screen again. It found them, but always said it was up to date. Versions
+  before this one have to be updated by hand or from the host.
+- After an update on Linux or the Steam Deck the message says to start the game again; it does not restart by itself there.
+
 ## 1.3.9.11: weapon names
 
 All players need this version.
