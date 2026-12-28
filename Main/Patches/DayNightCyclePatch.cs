@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using ThronefallMP.Network.Packets.Game;
@@ -62,10 +63,20 @@ public static class DayNightCyclePatch
 
         // Vanilla decides victory locally inside SwitchToDayCoroutine off the private, unsynced EnemySpawner
         // wavenumber, so a peer whose wave count lags never transitions and its victory screen sticks. When this
-        // (the host) clears the final wave, broadcast victory authoritatively — like defeat's ResignPacket — so all
+        // (the host) clears the final wave, broadcast victory authoritatively, like defeat's ResignPacket, so all
         // peers transition together. MatchOver == wavenumber >= waves.Count-1 && !SpawningInProgress, both already
         // true here, so this only fires on the genuinely final day.
         if (EnemySpawner.instance.MatchOver)
+        {
+            self.StartCoroutine(AnnounceVictory(self));
+        }
+    }
+
+    // After the sunrise and its harvest, like vanilla: the income of the last morning counts for the score.
+    private static IEnumerator AnnounceVictory(DayNightCycle self)
+    {
+        yield return new WaitForSeconds(self.sunriseTime + 0.2f);
+        if (LocalGamestate.Instance.CurrentState != LocalGamestate.State.AfterMatchDefeat)
         {
             Plugin.Instance.Network.Send(new VictoryPacket(), true);
         }

@@ -733,10 +733,18 @@ public static class PacketHandler
         player.Controller.enabled = true;
     }
 
+    private static bool MatchIsOver =>
+        LocalGamestate.Instance.CurrentState is LocalGamestate.State.AfterMatchVictory or LocalGamestate.State.AfterMatchDefeat;
+
     private static void HandleResign(SteamNetworkingIdentity sender, BasePacket ipacket)
     {
         try
         {
+            if (MatchIsOver)
+            {
+                return;
+            }
+
             Plugin.Log.LogDebug("Resign");
             UIFrameManager.instance.CloseAllFrames();
             LocalGamestate.Instance.SetState(LocalGamestate.State.AfterMatchDefeat, false, true);
@@ -754,9 +762,15 @@ public static class PacketHandler
         // the vanilla SwitchToDayCoroutine trigger and with the host's own loopback copy.
         try
         {
-            Plugin.Log.LogDebug("Victory");
+            if (MatchIsOver)
+            {
+                // Usually already won by its own sunrise, or lost during it. The end screen must stay open.
+                return;
+            }
+
+            Plugin.Log.LogInfo("Victory, announced by the host");
             UIFrameManager.instance.CloseAllFrames();
-            LocalGamestate.Instance.SetState(LocalGamestate.State.AfterMatchVictory, false, true);
+            LocalGamestate.Instance.SetState(LocalGamestate.State.AfterMatchVictory);
         }
         catch
         {
