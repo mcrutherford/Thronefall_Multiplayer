@@ -304,6 +304,11 @@ public class Network : MonoBehaviour
             // leaves the lobby and is removed then.
             Plugin.Log.LogWarning($"Connection to {id.m_SteamID} was interrupted, trying again");
             SyncManager.OnConnected(id);
+            if (!Server)
+            {
+                BuildSlotPatch.ForgetRequests();
+            }
+
             return;
         }
 

@@ -18,6 +18,7 @@ public static class BuildSlotPatch
     }
     
     private static bool _disableNetworkHook; 
+    private static readonly List<BuildSlot> Roots = new();
     
     public static void Apply()
     {
@@ -28,16 +29,32 @@ public static class BuildSlotPatch
     private static void Start(On.BuildSlot.orig_Start original, BuildSlot self)
     {
         original(self);
-        if (self.ActivatorBuilding == null)
+        if (self.ActivatorBuilding != null)
+        {
+            return;
+        }
+
+        // Nearly every level has one building that all others hang on. In Frostsee's Great Wall the houses stand alone.
+        Roots.RemoveAll(r => r == null);
+        Roots.Add(self);
+        if (Roots.Count == 1)
         {
             // TODO: Maybe change this to happen on SceneManager sceneLoaded instead?
-            self.StartCoroutine(ProcessBuildings(self));
+            Plugin.Instance.StartCoroutine(ProcessBuildings());
         }
     }
 
-    private static IEnumerator ProcessBuildings(BuildSlot root)
+    private static IEnumerator ProcessBuildings()
     {
         yield return new WaitForEndOfFrame();
+        var slots = new List<BuildSlot>(Roots);
+        Roots.Clear();
+        slots.RemoveAll(r => r == null);
+        if (slots.Count == 0)
+        {
+            yield break;
+        }
+
         Identifier.Clear(IdentifierType.BuildSlot);
         Identifier.Clear(IdentifierType.Building);
         Identifier.Clear(IdentifierType.Ally);
@@ -45,7 +62,6 @@ public static class BuildSlotPatch
         Plugin.Log.LogInfo("Processing buildings");
         // Craaghelm maps nest build slots in sub-groups, so sibling indices collide; traversal order is
         // identical on every peer and gives unique ids.
-        var slots = new List<BuildSlot> { root };
         var visited = new HashSet<BuildSlot>();
         ushort nextId = 0;
         // Several Craaghelm slots share respawners in their subtree; number each respawner's units once.
@@ -211,10 +227,18 @@ public static class BuildSlotPatch
         }
     }
     
-    private static BuildSlot FindSlot(ushort id)
+    public static BuildSlot FindSlot(ushort id)
     {
         var target = Identifier.GetGameObject(IdentifierType.BuildSlot, id);
-        return target != null ? target.GetComponent<BuildSlot>() : null;
+        if (target == null)
+        {
+            return null;
+        }
+
+        // Craaghelm's Royal Forge has a second BuildSlot that is switched off. Built on that one, the forge itself stayed
+        // empty: the first research could be bought again and again, and was gone after a reload.
+        var slots = target.GetComponents<BuildSlot>();
+        return System.Array.Find(slots, s => s.enabled) ?? (slots.Length > 0 ? slots[0] : null);
     }
 
     public static bool TryGetUpgradeInfo(ushort id, byte level, byte choice, out UpgradeInfo info)
@@ -270,6 +294,11 @@ public static class BuildSlotPatch
         
         var upgrade = building.upgrades[level];
         var branch = upgrade.upgradeBranches[choice];
+        if (playerId != Plugin.Instance.PlayerManager.LocalId)
+        {
+            GiveUpOwnChoice(building);
+        }
+
         var upgradeSelected = Traverse.Create(building).Field<BuildSlot.Upgrade>("upgradeSelected");
         upgradeSelected.Value = upgrade;
         building.buildingInteractor.MarkAsHarvested();
@@ -345,6 +374,61 @@ public static class BuildSlotPatch
     // Interact press: no attack, no building.
     private static bool ReleaseChoiceWaits(BuildSlot building)
     {
+        var released = false;
+        foreach (var interactor in WaitingFor(building))
+        {
+            Plugin.Log.LogInfo($"Releasing the choice wait of {interactor.name}");
+            Traverse.Create(interactor).Method("OnTargetUpgrade").GetValue();
+            released = true;
+        }
+
+        return released;
+    }
+
+    // Somebody else was faster while we were choosing the same upgrade. Once it is built nothing waits for our choice
+    // any more, and the coins paid for it would be gone.
+    private static void GiveUpOwnChoice(BuildSlot building)
+    {
+        var waiting = WaitingFor(building);
+        foreach (var interactor in waiting)
+        {
+            Plugin.Log.LogInfo($"Another player was faster at {interactor.name}, taking our coins back");
+            Traverse.Create(interactor).Method("OnTargetUpgradeCanceled").GetValue();
+        }
+
+        var choices = ChoiceManager.instance;
+        if (waiting.Count > 0 && choices != null && choices.ChoiceCoroutineRunning && choices.ChoiceCoroutineWaiting)
+        {
+            UIFrameManager.instance.CloseActiveFrame();
+            choices.CancelChoice();
+        }
+    }
+
+    // The connection broke: the answer to a purchase may never come, and an interactor that waits for one keeps the focus
+    // and swallows every press. If the answer does arrive, the building is built all the same.
+    public static void ForgetRequests()
+    {
+        var choices = ChoiceManager.instance;
+        if (TagManager.instance == null || (choices != null && choices.ChoiceCoroutineRunning))
+        {
+            return;
+        }
+
+        foreach (var interactor in TagManager.instance.playerBuildingInteractors)
+        {
+            if (interactor != null && interactor.IsWaitingForChoice)
+            {
+                Plugin.Log.LogInfo($"No longer waiting for an answer about {interactor.name}");
+                Traverse.Create(interactor).Method("OnTargetUpgradeCanceled").GetValue();
+            }
+        }
+
+        GlobalData.LocalBalanceDelta = 0;
+        GlobalData.LocalEnergyCoreDelta = 0;
+    }
+
+    private static List<BuildingInteractor> WaitingFor(BuildSlot building)
+    {
         var interactors = new HashSet<BuildingInteractor>();
         if (building.buildingInteractor != null)
         {
@@ -356,7 +440,7 @@ public static class BuildSlotPatch
             interactors.UnionWith(TagManager.instance.playerBuildingInteractors);
         }
 
-        var released = false;
+        var waiting = new List<BuildingInteractor>();
         foreach (var interactor in interactors)
         {
             if (interactor == null || !interactor.IsWaitingForChoice)
@@ -364,19 +448,18 @@ public static class BuildSlotPatch
                 continue;
             }
 
+            // The castle is the activator of nearly everything, but only a group is upgraded along with it.
             var target = interactor.targetBuilding;
             if (interactor != building.buildingInteractor && target != building &&
-                (target == null || target.ActivatorBuilding != building))
+                (target == null || !target.ActivatorUpgradesThis || target.ActivatorBuilding != building))
             {
                 continue;
             }
 
-            Plugin.Log.LogInfo($"Releasing the choice wait of {interactor.name}");
-            Traverse.Create(interactor).Method("OnTargetUpgrade").GetValue();
-            released = true;
+            waiting.Add(interactor);
         }
 
-        return released;
+        return waiting;
     }
 
     // Vanilla TryToBuildOrUpgradeAndPay also builds the slots its activator upgrades along with it (the gate in a

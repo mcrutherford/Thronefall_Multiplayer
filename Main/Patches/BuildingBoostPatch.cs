@@ -33,7 +33,7 @@ internal static class BuildingBoostPatch
 
     public static void Handle(CSteamID sender, BoostBuildingPacket packet)
     {
-        var slot = Identifier.GetGameObject(IdentifierType.BuildSlot, packet.BuildingId)?.GetComponent<BuildSlot>();
+        var slot = BuildSlotPatch.FindSlot(packet.BuildingId);
         if (slot == null)
         {
             return;
