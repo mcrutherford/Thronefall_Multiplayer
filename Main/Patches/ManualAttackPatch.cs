@@ -20,6 +20,7 @@ internal static class ManualAttackPatch
             return;
         }
 
+        WeaponSoundPatch.Partner = pawn.transform;
         var traverse = Traverse.Create(__instance);
         __state = (
             true,
@@ -49,5 +50,10 @@ internal static class ManualAttackPatch
         {
             __instance.preferredTargetMarkerPosition.gameObject.SetActive(false);
         }
+    }
+
+    private static void Finalizer()
+    {
+        WeaponSoundPatch.Partner = null;
     }
 }

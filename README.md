@@ -13,12 +13,13 @@ ThronefallMultiplayerContinued 1.2.2), stopped working with Thronefall v2.13. It
 Bemno's fork (1.2.6 to 1.3.9) was developed with the help of Claude (Anthropic), an AI assistant, which wrote much of
 the code and documentation under human direction and in-game testing.
 
-## 1.3.9.13: buttons and hoofbeats
+## 1.3.9.13: buttons and sounds
 
 All players need this version.
 
 - The text of selected buttons no longer breaks in the middle of a word ("Updat e").
-- The hoofbeats of the other players get quieter with distance, and are silent from a little beyond the edge of the screen.
+- The other players' hoofbeats, weapons, abilities and hits get quieter with distance. The hoofbeats are silent from a
+  little beyond the edge of the screen. A player falling or coming back is still heard everywhere.
 
 ## 1.3.9.12: updates from GitHub
 
