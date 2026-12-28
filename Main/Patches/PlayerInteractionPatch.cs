@@ -10,6 +10,9 @@ namespace ThronefallMP.Patches;
 
 public static class PlayerInteractionPatch
 {
+    // ManualAttack.TryToAttack keeps a press this long, for an ability that is nearly ready.
+    private const float PressIsRemembered = 0.2f;
+
     public static void Apply()
     {
         On.PlayerInteraction.Awake += Awake;
@@ -62,8 +65,9 @@ public static class PlayerInteractionPatch
     private static void FetchInteractors(On.PlayerInteraction.orig_FetchInteractors original, PlayerInteraction self)
     {
         var data = self.GetComponent<PlayerNetworkData>();
-        if (data != null && !data.IsLocal)
+        if (data == null || !data.IsLocal)
         {
+            // Without data it is the level's own player, which would leave a price shown when it goes.
             return;
         }
         
@@ -102,8 +106,22 @@ public static class PlayerInteractionPatch
             }
             else if (self.ManualAttack != null && !WeaponSavvyBlocksAttack(self))
             {
-                var packet = new ManualAttackPacket { Player = data.id };
-                Plugin.Instance.Network.Send(packet, true);
+                // One frame is taken off before it counts.
+                var ready = self.ManualAttack.Cooldown <= PressIsRemembered + Time.deltaTime;
+                // An earlier press is still waiting for the last moments of the cooldown. One is enough.
+                var pending = self.ManualAttack.Cooldown > 0f &&
+                              Traverse.Create(self.ManualAttack).Field<float>("inputBuffer").Value >= 0f;
+                if (ready && !pending)
+                {
+                    self.ManualAttack.Cooldown = Mathf.Min(self.ManualAttack.Cooldown, PressIsRemembered);
+                    var packet = new ManualAttackPacket { Player = data.id, Cooldown = self.ManualAttack.Cooldown };
+                    Plugin.Instance.Network.Send(packet, true);
+                }
+                else if (!ready)
+                {
+                    // Only plays the sound that says so.
+                    self.ManualAttack.TryToAttack();
+                }
             }
         }
 

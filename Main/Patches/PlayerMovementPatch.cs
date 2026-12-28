@@ -177,20 +177,8 @@ static class PlayerMovementPatch
 	private static bool UpdateSprinting(PlayerMovement self, PlayerNetworkData playerData)
 	{
 		var fields = Traverse.Create(self);
-		var data = playerData.SharedData;
-		var sprintingToggledOn = fields.Field<bool>("sprintingToggledOn");
-		if (data.SprintToggleButton && !playerData.PlayerMovementSprintLast)
-		{
-			sprintingToggledOn.Value = !sprintingToggledOn.Value;
-		}
-		playerData.PlayerMovementSprintLast = data.SprintToggleButton;
-		if (sprintingToggledOn.Value && data.SprintButton)
-		{
-			sprintingToggledOn.Value = false;
-		}
-
 		var hp = fields.Field<Hp>("hp").Value;
-		var sprinting = (data.SprintButton || sprintingToggledOn.Value)
+		var sprinting = playerData.SharedData.SprintButton
 			&& (hp.HpPercentage >= 1f || fields.Field<bool>("canAlwaysSprintEquipped").Value);
 		fields.Field<bool>("sprinting").Value = sprinting;
 		return sprinting;
@@ -222,7 +210,18 @@ static class PlayerMovementPatch
 		}
 
 		UpdateSprinting(self, data);
-		self.MoveScript(Vector2.ClampMagnitude(input, 1f));
+		// The ball hurts what it hits as long as somebody is alive in it.
+		var dead = self.Dead;
+		self.Dead = Plugin.Instance.PlayerManager.GetAllPlayers()
+			.All(p => p.Object == null || p.Object.GetComponent<Hp>().KnockedOut);
+		try
+		{
+			self.MoveScript(Vector2.ClampMagnitude(input, 1f));
+		}
+		finally
+		{
+			self.Dead = dead;
+		}
 	}
 
 	private static void TeleportTo(On.PlayerMovement.orig_TeleportTo original, PlayerMovement self, Vector3 position)

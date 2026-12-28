@@ -13,7 +13,6 @@ public class PlayerNetworkData : MonoBehaviour
     {
         public float MoveHorizontal;
         public float MoveVertical;
-        public bool SprintToggleButton;
         public bool SprintButton;
         public bool InteractButton;
         public bool CallNightButton;
@@ -30,7 +29,6 @@ public class PlayerNetworkData : MonoBehaviour
         {
             MoveHorizontal = a.MoveHorizontal;
             MoveVertical = a.MoveVertical;
-            SprintToggleButton = a.SprintToggleButton;
             SprintButton = a.SprintButton;
             InteractButton = a.InteractButton;
             CallNightButton = a.CallNightButton;
@@ -48,7 +46,6 @@ public class PlayerNetworkData : MonoBehaviour
         {
             return Math.Abs(MoveHorizontal - b.MoveHorizontal) < Helpers.Epsilon
                 && Math.Abs(MoveVertical - b.MoveVertical) < Helpers.Epsilon
-                && SprintToggleButton == b.SprintToggleButton
                 && SprintButton == b.SprintButton
                 && InteractButton == b.InteractButton
                 && CallNightButton == b.CallNightButton
@@ -74,8 +71,9 @@ public class PlayerNetworkData : MonoBehaviour
     public Shared SharedData = new();
     
     // Local variables
-    public bool PlayerMovementSprintLast { get; set; }
     public bool PlayerScepterInteractLast { get; set; }
+    // When another player's ability was last used here.
+    public float AbilityUsedAt { get; set; } = float.MinValue;
     public bool CallNightLast { get; set; }
     public bool CommandUnitsButtonLast { get; set; }
     public bool SelectAllArmyLast { get; set; }
@@ -84,6 +82,9 @@ public class PlayerNetworkData : MonoBehaviour
     public bool SelectAllHeroesLast { get; set; }
     // "Command Units Toggle" keeps the command button pressed until it is used again or the units are placed.
     public bool CommandUnitsToggledOn { get; set; }
+    // The same for "Sprint Toggle". Only the owner knows: a machine that missed a press had it the wrong way round for the
+    // rest of the level.
+    private bool _sprintToggledOn;
 
     private void Update()
     {
@@ -106,8 +107,18 @@ public class PlayerNetworkData : MonoBehaviour
             SharedData.MoveVertical = direction.y;
         }
 
-        SharedData.SprintToggleButton = !frozen && input.GetButton("Sprint Toggle");
-        SharedData.SprintButton = !frozen && input.GetButton("Sprint");
+        if (!frozen && input.GetButtonDown("Sprint Toggle"))
+        {
+            _sprintToggledOn = !_sprintToggledOn;
+        }
+
+        var sprintButton = input.GetButton("Sprint");
+        if (sprintButton)
+        {
+            _sprintToggledOn = false;
+        }
+
+        SharedData.SprintButton = !frozen && (sprintButton || _sprintToggledOn);
         SharedData.InteractButton = !frozen && !menu && input.GetButton("Interact");
         SharedData.CallNightButton = !frozen && !menu && input.GetButton("Call Night");
         // In steps, so that it is not a new message every frame.

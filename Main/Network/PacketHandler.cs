@@ -933,6 +933,8 @@ public static class PacketHandler
         }
     }
 
+    private const float SameUse = 0.5f;
+
     private static void HandleManualAttack(SteamNetworkingIdentity sender, BasePacket ipacket)
     {
         var packet = (ManualAttackPacket)ipacket;
@@ -948,6 +950,22 @@ public static class PacketHandler
             Plugin.Log.LogWarning($"ManualAttack missing on player {packet.Player}, ability not replayed");
             return;
         }
+
+        if (packet.Player != Plugin.Instance.PlayerManager.LocalId)
+        {
+            // Every machine counts the cooldowns of all players, and they drift apart: how long some take depends on the
+            // target's health, or on one press more. The host then ignored a client whose ability was ready.
+            var data = player.GetComponent<PlayerNetworkData>();
+            if (packet.Cooldown <= 0f && attack.Cooldown > 0f && Time.time - data.AbilityUsedAt < SameUse)
+            {
+                // On its own machine nothing was in range for the last press. Here it was, so it has hit already.
+                return;
+            }
+
+            data.AbilityUsedAt = Time.time;
+            attack.Cooldown = packet.Cooldown;
+        }
+
         attack.TryToAttack();
     }
 

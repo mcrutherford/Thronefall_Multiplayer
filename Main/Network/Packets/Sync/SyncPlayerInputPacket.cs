@@ -20,7 +20,6 @@ public class SyncPlayerInputPacket : BasePacket
         writer.Write(PlayerID);
         writer.Write(Data.MoveHorizontal);
         writer.Write(Data.MoveVertical);
-        writer.Write(Data.SprintToggleButton);
         writer.Write(Data.SprintButton);
         writer.Write(Data.InteractButton);
         writer.Write(Data.CallNightButton);
@@ -39,7 +38,6 @@ public class SyncPlayerInputPacket : BasePacket
         PlayerID = reader.ReadUInt16();
         Data.MoveHorizontal = reader.ReadFloat();
         Data.MoveVertical = reader.ReadFloat();
-        Data.SprintToggleButton = reader.ReadBoolean();
         Data.SprintButton = reader.ReadBoolean();
         Data.InteractButton = reader.ReadBoolean();
         Data.CallNightButton = reader.ReadBoolean();
