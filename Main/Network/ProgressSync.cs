@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using HarmonyLib;
@@ -120,10 +121,89 @@ public class ProgressSync : MonoBehaviour
     private static void Adopt(string baseSave, string craaghelmSave)
     {
         var manager = SaveLoadManager.instance;
-        Write(manager.BaseGameSaveName, baseSave);
-        Write(manager.CraaghelmSaveName, craaghelmSave);
+        Write(manager.BaseGameSaveName, WithOwnOutfit(baseSave, Read(manager.BaseGameSaveName)));
+        Write(manager.CraaghelmSaveName, WithOwnOutfit(craaghelmSave, Read(manager.CraaghelmSaveName)));
+        // The file has the outfit from the last time the wardrobe was closed; the player may be choosing right now.
+        var worn = WornOutfit();
         PartnerProgress.Reload();
+        foreach (var (type, craaghelm, item, material, metal) in worn)
+        {
+            PlayerWardrobeManager.instance.SetItemIndex(item, type, craaghelm);
+            PlayerWardrobeManager.instance.SetMatIndex(material, type, craaghelm);
+            if (metal.HasValue)
+            {
+                PlayerWardrobeManager.instance.SetMatIndex(metal.Value, type, craaghelm, false);
+            }
+        }
+
         Plugin.Log.LogInfo("ProgressSync> adopted group progress");
+    }
+
+    private static List<(WardrobeScriptableObject.ItemType, bool, int, int, int?)> WornOutfit()
+    {
+        var worn = new List<(WardrobeScriptableObject.ItemType, bool, int, int, int?)>();
+        var wardrobe = PlayerWardrobeManager.instance;
+        if (wardrobe == null)
+        {
+            return worn;
+        }
+
+        foreach (WardrobeScriptableObject.ItemType type in Enum.GetValues(typeof(WardrobeScriptableObject.ItemType)))
+        {
+            foreach (var craaghelm in new[] { false, true })
+            {
+                // The game keeps a second material for Craaghelm's metal capes only.
+                int? metal = craaghelm && type == WardrobeScriptableObject.ItemType.Cape
+                    ? wardrobe.GetMatIndex(type, true, false)
+                    : null;
+                worn.Add((type, craaghelm, wardrobe.GetItemIndex(type, craaghelm), wardrobe.GetMatIndex(type, craaghelm), metal));
+            }
+        }
+
+        return worn;
+    }
+
+    private static readonly HashSet<string> OutfitKeys = new()
+    {
+        "WardrobeItemCrown", "WardrobeItemArmour", "WardrobeItemCape", "WardrobeItemMount",
+        "WardrobeMatCrown", "WardrobeMatArmour", "WardrobeMatCape", "WardrobeMatCapeMetal", "WardrobeMatMount",
+        "WardrobeElementStates"
+    };
+
+    // The game keeps the outfit in the progress file. It is each player's own, so taking over the other machine's
+    // progress keeps ours. Without any here the lines are left out, which leaves the outfit that is worn now.
+    private static string WithOwnOutfit(string progress, string own)
+    {
+        if (string.IsNullOrEmpty(progress))
+        {
+            return progress;
+        }
+
+        var lines = new List<string>();
+        SplitOutfit(progress, lines, new List<string>());
+        SplitOutfit(own, new List<string>(), lines);
+        return string.Join("\r\n", lines);
+    }
+
+    // Every entry is a key, its value or values, and an empty line.
+    private static void SplitOutfit(string save, List<string> others, List<string> outfit)
+    {
+        var lines = (save ?? "").Replace("\r", "").Split('\n');
+        for (var i = 0; i < lines.Length; ++i)
+        {
+            if (!OutfitKeys.Contains(lines[i]))
+            {
+                others.Add(lines[i]);
+                continue;
+            }
+
+            for (; i < lines.Length && lines[i] != ""; ++i)
+            {
+                outfit.Add(lines[i]);
+            }
+
+            outfit.Add("");
+        }
     }
 
     // (total perk level, total XP) over both realms.
