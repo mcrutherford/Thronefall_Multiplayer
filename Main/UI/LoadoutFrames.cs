@@ -210,17 +210,6 @@ public static class LoadoutFrames
         UIFrameManager.instance != null &&
         IsPopupFrame(UIFrameManager.instance.ActiveFrame);
 
-    // Diagnostic snapshot used by LoadoutWatcher heartbeat logging.
-    public static string DebugState()
-    {
-        Resolve();
-        var active = UIFrameManager.instance != null ? UIFrameManager.instance.ActiveFrame : null;
-        var sb = new System.Text.StringBuilder();
-        sb.Append($"resolved={_resolved} levelSelect={(_levelSelect != null ? _levelSelect.name : "null")} ");
-        sb.Append($"helpers={_loadoutHelpers.Count} activeFrame={(active != null ? active.name : "null")}");
-        return sb.ToString();
-    }
-
     // Locks in the loadout of an active grid frame so a following CloseAllFrames (which deactivates it without
     // re-showing the level-select frame, whose OnShow would reload the save's loadout) keeps the selection.
     public static void LockInActiveGrid()

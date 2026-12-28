@@ -53,7 +53,7 @@ public static class GateOpenerPatch
                 var doorL = t.Field<UnityEngine.Transform>("doorL").Value;
                 var doorR = t.Field<UnityEngine.Transform>("doorR").Value;
                 Plugin.Log.LogWarning(
-                    $"[GateDiag] {e.GetType().Name} in gate '{self.gameObject.name}' " +
+                    $"{e.GetType().Name} in gate '{self.gameObject.name}' " +
                     $"mode={t.Field("mode").GetValue()} open={t.Field("open").GetValue()} " +
                     $"doorL={(doorL != null ? "ok" : "null/destroyed")} " +
                     $"doorR={(doorR != null ? "ok" : "null/destroyed")} " +

@@ -125,24 +125,7 @@ public static class UIHelper
         return toggleObject.AddComponent<ToggleControl>();
     }
     
-    public static ToggleControl CreateRightToggle(GameObject root, string name, string text, bool startsOn = false)
-    {
-        var toggleObject = CreateCheck(root, name, startsOn);
-        var textObject = CreateUIObject("text", toggleObject);
-        var textComponent = textObject.AddComponent<TextMeshProUGUI>();
-        textComponent.text = text;
-        textComponent.font = UIManager.DefaultFont;
-        textComponent.alignment = TextAlignmentOptions.Left;
-        var fitter = textObject.AddComponent<ContentSizeFitter>();
-        fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-        textObject.transform.SetSiblingIndex(0);
 
-        SetLayoutElement(toggleObject, minWidth: 20, minHeight: 20);
-        
-        toggleObject.AddComponent<EventTrigger>();
-        return toggleObject.AddComponent<ToggleControl>();
-    }
     
     public static ToggleControl CreateToggle(GameObject root, string name, bool startsOn = false)
     {

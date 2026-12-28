@@ -1,5 +1,6 @@
+using System;
 using System.Collections.Generic;
-using System.Data.Common;
+using System.Linq;
 using HarmonyLib;
 using Pathfinding;
 using ThronefallMP.Components;
@@ -7,6 +8,7 @@ using ThronefallMP.Network.Packets.Game;
 using ThronefallMP.Network.Packets.PlayerCommand;
 using ThronefallMP.Utils;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 namespace ThronefallMP.Patches;
 
@@ -77,7 +79,7 @@ public static class CommandUnitsPatch
         }
         else
         {
-            HandleNotCommanding(self, units.Value, data);
+            HandleNotCommanding(self, data);
         }
         
         for (var i = units.Value.Count - 1; i >= 0; i--)
@@ -99,7 +101,7 @@ public static class CommandUnitsPatch
             self.rangeIndicator.Deactivate();
         }
 
-        UpdateBarracks(self, data);
+        BarracksCall.Update(self, data);
 
         // Updated AFTER both handlers so each consumes the rising edge exactly once.
         data.SelectAllArmyLast = data.SharedData.SelectAllArmy;
@@ -116,63 +118,52 @@ public static class CommandUnitsPatch
             || (data.SharedData.SelectAllHeroes && !data.SelectAllHeroesLast);
     }
 
-    // Mirrors the vanilla group-select hotkeys (Update's "Select All Army/Melee/Ranged/Heroes"
-    // branches): tag-filter the whole map's units and route them through the same host-authoritative
-    // CommandAddPacket the attract flow uses. Runs on the SERVER for every pawn (inputs are synced).
-    private static void TrySelectGroups(CommandUnits self, PlayerNetworkData data, List<PathfindMovementPlayerunit> commanding)
+    // The game's keys for the whole army or one part of it. The host does it for every player, their input is synced.
+    private static void SelectGroups(CommandUnits self, PlayerNetworkData data)
     {
-        if (data.SharedData.SelectAllArmy && !data.SelectAllArmyLast)
+        var input = data.SharedData;
+        if (input.SelectAllArmy && !data.SelectAllArmyLast)
         {
-            SelectGroup(self, data, commanding, null, null);
+            SelectGroup(self, data, null, null);
         }
 
-        if (data.SharedData.SelectAllMelee && !data.SelectAllMeleeLast)
+        if (input.SelectAllMelee && !data.SelectAllMeleeLast)
         {
-            SelectGroup(self, data, commanding, TagManager.ETag.MeeleFighter, TagManager.ETag.PlayerHeroUnit);
+            SelectGroup(self, data, TagManager.ETag.MeeleFighter, TagManager.ETag.PlayerHeroUnit);
         }
 
-        if (data.SharedData.SelectAllRanged && !data.SelectAllRangedLast)
+        if (input.SelectAllRanged && !data.SelectAllRangedLast)
         {
-            SelectGroup(self, data, commanding, TagManager.ETag.RangedFighter, TagManager.ETag.PlayerHeroUnit);
+            SelectGroup(self, data, TagManager.ETag.RangedFighter, TagManager.ETag.PlayerHeroUnit);
         }
 
-        if (data.SharedData.SelectAllHeroes && !data.SelectAllHeroesLast)
+        if (input.SelectAllHeroes && !data.SelectAllHeroesLast)
         {
-            SelectGroup(self, data, commanding, TagManager.ETag.PlayerHeroUnit, null);
+            SelectGroup(self, data, TagManager.ETag.PlayerHeroUnit, null);
         }
     }
 
-    private static readonly List<TagManager.ETag> GroupMustHave = new();
-    private static readonly List<TagManager.ETag> GroupMayNotHave = new();
-    private static readonly List<TaggedObject> GroupResults = new();
-
-    private static void SelectGroup(
-        CommandUnits self,
-        PlayerNetworkData data,
-        List<PathfindMovementPlayerunit> commanding,
-        TagManager.ETag? mustAlsoHave,
-        TagManager.ETag? mayNotHave)
+    private static void SelectGroup(CommandUnits self, PlayerNetworkData data, TagManager.ETag? with, TagManager.ETag? without)
     {
-        GroupMustHave.Clear();
-        GroupMayNotHave.Clear();
-        GroupResults.Clear();
-        GroupMustHave.Add(TagManager.ETag.PlayerUnit);
-        if (mustAlsoHave != null)
+        var mustHave = new List<TagManager.ETag> { TagManager.ETag.PlayerUnit };
+        var mayNotHave = new List<TagManager.ETag>();
+        if (with.HasValue)
         {
-            GroupMustHave.Add(mustAlsoHave.Value);
+            mustHave.Add(with.Value);
         }
 
-        if (mayNotHave != null)
+        if (without.HasValue)
         {
-            GroupMayNotHave.Add(mayNotHave.Value);
+            mayNotHave.Add(without.Value);
         }
 
-        TagManager.instance.FindAllTaggedObjectsWithTags(GroupResults, GroupMustHave, GroupMayNotHave);
-        AddUnits(self, data, GroupResults, false);
+        var units = new List<TaggedObject>();
+        TagManager.instance.FindAllTaggedObjectsWithTags(units, mustHave, mayNotHave);
+        AddUnits(self, data, units, false);
     }
 
     // Host only: puts the units that nobody commands yet under this player's command, on every peer.
-    private static void AddUnits(CommandUnits self, PlayerNetworkData data, IEnumerable<TaggedObject> candidates, bool smart)
+    internal static void AddUnits(CommandUnits self, PlayerNetworkData data, IEnumerable<TaggedObject> candidates, bool smart)
     {
         // One challenge (Sturmklamm: Just The Way They Are) does not let players move their units.
         if (!Traverse.Create(self).Field<bool>("canCommandUnitsInThisMode").Value)
@@ -219,75 +210,6 @@ public static class CommandUnitsPatch
         }
     }
 
-    private static readonly Dictionary<ushort, (UnitProductionSelector selector, float progress)> BarracksProgress = new();
-
-    // Holding the command button next to a barracks for a second calls all of its units, however far away they are.
-    // The local pawn runs the game's own version, which also draws the progress; the host counts for the other pawns.
-    private static void UpdateBarracks(CommandUnits self, PlayerNetworkData data)
-    {
-        if (!data.IsLocal && !Plugin.Instance.Network.Server)
-        {
-            return;
-        }
-
-        var selector = UnitProductionSelector.FindClosestToPoint(self.transform.position, out var distance);
-        if (distance > 4f || self.commanding)
-        {
-            selector = null;
-        }
-
-        var pressed = data.SharedData.CommandUnitsButton && !self.commanding;
-        if (data.IsLocal)
-        {
-            UnitProductionSelector.CustomUpdate(selector, pressed, data.SharedData.SmartCommandButton);
-            return;
-        }
-
-        if (selector == null)
-        {
-            BarracksProgress.Remove(data.id);
-            return;
-        }
-
-        var progress = BarracksProgress.TryGetValue(data.id, out var last) && last.selector == selector ? last.progress : 0f;
-        var next = Mathf.Clamp01(progress + (pressed ? Time.deltaTime : -1.5f * Time.deltaTime));
-        BarracksProgress[data.id] = (selector, next);
-        if (progress < 1f && next >= 1f)
-        {
-            AddBarracksUnits(self, data, selector, data.SharedData.SmartCommandButton);
-        }
-    }
-
-    private static void AddBarracksUnits(CommandUnits self, PlayerNetworkData data, UnitProductionSelector selector, bool smart)
-    {
-        var units = new List<TaggedObject>();
-        foreach (Transform child in selector.transform)
-        {
-            if (child.gameObject.activeInHierarchy && child.TryGetComponent<TaggedObject>(out var unit))
-            {
-                units.Add(unit);
-            }
-        }
-
-        AddUnits(self, data, units, smart);
-    }
-
-    // The game's version adds the units on this machine only. Clients do nothing: the host counts for them as well.
-    [HarmonyPatch(typeof(UnitProductionSelector), "CommandAllMyUnits")]
-    private static class CommandAllMyUnitsPatch
-    {
-        private static bool Prefix(UnitProductionSelector __instance, bool _smartCommand)
-        {
-            var data = Plugin.Instance.PlayerManager.LocalPlayer?.Data;
-            if (Plugin.Instance.Network.Server && data != null)
-            {
-                AddBarracksUnits(data.GetComponent<CommandUnits>(), data, __instance, _smartCommand);
-            }
-
-            return false;
-        }
-    }
-
     private static bool InAttractRange(CommandUnits self, TagManager tagManager, TaggedObject unit)
     {
         var position = self.transform.position;
@@ -319,67 +241,50 @@ public static class CommandUnitsPatch
         return false;
     }
 
-    private static void HandleNotCommanding(CommandUnits self, List<PathfindMovementPlayerunit> commanding, PlayerNetworkData data)
+    private static void HandleNotCommanding(CommandUnits self, PlayerNetworkData data)
     {
-        var tagManager = Traverse.Create(self).Field<TagManager>("tagManager");
-        var hpPlayer = Traverse.Create(self).Field<Hp>("hpPlayer");
+        var pressed = data.SharedData.CommandUnitsButton;
+        var alive = Traverse.Create(self).Field<Hp>("hpPlayer").Value.HpValue > 0f;
         // Still set for a player who was knocked out with the button held.
-        data.CommandUnitsButtonLast &= data.SharedData.CommandUnitsButton;
-        if (data.SharedData.CommandUnitsButton && !data.CommandUnitsButtonLast && !self.rangeIndicator.Active &&
-            hpPlayer.Value.HpValue > 0f)
+        data.CommandUnitsButtonLast &= pressed;
+        if (pressed && !data.CommandUnitsButtonLast && !self.rangeIndicator.Active && alive)
         {
             self.rangeIndicator.Activate();
         }
-        
-        var units = Traverse.Create(self).Field<List<PathfindMovementPlayerunit>>("playerUnitsCommanding");
-        if (Plugin.Instance.Network.Server && hpPlayer.Value.HpValue > 0f)
+
+        if (Plugin.Instance.Network.Server && alive)
         {
-            // Group-select hotkeys (1/2/3/4) — vanilla handles these in Update; the replacement above
-            // dropped them, so they never worked in multiplayer.
-            TrySelectGroups(self, data, units.Value);
+            SelectGroups(self, data);
         }
 
-        if (data.SharedData.CommandUnitsButton && hpPlayer.Value.HpValue > 0f)
+        if (!pressed || !alive)
         {
-            if (!Plugin.Instance.Network.Server)
-            {
-                return;
-            }
-            
-            var inRange = new List<TaggedObject>();
-            foreach (var taggedObject in TagManager.instance.PlayerUnits)
-            {
-                if (InAttractRange(self, tagManager.Value, taggedObject))
-                {
-                    inRange.Add(taggedObject);
-                }
-            }
-
-            AddUnits(self, data, inRange, data.SharedData.SmartCommandButton);
+            self.commanding |= self.PlayerUnitsCommanding.Count > 0;
         }
-        else if (units.Value.Count > 0)
+        else if (Plugin.Instance.Network.Server)
         {
-            self.commanding = true;
+            var tagManager = Traverse.Create(self).Field<TagManager>("tagManager").Value;
+            AddUnits(self, data, TagManager.instance.PlayerUnits.Where(unit => InAttractRange(self, tagManager, unit)).ToList(),
+                data.SharedData.SmartCommandButton);
         }
     }
 
     private static void HandleCommanding(CommandUnits self, PlayerNetworkData data)
     {
-        var hpPlayer = Traverse.Create(self).Field<Hp>("hpPlayer");
+        var pressed = data.SharedData.CommandUnitsButton;
+        var alive = Traverse.Create(self).Field<Hp>("hpPlayer").Value.HpValue > 0f;
         var timeSincePlace = Traverse.Create(self).Field<float>("timeSincePlace");
         var switchedToHold = Traverse.Create(self).Field<bool>("switchedToHold");
-        // A group-select key while commanding places the units (vanilla TryToSelectUnits's toggle-off).
-        if (data.SharedData.CommandUnitsButton && !data.CommandUnitsButtonLast || GroupKeyPressed(data) ||
-            hpPlayer.Value.HpValue <= 0f)
+        // A group key places the units as well, as in the game.
+        if ((pressed && !data.CommandUnitsButtonLast) || GroupKeyPressed(data) || !alive)
         {
             self.PlaceCommandedUnitsAndCalculateTargetPositions(data.SharedData.SmartCommandButton);
             timeSincePlace.Value = 0f;
             switchedToHold.Value = false;
         }
-        
-        if (data.SharedData.CommandUnitsButton && hpPlayer.Value.HpValue > 0f)
+
+        if (pressed && alive)
         {
-            // Maybe need to explicitly handle this by sending a hold position packet?
             timeSincePlace.Value += Time.deltaTime;
             if (timeSincePlace.Value > self.holdToHoldPositionTime && !switchedToHold.Value)
             {
@@ -387,14 +292,14 @@ public static class CommandUnitsPatch
                 self.MakeUnitsInBufferHoldPosition();
             }
         }
-        
-        if ((!data.SharedData.CommandUnitsButton && data.CommandUnitsButtonLast) || hpPlayer.Value.HpValue <= 0f)
+
+        if ((!pressed && data.CommandUnitsButtonLast) || !alive)
         {
             self.commanding = false;
             timeSincePlace.Value = 0f;
         }
-        
-        data.CommandUnitsButtonLast = data.SharedData.CommandUnitsButton;
+
+        data.CommandUnitsButtonLast = pressed;
     }
 
     private static void PlaceCommandedUnitsAndCalculateTargetPositions(On.CommandUnits.orig_PlaceCommandedUnitsAndCalculateTargetPositions orig, CommandUnits self, bool _smartCommand)
@@ -412,52 +317,8 @@ public static class CommandUnitsPatch
         }
 
         // The "smart" button only places the units of the first one's kind.
-        var units = _smartCommand ? commanding.FindAll(unit => unit.name == commanding[0].name) : new List<PathfindMovementPlayerunit>(commanding);
-        var astarPath = Traverse.Create(self).Field<AstarPath>("astarPath");
-        var groundConstraint = Traverse.Create(self).Field<NNConstraint>("nearestConstraint").Value;
-        var airConstraint = Traverse.Create(self).Field<NNConstraint>("nearestConstraintAir").Value;
-        for (var i = 0; i < units.Count; i++)
-        {
-            var vector = 
-                Quaternion.AngleAxis(360f * i / units.Count, Vector3.up) *
-                Vector3.right * self.unitDistanceMoveStep;
-            var randomVector = new Vector3(Random.value - 0.5f, 0f, Random.value - 0.5f);
-            units[i].HomePosition = astarPath.Value.GetNearest(
-                self.transform.position + vector + randomVector * self.unitDistanceMoveStep * 0.1f,
-                units[i].Flying ? airConstraint : groundConstraint
-            ).position;
-        }
-        
-        for (var j = 0; j < self.maxPositioningRepeats; j++)
-        {
-            var flag = false;
-            for (var k = 0; k < units.Count; k++)
-            {
-                for (var l = k + 1; l < units.Count; l++)
-                {
-                    var difference =
-                        units[k].HomePosition -
-                        units[l].HomePosition;
-                    
-                    if (!(difference.sqrMagnitude <= (self.unitDistanceFromEachOther * self.unitDistanceFromEachOther)))
-                    {
-                        continue;
-                    }
-                    
-                    var vector2 = (units[k].HomePosition - units[l].HomePosition).normalized * self.unitDistanceMoveStep;
-                    units[k].HomePosition = astarPath.Value.GetNearest(
-                        units[k].HomePosition + vector2, units[k].Flying ? airConstraint : groundConstraint).position;
-                    units[l].HomePosition = astarPath.Value.GetNearest(
-                        units[l].HomePosition - vector2, units[l].Flying ? airConstraint : groundConstraint).position;
-                    flag = true;
-                }
-            }
-            
-            if (!flag)
-            {
-                break;
-            }
-        }
+        var units = commanding.FindAll(unit => !_smartCommand || unit.name == commanding[0].name);
+        SpreadOut(self, units);
 
         var unitBuffer = Traverse.Create(self).Field<List<PathfindMovementPlayerunit>>("playerUnitsCommandingBuffer");
         unitBuffer.Value.Clear();
@@ -475,6 +336,53 @@ public static class CommandUnitsPatch
         }
         
         Plugin.Instance.Network.Send(packet, true);
+    }
+
+    // As in the game: a circle around the player, then away from each other until nobody stands too close.
+    private static void SpreadOut(CommandUnits self, List<PathfindMovementPlayerunit> units)
+    {
+        var astarPath = Traverse.Create(self).Field<AstarPath>("astarPath").Value;
+        var groundConstraint = Traverse.Create(self).Field<NNConstraint>("nearestConstraint").Value;
+        var airConstraint = Traverse.Create(self).Field<NNConstraint>("nearestConstraintAir").Value;
+        for (var i = 0; i < units.Count; i++)
+        {
+            var vector = 
+                Quaternion.AngleAxis(360f * i / units.Count, Vector3.up) *
+                Vector3.right * self.unitDistanceMoveStep;
+            var randomVector = new Vector3(Random.value - 0.5f, 0f, Random.value - 0.5f);
+            units[i].HomePosition = astarPath.GetNearest(
+                self.transform.position + vector + randomVector * self.unitDistanceMoveStep * 0.1f,
+                units[i].Flying ? airConstraint : groundConstraint
+            ).position;
+        }
+        
+        for (var j = 0; j < self.maxPositioningRepeats; j++)
+        {
+            var flag = false;
+            for (var k = 0; k < units.Count; k++)
+            {
+                for (var l = k + 1; l < units.Count; l++)
+                {
+                    var difference = units[k].HomePosition - units[l].HomePosition;
+                    if (difference.sqrMagnitude > self.unitDistanceFromEachOther * self.unitDistanceFromEachOther)
+                    {
+                        continue;
+                    }
+
+                    var vector2 = difference.normalized * self.unitDistanceMoveStep;
+                    units[k].HomePosition = astarPath.GetNearest(
+                        units[k].HomePosition + vector2, units[k].Flying ? airConstraint : groundConstraint).position;
+                    units[l].HomePosition = astarPath.GetNearest(
+                        units[l].HomePosition - vector2, units[l].Flying ? airConstraint : groundConstraint).position;
+                    flag = true;
+                }
+            }
+            
+            if (!flag)
+            {
+                break;
+            }
+        }
     }
 
     private static void MakeUnitsInBufferHoldPosition(On.CommandUnits.orig_MakeUnitsInBufferHoldPosition orig, CommandUnits self)
@@ -509,22 +417,25 @@ public static class CommandUnitsPatch
 
     public static void EmitWaypoint(CommandUnits self, bool playSound)
     {
-        var audioManager = Traverse.Create(self).Field<ThronefallAudioManager>("audioManager");
         if (playSound)
         {
-            var audioSet = Traverse.Create(self).Field<AudioSet>("audioSet");
-            audioManager.Value.PlaySoundAsOneShot(
-                audioSet.Value.PlaceCommandingUnits,
-                0.35f,
-                0.9f + Random.value * 0.2f,
-                audioManager.Value.mgSFX,
-                10
-            );
+            PlaySound(self, set => set.PlaceCommandingUnits, 0.35f, 0.9f + Random.value * 0.2f, 10);
         }
-        
+
         self.dropWaypointFx.Emit(self.drowWaypointParticleCount);
     }
-    
+
+    public static void PlayHoldSound(CommandUnits self)
+    {
+        PlaySound(self, set => set.HoldPosition, 0.45f, 0.9f + Random.value * 0.2f, 10);
+    }
+
+    private static void PlaySound(CommandUnits self, Func<AudioSet, AudioSet.ClipArray> sound, float volume, float pitch, int priority)
+    {
+        var audio = Traverse.Create(self).Field<ThronefallAudioManager>("audioManager").Value;
+        audio.PlaySoundAsOneShot(sound(Traverse.Create(self).Field<AudioSet>("audioSet").Value), volume, pitch, audio.mgSFX, priority);
+    }
+
     public static void PlaceUnit(CommandUnits self, PathfindMovementPlayerunit unit, Vector3 home)
     {
         // Scripts that clear a platform or lift hand the units to the host's player, also when somebody else commands
@@ -555,19 +466,6 @@ public static class CommandUnitsPatch
         }
     }
 
-    public static void PlayHoldSound(CommandUnits self)
-    {
-        var audioManager = Traverse.Create(self).Field<ThronefallAudioManager>("audioManager");
-        var audioSet = Traverse.Create(self).Field<AudioSet>("audioSet");
-        audioManager.Value.PlaySoundAsOneShot(
-            audioSet.Value.HoldPosition,
-            0.45f,
-            0.9f + Random.value * 0.2f,
-            audioManager.Value.mgSFX,
-            10
-        );
-    }
-
     public static void HoldPosition(PathfindMovementPlayerunit unit, Vector3 home)
     {
         unit.HomePosition = home;
@@ -576,8 +474,6 @@ public static class CommandUnitsPatch
 
     public static void AddUnit(CommandUnits self, PathfindMovementPlayerunit unit)
     {
-        var audioManager = Traverse.Create(self).Field<ThronefallAudioManager>("audioManager");
-        var audioSet = Traverse.Create(self).Field<AudioSet>("audioSet");
         var units = Traverse.Create(self).Field<List<PathfindMovementPlayerunit>>("playerUnitsCommanding");
         var upgradeManager = Traverse.Create(self).Field<PlayerUpgradeManager>("playerUPgradeManager");
         if (units.Value.Contains(unit))
@@ -585,14 +481,7 @@ public static class CommandUnitsPatch
             return;
         }
         
-        audioManager.Value.PlaySoundAsOneShot(
-            audioSet.Value.AddedUnitToCommanding,
-            0.55f,
-            0.7f + units.Value.Count * 0.025f,
-            audioManager.Value.mgSFX,
-            50
-        );
-        
+        PlaySound(self, set => set.AddedUnitToCommanding, 0.55f, 0.7f + units.Value.Count * 0.025f, 50);
         units.Value.Add(unit);
         unit.FollowPlayer(true);
         var componentInChildren = unit.GetComponentInChildren<MaterialFlasherFX>();

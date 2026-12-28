@@ -24,26 +24,10 @@ public class LoadoutWatcher : MonoBehaviour
     // How long everyone else waits for a player whose popup isn't open (still loading, or their game cannot show the
     // level) before the level starts anyway. That player is asked for a weapon by dialog.
     private const float AbsentPlayerTimeout = 10f;
-    private bool _lastOnline;
-    private bool _lastInLevelSelect;
-    private bool _lastPopupOpen;
 
     private void Update()
     {
         var network = Plugin.Instance.Network;
-        var inLevelSelect = SceneTransitionManagerPatch.InLevelSelect;
-        var online = network.Online;
-
-        var popupOpen = LoadoutFrames.PopupOpen;
-        if (online != _lastOnline || inLevelSelect != _lastInLevelSelect || popupOpen != _lastPopupOpen)
-        {
-            _lastOnline = online;
-            _lastInLevelSelect = inLevelSelect;
-            _lastPopupOpen = popupOpen;
-            Plugin.Log.LogInfo($"[LoadoutDiag] state online={online} inLevelSelect={inLevelSelect} " +
-                $"popupOpen={popupOpen} _open={_open} {LoadoutFrames.DebugState()}");
-        }
-
         if (!network.Online || !SceneTransitionManagerPatch.InLevelSelect)
         {
             _ready = false;
@@ -71,7 +55,6 @@ public class LoadoutWatcher : MonoBehaviour
             // Loadout packets are dropped while this machine loads, so the natural "open the popup while the friend's
             // screen is still fading in" flow loses the one-and-only open broadcast. Now that this machine can actually
             // show the popup, ask for a replay in case one is open.
-            Plugin.Log.LogInfo("[LoadoutDiag] ready, requesting loadout state");
             network.Send(new LoadoutStateRequestPacket());
         }
 
@@ -185,7 +168,7 @@ public class LoadoutWatcher : MonoBehaviour
         // edge, and a leaked flag would misclassify this (or a later) edge.
         LoadoutState.RemoteOpenPending = false;
         LoadoutState.RemoteClosePending = false;
-        Plugin.Log.LogInfo($"[LoadoutDiag] open edge remote={remote} level=" +
+        Plugin.Log.LogInfo($"Loadout> opened by {(remote ? "another player" : "us")}, level " +
             (LevelInteractor.lastActiveLevelInfo != null ? LevelInteractor.lastActiveLevelInfo.sceneName : "null"));
         if (remote)
         {
@@ -286,7 +269,7 @@ public class LoadoutWatcher : MonoBehaviour
             }
         }
 
-        Plugin.Log.LogInfo($"[LoadoutDiag] everyone is ready, {(newRun ? "starting" : "continuing")} {scene}");
+        Plugin.Log.LogInfo($"Loadout> everyone is ready, {(newRun ? "starting" : "continuing")} {scene}");
         MatchSaveLoadHandler.OverwriteCurrentSave = newRun;
         SceneTransitionManager.instance.TransitionFromLevelSelectToLevel(scene);
     }
@@ -297,7 +280,7 @@ public class LoadoutWatcher : MonoBehaviour
         var remote = LoadoutState.RemoteClosePending;
         LoadoutState.RemoteClosePending = false;
         LoadoutState.RemoteOpenPending = false;
-        Plugin.Log.LogInfo($"[LoadoutDiag] close edge remote={remote}");
+        Plugin.Log.LogInfo($"Loadout> closed by {(remote ? "another player" : "us")}");
         if (!remote)
         {
             network.Send(new LoadoutClosePacket());

@@ -1,4 +1,4 @@
-﻿using ThronefallMP.Components;
+using ThronefallMP.Components;
 using UnityEngine;
 
 namespace ThronefallMP.Patches;
@@ -45,7 +45,7 @@ public static class WeaponEquipperPatch
         }
 
         var interaction = self.GetComponentInParent<PlayerInteraction>();
-        Plugin.Log.LogInfo($"[WeaponDiag] player {id.Id} armed with '{self.requiredWeapon.name}'");
+        Plugin.Log.LogInfo($"Player {id.Id} armed with '{self.requiredWeapon.name}'");
         interaction.EquipWeapon(self.activeWeapon, self.passiveWeapon);
         self.GetComponentInParent<PlayerAttack>().AssignManualAttack(self.activeWeapon);
         self.gameObject.AddComponent<PlayerWeaponVisuals>().Init(self.visuals, self.passiveWeapon);

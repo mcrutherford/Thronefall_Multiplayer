@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Diagnostics.Contracts;
 using HarmonyLib;
 using ThronefallMP.Utils;
@@ -164,19 +164,6 @@ public class Identifier : MonoBehaviour
         foreach (var id in DestroyedRepository[type])
         {
             yield return id;
-        }
-    }
-    
-    public static bool WasDestroyed(IdentifierType type, ushort id)
-    {
-        return DestroyedRepository[type].Contains(id);
-    }
-
-    public static void ClearDestroyed()
-    {
-        foreach (var pair in DestroyedRepository)
-        {
-            pair.Value.Clear();
         }
     }
 }

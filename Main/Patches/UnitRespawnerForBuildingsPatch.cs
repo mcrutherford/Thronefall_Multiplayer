@@ -1,6 +1,6 @@
-﻿namespace ThronefallMP.Patches;
+namespace ThronefallMP.Patches;
 
-public class UnitRespawnerForBuildingsPatch
+public static class UnitRespawnerForBuildingsPatch
 {
     public static void Apply()
     {
@@ -15,8 +15,6 @@ public class UnitRespawnerForBuildingsPatch
             return -1;
         }
 
-        var result = original(self);
-        Plugin.Log.LogInfo($"[UnitDiag] respawn {self.name}: unit {result}");
-        return result;
+        return original(self);
     }
 }

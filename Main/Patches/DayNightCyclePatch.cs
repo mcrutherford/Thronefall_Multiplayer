@@ -1,7 +1,8 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using ThronefallMP.Components;
 using ThronefallMP.Network;
 using ThronefallMP.Network.Packets.Game;
 using ThronefallMP.Utils;
@@ -207,18 +208,17 @@ public static class DayNightCyclePatch
         ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.NightSurvived);
     }
     
-    // Ally units without an Identifier are invisible to AllyPathfinderSync/HpSync. New unit types (Craaghelm) may
-    // spawn outside the paths BuildSlotPatch tags, so list them once per night to find the gaps.
+    // A unit without a number (BuildingIds) lives on each machine by itself. The log says so once a night.
     private static void LogUnidentifiedAllies()
     {
         var missing = Object.FindObjectsOfType<PathfindMovementPlayerunit>()
-            .Where(unit => unit.GetComponentInParent<ThronefallMP.Components.Identifier>() == null)
+            .Where(unit => unit.GetComponentInParent<Identifier>() == null)
             .GroupBy(unit => unit.GetType().Name + "/" + unit.gameObject.name)
             .Select(group => $"{group.Key} x{group.Count()}")
             .ToList();
         if (missing.Count > 0)
         {
-            Plugin.Log.LogWarning("[AllyDiag] Units without Identifier: " + string.Join(", ", missing));
+            Plugin.Log.LogWarning("Units that are not synced: " + string.Join(", ", missing));
         }
     }
 

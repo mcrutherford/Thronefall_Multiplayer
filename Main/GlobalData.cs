@@ -1,6 +1,3 @@
-﻿using ThronefallMP.Network.Packets.Game;
-using UnityEngine.PlayerLoop;
-
 namespace ThronefallMP;
 
 public struct InternalGlobalData
@@ -10,6 +7,7 @@ public struct InternalGlobalData
     public int EnergyCores;
 }
 
+// The gold and energy cores all players share. The host's numbers count.
 public static class GlobalData
 {
     public static InternalGlobalData Internal;
@@ -21,11 +19,7 @@ public static class GlobalData
         LocalEnergyCoreDelta = 0;
     }
     
-    // TODO: Add a set from Balance -> Player.balance in
-    //       TutorialManager.Update
-    //       DebugCoinDisplay.Update
-    //       LocalGamestate.WaitThenTriggerEndOfMatchScreen
-
+    // What this machine's player has spent and the host has not confirmed yet.
     public static int LocalBalanceDelta;
     public static int Balance
     {

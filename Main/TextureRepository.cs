@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
@@ -10,7 +10,6 @@ public class TextureRepository
 {
     public readonly Texture2D Crown = LoadTexture("crown.png");
     public readonly Texture2D Lock = LoadTexture("lock-icon.png");
-    public readonly Texture2D Blank = LoadTexture("blank.png");
 
     private static Texture2D LoadTexture(string textureName)
     {

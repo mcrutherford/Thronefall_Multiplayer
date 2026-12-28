@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using HarmonyLib;
 using I2.Loc;
 using Rewired.Integration.UnityUI;
@@ -22,7 +22,6 @@ public static class UIManager
     public static readonly Color DarkBackgroundColor = new(0.06f, 0.06f, 0.06f, 1.0f);
     public static readonly Color BackgroundColor = new(0.11f, 0.11f, 0.11f, 1.0f);
     public static readonly Color TransparentBackgroundColor = new(0.0f, 0.0f, 0.0f, 0.3f);
-    public static readonly Color SelectedTransparentBackgroundColor = new(0.2f, 0.2f, 0.2f, 0.3f);
     public static readonly Color TextColor = new(0.78f, 0.65f, 0.46f, 1.0f);
     public static readonly Color ButtonTextColor = new(0.97f, 0.88f, 0.75f, 1.0f);
     public static readonly Color NoninteractiveButtonTextColor = new(0.3f, 0.3f, 0.4f, 1.0f);
@@ -30,7 +29,6 @@ public static class UIManager
     public static readonly Color SelectionFrameColor = new(1.0f, 0.88f, 0.71f, 1.0f);
     public static readonly Color ChosenRowColor = new(0.106f, 0.322f, 0.584f, 0.6f);
     public static readonly Color HoveredRowColor = new(0.35f, 0.35f, 0.35f, 0.4f);
-    public static readonly Color ExitButtonColor = new(0.176f, 0.165f, 0.149f);
     public static TMP_FontAsset DefaultFont;
 
     private static bool _initialized;
