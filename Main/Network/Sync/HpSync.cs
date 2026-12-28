@@ -18,61 +18,45 @@ public class HpSync : BaseTargetSync
     // Looking at every building, unit and enemy each frame costs more than a twentieth of a second is worth.
     protected override float UpdateInterval => 0.05f;
 
+    private static readonly IdentifierType[] Types =
+        { IdentifierType.Player, IdentifierType.Building, IdentifierType.Ally, IdentifierType.Enemy };
+
     protected override IEnumerable<(IdentifierData id, GameObject target)> Targets()
     {
-        foreach (var data in Identifier.GetIdentifiers(IdentifierType.Player))
+        foreach (var type in Types)
         {
-            yield return (new IdentifierData{ Type = IdentifierType.Player, Id = data.id}, data.target);
+            foreach (var (id, target) in Identifier.GetIdentifiers(type))
+            {
+                yield return (new IdentifierData { Type = type, Id = id }, target);
+            }
         }
 
-        foreach (var data in Identifier.GetIdentifiers(IdentifierType.Building))
+        foreach (var id in Identifier.GetDestroyed(IdentifierType.Enemy))
         {
-            yield return (new IdentifierData{ Type = IdentifierType.Building, Id = data.id}, data.target);
-        }
-
-        foreach (var data in Identifier.GetIdentifiers(IdentifierType.Ally))
-        {
-            yield return (new IdentifierData{ Type = IdentifierType.Ally, Id = data.id}, data.target);
-        }
-
-        foreach (var data in Identifier.GetIdentifiers(IdentifierType.Enemy))
-        {
-            yield return (new IdentifierData{ Type = IdentifierType.Enemy, Id = data.id}, data.target);
-        }
-
-        foreach (var data in Identifier.GetDestroyed(IdentifierType.Enemy))
-        {
-            yield return (new IdentifierData{ Type = IdentifierType.Enemy, Id = data}, null);
+            yield return (new IdentifierData { Type = IdentifierType.Enemy, Id = id }, null);
         }
     }
 
-    protected override BasePacket CreateSyncPacket(CSteamID peer, IdentifierData id, GameObject target)
+    protected override BasePacket CreateSyncPacket(IdentifierData id, GameObject target)
     {
-        if (target != null)
+        var hp = target != null ? target.GetComponent<Hp>() : null;
+        if (hp == null)
         {
-            Hp hp = target.GetComponent<Hp>();
-            if (hp != null) {
-                return new SyncHpPacket
-                {
-                    Target = id,
-                    Hp = hp.HpValue,
-                    MaxHp = hp.maxHp,
-                    KnockedOut = hp.KnockedOut,
-                    Invulnerable = hp.invulnerable
-                };
-            }
+            // Gone.
+            return new SyncHpPacket { Target = id, Hp = int.MinValue, MaxHp = 10, KnockedOut = true };
         }
+
         return new SyncHpPacket
         {
             Target = id,
-            Hp = int.MinValue,
-            MaxHp = 10,
-            KnockedOut = true,
-            Invulnerable = false
+            Hp = hp.HpValue,
+            MaxHp = hp.maxHp,
+            KnockedOut = hp.KnockedOut,
+            Invulnerable = hp.invulnerable
         };
     }
 
-    protected override bool Compare(CSteamID peer, IdentifierData id, GameObject target, BasePacket current, BasePacket last)
+    protected override bool Compare(IdentifierData id, GameObject target, BasePacket current, BasePacket last)
     {
         var a = (SyncHpPacket)current;
         var b = (SyncHpPacket)last;

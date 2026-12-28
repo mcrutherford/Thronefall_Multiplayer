@@ -35,14 +35,14 @@ public class InputSync : BaseTargetSync
         }
     }
 
-    protected override BasePacket CreateSyncPacket(CSteamID peer, IdentifierData id, GameObject target)
+    protected override BasePacket CreateSyncPacket(IdentifierData id, GameObject target)
     {
         var packet = new SyncPlayerInputPacket { PlayerID = id.Id };
         packet.Data.Set(Plugin.Instance.PlayerManager.Get(id.Id).Shared);
         return packet;
     }
 
-    protected override bool Compare(CSteamID peer, IdentifierData id, GameObject target, BasePacket current, BasePacket last)
+    protected override bool Compare(IdentifierData id, GameObject target, BasePacket current, BasePacket last)
     {
         var a = (SyncPlayerInputPacket)current;
         var b = (SyncPlayerInputPacket)last;

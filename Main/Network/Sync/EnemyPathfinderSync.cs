@@ -29,7 +29,7 @@ public class EnemyPathfinderSync : BaseTargetSync
         }
     }
 
-    protected override BasePacket CreateSyncPacket(CSteamID peer, IdentifierData id, GameObject target)
+    protected override BasePacket CreateSyncPacket(IdentifierData id, GameObject target)
     {
         var pathfinder = target.GetComponent<PathfindMovementEnemy>();
         // We should send nextPathPointIndex but not check it in the hash.
@@ -53,7 +53,7 @@ public class EnemyPathfinderSync : BaseTargetSync
         };
     }
 
-    protected override bool Compare(CSteamID peer, IdentifierData id, GameObject target, BasePacket current, BasePacket last)
+    protected override bool Compare(IdentifierData id, GameObject target, BasePacket current, BasePacket last)
     {
         var a = (SyncEnemyPathfinderPacket)current;
         var b = (SyncEnemyPathfinderPacket)last;

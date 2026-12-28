@@ -9,12 +9,12 @@ public class PingPongSync : BaseSync
 {
     protected override float ForceUpdateTimer => 2f;
 
-    protected override BasePacket CreateSyncPacket(CSteamID peer)
+    protected override BasePacket CreateSyncPacket()
     {
         return SyncPingPacket.WithTime();
     }
 
-    protected override bool Compare(CSteamID peer, BasePacket current, BasePacket last)
+    protected override bool Compare(BasePacket current, BasePacket last)
     {
         // We only send the packets when the ForceUpdateTimer is up.
         return true;
@@ -28,7 +28,7 @@ public class PingPongSync : BaseSync
             SyncPingInfoPacket.PacketID;
     }
 
-    protected override void HandlePacket(CSteamID peer, BasePacket packet)
+    public override void Handle(CSteamID peer, BasePacket packet)
     {
         // ReSharper disable once SwitchStatementHandlesSomeKnownEnumValuesWithDefault
         switch (packet.TypeID)

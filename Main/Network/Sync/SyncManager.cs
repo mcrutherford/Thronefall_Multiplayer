@@ -4,84 +4,35 @@ using ThronefallMP.Network.Packets;
 
 namespace ThronefallMP.Network.Sync;
 
+// Everything that is kept the same by sending its state over and over, see BaseSync and BaseTargetSync. They register
+// themselves when Plugin makes them.
 public static class SyncManager
 {
-    private static readonly List<BaseSync> RegisteredSyncs = new();
-    private static readonly List<BaseTargetSync> RegisteredTargetSyncs = new();
+    private static readonly List<BaseSync> Syncs = new();
+    private static readonly List<BaseTargetSync> TargetSyncs = new();
 
-    public static void RegisterSync(BaseSync sync)
-    {
-        RegisteredSyncs.Add(sync);
-    }
-
-    public static void RegisterSync(BaseTargetSync sync)
-    {
-        RegisteredTargetSyncs.Add(sync);
-    }
+    public static void RegisterSync(BaseSync sync) => Syncs.Add(sync);
+    public static void RegisterSync(BaseTargetSync sync) => TargetSyncs.Add(sync);
 
     public static void UpdateSyncs()
     {
-        foreach (var sync in RegisteredSyncs)
-        {
-            sync.Update();
-        }
-
-        foreach (var sync in RegisteredTargetSyncs)
-        {
-            sync.Update();
-        }
+        Syncs.ForEach(sync => sync.Update());
+        TargetSyncs.ForEach(sync => sync.Update());
     }
 
-    public static void ResetSyncs()
+    // A session has ended, or somebody has arrived who knows nothing yet.
+    public static void SendAllAgain()
     {
-        foreach (var sync in RegisteredSyncs)
-        {
-            sync.Reset();
-        }
-
-        foreach (var sync in RegisteredTargetSyncs)
-        {
-            sync.Reset();
-        }
-    }
-
-    public static void OnConnected(CSteamID id)
-    {
-        foreach (var sync in RegisteredSyncs)
-        {
-            sync.OnConnected(id);
-        }
-
-        foreach (var sync in RegisteredTargetSyncs)
-        {
-            sync.OnConnected(id);
-        }
+        Syncs.ForEach(sync => sync.Reset());
+        TargetSyncs.ForEach(sync => sync.Reset());
     }
 
     public static bool HandlePacket(CSteamID sender, BasePacket packet)
     {
-        foreach (var sync in RegisteredSyncs)
-        {
-            if (!sync.CanHandle(packet))
-            {
-                continue;
-            }
-
-            sync.Handle(sender, packet);
-            return true;
-        }
-
-        foreach (var sync in RegisteredTargetSyncs)
-        {
-            if (!sync.CanHandle(packet))
-            {
-                continue;
-            }
-
-            sync.Handle(sender, packet);
-            return true;
-        }
-
-        return false;
+        var sync = Syncs.Find(s => s.CanHandle(packet));
+        sync?.Handle(sender, packet);
+        var targetSync = sync == null ? TargetSyncs.Find(s => s.CanHandle(packet)) : null;
+        targetSync?.Handle(sender, packet);
+        return sync != null || targetSync != null;
     }
 }

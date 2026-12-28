@@ -33,7 +33,6 @@ public class LoadoutWatcher : MonoBehaviour
             _ready = false;
             if (_open)
             {
-                // Scene changed / went offline while the popup was open; clean up silently.
                 _open = false;
                 LoadoutStatusStrip.Hide();
             }
@@ -44,6 +43,34 @@ public class LoadoutWatcher : MonoBehaviour
             return;
         }
 
+        AskOnceLoaded(network);
+        if (!FollowPopup(network))
+        {
+            return;
+        }
+
+        // Somebody has joined meanwhile.
+        var playerCount = Plugin.Instance.PlayerManager.GetAllPlayers().Count();
+        if (network.Server && _lastPlayerCount > 0 && playerCount > _lastPlayerCount)
+        {
+            BroadcastEverything(network);
+        }
+
+        _lastPlayerCount = playerCount;
+        WithdrawReadyAfterBack();
+        if (network.Server && EveryoneReady())
+        {
+            StartLevel();
+            return;
+        }
+
+        SendChanges(network);
+        UpdateStrip();
+    }
+
+    // Loadout packets are dropped while this machine loads, also the one that opens the popup. Ask for it once it can be shown.
+    private void AskOnceLoaded(Network.Network network)
+    {
         if (SceneTransitionManager.instance.SceneTransitionIsRunning)
         {
             // InLevelSelect is already true while the level select still loads.
@@ -52,12 +79,13 @@ public class LoadoutWatcher : MonoBehaviour
         else if (!_ready)
         {
             _ready = true;
-            // Loadout packets are dropped while this machine loads, so the natural "open the popup while the friend's
-            // screen is still fading in" flow loses the one-and-only open broadcast. Now that this machine can actually
-            // show the popup, ask for a replay in case one is open.
             network.Send(new LoadoutStateRequestPacket());
         }
+    }
 
+    // Tells the others when the popup opens or closes here. False while it is closed.
+    private bool FollowPopup(Network.Network network)
+    {
         var open = LoadoutFrames.PopupOpen;
         if (open && (!_open || LoadoutState.RemoteOpenPending))
         {
@@ -68,6 +96,7 @@ public class LoadoutWatcher : MonoBehaviour
         {
             OnClosed(network);
         }
+
         _open = open;
         if (network.Server && LoadoutState.OpenRefused)
         {
@@ -77,7 +106,7 @@ public class LoadoutWatcher : MonoBehaviour
             {
                 // That closed our own popup's copies as well. Opening those again would lose who chose a new run.
                 LoadoutFrames.CloseAllPopupFrames();
-                return;
+                return false;
             }
         }
 
@@ -86,71 +115,46 @@ public class LoadoutWatcher : MonoBehaviour
             // Opened and closed by packets of the same frame: there was no edge to use these up.
             LoadoutState.RemoteOpenPending = false;
             LoadoutState.RemoteClosePending = false;
-            return;
         }
 
-        // Late join while the popup is open: the host re-broadcasts the full loadout context so the
-        // new player's popup opens and converges.
-        var playerCount = Plugin.Instance.PlayerManager.GetAllPlayers().Count();
-        if (network.Server && _lastPlayerCount > 0 && playerCount > _lastPlayerCount)
-        {
-            BroadcastEverything(network);
-        }
-        _lastPlayerCount = playerCount;
+        return open;
+    }
 
+    // The player has left the screen the Play or Continue button was on.
+    private static void WithdrawReadyAfterBack()
+    {
         var active = UIFrameManager.instance.ActiveFrame;
         var inGrid = LoadoutFrames.HelperFor(active) != null;
         LoadoutState.GridShown |= inGrid;
         if (LoadoutState.Ready.TryGetValue(Plugin.Instance.PlayerManager.LocalId, out var choice) &&
-            (choice == LoadoutState.RunChoice.Continue
-                ? !LoadoutFrames.IsLevelSelectFrame(active)
-                : !inGrid))
+            !(choice == LoadoutState.RunChoice.Continue ? LoadoutFrames.IsLevelSelectFrame(active) : inGrid))
         {
-            // Went back from the screen the button was on.
             SetLocalReady(false);
         }
+    }
 
-        if (network.Server && EveryoneReady())
-        {
-            StartLevel();
-            return;
-        }
-
-        // A local weapon click must never be absorbed by the selection-suppress below — remote
-        // selections never touch weapon entries, so the weapon diff always runs.
-        var selection = Equip.SharedSelection();
+    private void SendChanges(Network.Network network)
+    {
         var weapon = Equip.LocalWeapon;
         if (weapon != _weaponSnapshot)
         {
             _weaponSnapshot = weapon;
             LoadoutState.WeaponPicks[Plugin.Instance.PlayerManager.LocalId] = weapon;
-            network.Send(new LoadoutWeaponPacket
-            {
-                PlayerId = Plugin.Instance.PlayerManager.LocalId,
-                Weapon = weapon
-            });
+            BroadcastWeapon(network);
         }
 
+        var selection = Equip.SharedSelection();
+        var changed = !selection.SequenceEqual(_selectionSnapshot);
+        _selectionSnapshot = selection;
         if (LoadoutState.SuppressNextDiff)
         {
-            // A remote selection was just applied; re-snapshot without treating it as a local edit.
-            _selectionSnapshot = selection;
+            // Not a click here: another player's selection was just put on.
             LoadoutState.SuppressNextDiff = false;
-            UpdateStrip();
-            return;
         }
-
-        if (!selection.SequenceEqual(_selectionSnapshot))
-        {
-            _selectionSnapshot = selection;
-            network.Send(new LoadoutSelectionPacket { Selection = new List<Equipment>(selection) });
-        }
-        else if (network.Server && LoadoutState.TakeSelectionConfirmation())
+        else if (changed || (network.Server && LoadoutState.TakeSelectionConfirmation()))
         {
             BroadcastSelection(network);
         }
-
-        UpdateStrip();
     }
 
     private void OnOpened(Network.Network network)

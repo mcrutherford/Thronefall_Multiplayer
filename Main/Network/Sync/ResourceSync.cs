@@ -11,7 +11,7 @@ public class ResourceSync : BaseSync
     // While the host is loading it still has the last level's.
     protected override bool ShouldUpdate => base.ShouldUpdate && LevelLoadQueue.Ready;
 
-    protected override BasePacket CreateSyncPacket(CSteamID peer)
+    protected override BasePacket CreateSyncPacket()
     {
         return new SyncResourcePacket
         {
@@ -21,7 +21,7 @@ public class ResourceSync : BaseSync
         };
     }
 
-    protected override bool Compare(CSteamID peer, BasePacket current, BasePacket last)
+    protected override bool Compare(BasePacket current, BasePacket last)
     {
         var a = (SyncResourcePacket)current;
         var b = (SyncResourcePacket)last;
@@ -36,7 +36,7 @@ public class ResourceSync : BaseSync
         return packet.TypeID == SyncResourcePacket.PacketID;
     }
 
-    protected override void HandlePacket(CSteamID peer, BasePacket packet)
+    public override void Handle(CSteamID peer, BasePacket packet)
     {
         var sync = (SyncResourcePacket)packet;
         GlobalData.Internal.Balance = sync.Balance;

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Steamworks;
 using ThronefallMP.Components;
 using ThronefallMP.Network.Packets;
@@ -7,57 +8,43 @@ using UnityEngine;
 
 namespace ThronefallMP.Network.Sync;
 
+// Something every player, enemy, unit or building has. Sent for each of them whenever it has changed.
 public abstract class BaseTargetSync
 {
     private class State
     {
         public BasePacket LastPacket;
-        public float ForceTimer;
+        public float SinceLast;
     }
 
+    // From then on they travel as one message.
     private const int CombineThreshold = 10;
 
-    private readonly Dictionary<(CSteamID, IdentifierData), State> _states = new();
+    private readonly Dictionary<IdentifierData, State> _states = new();
+    private float _elapsed;
 
     protected BaseTargetSync()
     {
         SyncManager.RegisterSync(this);
     }
 
+    protected virtual bool ShouldUpdate => Plugin.Instance.Network.Server;
     protected virtual bool HandleDisabledTargets => false;
-    protected virtual bool CaresAboutPeer => false;
+    // Sent again after this many seconds, changed or not.
     protected virtual float ForceUpdateTimer => float.MaxValue;
     // How often all targets are looked at, and the most often one is sent. Looking costs much more than sending.
     protected virtual float UpdateInterval => 0f;
-    private float _elapsed;
-    protected virtual bool ShouldUpdate => Plugin.Instance.Network.Server;
     protected abstract IEnumerable<(IdentifierData id, GameObject target)> Targets();
-    protected abstract BasePacket CreateSyncPacket(CSteamID peer, IdentifierData id, GameObject target);
-    protected abstract bool Compare(CSteamID peer, IdentifierData id, GameObject target, BasePacket current, BasePacket last);
+    protected abstract BasePacket CreateSyncPacket(IdentifierData id, GameObject target);
+    protected abstract bool Compare(IdentifierData id, GameObject target, BasePacket current, BasePacket last);
 
     public abstract bool CanHandle(BasePacket packet);
     public abstract void Handle(CSteamID peer, BasePacket packet);
 
-    // Used to filter targets for sending to specific ids.
+    // True when this player does not need to know, because it came from them.
     protected virtual bool Filter(CSteamID peer, IdentifierData id, GameObject target)
     {
         return false;
-    }
-
-    private BasePacket PacketToSend(State state, CSteamID peer, IdentifierData id, GameObject target)
-    {
-        state.ForceTimer += _elapsed;
-        var current = CreateSyncPacket(peer, id, target);
-        if (state.ForceTimer < ForceUpdateTimer &&
-            state.LastPacket != null &&
-            Compare(peer, id, target, current, state.LastPacket))
-        {
-            return null;
-        }
-
-        state.LastPacket = current;
-        state.ForceTimer = 0;
-        return current;
     }
 
     public void Update()
@@ -73,118 +60,70 @@ public abstract class BaseTargetSync
             return;
         }
 
-        var toSend = new Dictionary<CSteamID, List<BasePacket>>();
-        foreach (var peer in Plugin.Instance.Network.Peers)
+        var toSend = Plugin.Instance.Network.Peers.ToDictionary(peer => peer, _ => new List<BasePacket>());
+        foreach (var (id, target) in Targets())
         {
-            toSend[peer] = new List<BasePacket>();
-        }
-
-        if (CaresAboutPeer)
-        {
-            foreach (var data in Targets())
+            if (!HandleDisabledTargets && (target == null || !target.activeInHierarchy))
             {
-                if (!HandleDisabledTargets && !data.target.activeInHierarchy)
-                {
-                    continue;
-                }
-
-                foreach (var peer in Plugin.Instance.Network.Peers)
-                {
-                    if (Filter(peer, data.id, data.target))
-                    {
-                        continue;
-                    }
-
-                    if (!_states.TryGetValue((peer, data.id), out var last))
-                    {
-                        last = new State();
-                        _states[(peer, data.id)] = last;
-                    }
-
-                    var packet = PacketToSend(last, peer, data.id, data.target);
-                    if (packet != null)
-                    {
-                        toSend[peer].Add(packet);
-                    }
-                }
+                continue;
             }
-        }
-        else
-        {
-            foreach (var data in Targets())
+
+            var packet = PacketToSend(id, target);
+            if (packet == null)
             {
-                if (!HandleDisabledTargets && (data.target == null || !data.target.activeInHierarchy))
-                {
-                    continue;
-                }
+                continue;
+            }
 
-                if (!_states.TryGetValue((CSteamID.Nil, data.id), out var last))
+            foreach (var (peer, packets) in toSend)
+            {
+                if (!Filter(peer, id, target))
                 {
-                    last = new State();
-                    _states[(CSteamID.Nil, data.id)] = last;
-                }
-
-                var packet = PacketToSend(last, CSteamID.Nil, data.id, data.target);
-                if (packet == null)
-                {
-                    continue;
-                }
-
-                foreach (var peer in Plugin.Instance.Network.Peers)
-                {
-                    if (!Filter(peer, data.id, data.target))
-                    {
-                        toSend[peer].Add(packet);
-                    }
+                    packets.Add(packet);
                 }
             }
         }
 
         _elapsed = 0f;
-        foreach (var pair in toSend)
+        foreach (var (peer, packets) in toSend)
         {
-            if (pair.Value.Count == 0)
+            if (packets.Count > CombineThreshold)
             {
+                Plugin.Instance.Network.SendSingle(
+                    new CombinedPacket { InnerPacketType = packets[0].TypeID, Packets = packets }, peer);
                 continue;
             }
 
-            if (pair.Value.Count > CombineThreshold)
+            foreach (var packet in packets)
             {
-                Plugin.Instance.Network.SendSingle(
-                    new CombinedPacket
-                    {
-                        InnerPacketType = pair.Value[0].TypeID,
-                        Packets = pair.Value
-                    },
-                    pair.Key
-                );
-            }
-            else
-            {
-                foreach (var packet in pair.Value)
-                {
-                    Plugin.Instance.Network.SendSingle(packet, pair.Key);
-                }
+                Plugin.Instance.Network.SendSingle(packet, peer);
             }
         }
     }
 
+    // Null when nothing has changed.
+    private BasePacket PacketToSend(IdentifierData id, GameObject target)
+    {
+        if (!_states.TryGetValue(id, out var state))
+        {
+            state = new State();
+            _states[id] = state;
+        }
+
+        state.SinceLast += _elapsed;
+        var current = CreateSyncPacket(id, target);
+        if (state.SinceLast < ForceUpdateTimer && state.LastPacket != null && Compare(id, target, current, state.LastPacket))
+        {
+            return null;
+        }
+
+        state.LastPacket = current;
+        state.SinceLast = 0f;
+        return current;
+    }
+
+    // The next update sends all of them to everybody.
     public void Reset()
     {
         _states.Clear();
-    }
-
-    public void OnConnected(CSteamID id)
-    {
-        foreach (var data in _states)
-        {
-            if (CaresAboutPeer && data.Key.Item1 != id)
-            {
-                continue;
-            }
-
-            data.Value.ForceTimer = 0;
-            data.Value.LastPacket = null;
-        }
     }
 }

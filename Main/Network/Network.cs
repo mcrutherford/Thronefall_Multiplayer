@@ -61,7 +61,7 @@ public partial class Network : MonoBehaviour
 
     public void AddPlayer(CSteamID id)
     {
-        SyncManager.OnConnected(id);
+        SyncManager.SendAllAgain();
         _peers.Add(id);
         _pendingPeers.Remove(id);
         // Somebody who reconnects would otherwise be in the list twice, and level starts wait for every entry's weapon.
@@ -158,7 +158,7 @@ public partial class Network : MonoBehaviour
             // (AutoRestartBrokenSession), so keep the peer and send it the full state again. Whoever is really gone
             // leaves the lobby and is removed then.
             Plugin.Log.LogWarning($"Connection to {id.m_SteamID} was interrupted, trying again");
-            SyncManager.OnConnected(id);
+            SyncManager.SendAllAgain();
             if (!Server)
             {
                 OpenPurchases.Forget();
@@ -218,7 +218,7 @@ public partial class Network : MonoBehaviour
 
     private void CloseLobby()
     {
-        SyncManager.ResetSyncs();
+        SyncManager.SendAllAgain();
         Plugin.Instance.LevelDataSync.ForgetRequest();
         // WeaponPicks would otherwise survive into the next session while player ids are regenerated,
         // polluting the next level-start weapon pre-fill with stale picks.
@@ -415,7 +415,7 @@ public partial class Network : MonoBehaviour
         {
             // We are already connected to the peer, session timed out.
             SteamNetworkingMessages.AcceptSessionWithUser(ref request.m_identityRemote);
-            SyncManager.OnConnected(id);
+            SyncManager.SendAllAgain();
             return;
         }
 

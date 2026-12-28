@@ -11,56 +11,20 @@ namespace ThronefallMP.Network.Sync;
 
 public class PositionSync : BaseTargetSync
 {
-    private class DevianceConstant
-    {
-        public readonly float MinWeight;
-        public readonly float MaxWeight;
-        public readonly float MinDistance;
-        public readonly float MaxDistance;
+    private static readonly IdentifierType[] Types = { IdentifierType.Player, IdentifierType.Ally, IdentifierType.Enemy };
 
-        public DevianceConstant(float minWeight, float maxWeight, float minDistance, float maxDistance)
-        {
-            MinWeight = minWeight;
-            MaxWeight = maxWeight;
-            MinDistance = minDistance;
-            MaxDistance = maxDistance;
-        }
-    }
-
-    // Correction strength applied each received position update: output = Lerp(clientPos, hostPos, weight),
-    // where weight ramps from MinWeight (at <= MinDistance error) to MaxWeight (at >= MaxDistance error).
-    // The original values were extremely soft (closing only ~10% of the gap within 15 units), so client entities
-    // trailed the host by seconds. These are tightened a lot: small errors are corrected hard, and any error past
-    // MaxDistance snaps fully (MaxWeight 1.0) to kill rubber-banding on teleports/respawns/late spawns.
-    private readonly Dictionary<IdentifierType, DevianceConstant> _devianceConstants = new()
-    {
-        { IdentifierType.Player, new DevianceConstant(0.35f, 1.0f, 1f, 10f) },
-        { IdentifierType.Ally, new DevianceConstant(0.5f, 1.0f, 0.5f, 8f) },
-        { IdentifierType.Enemy, new DevianceConstant(0.5f, 1.0f, 0.5f, 8f) }
-    };
+    // How much of the way to the reported position a player is moved with each message: this much up to a distance of 1, all
+    // of it from a distance of 10. Units and enemies walk by themselves in between, see PositionErrorSmoother.
+    private const float WeightWhenClose = 0.35f;
+    private const float Close = 1f;
+    private const float Far = 10f;
 
     protected override bool ShouldUpdate => true;
 
-    private Vector3 CalculatePosition(IdentifierType type, Vector3 a, Vector3 b)
+    private static Vector3 Correct(Vector3 current, Vector3 reported)
     {
-        var distance = (a - b).magnitude;
-
-        // var ping = Plugin.Instance.PlayerManager.Get(id).Ping;
-        // ping = ping < constant.MinPing ? 0 : ping - constant.MinPing;
-        // var pingModifier = ping >= constant.PingDifference ? 1f : (float)ping / constant.PingDifference;
-        // pingModifier = Mathf.Lerp(1f, constant.PingModifier, pingModifier);
-
-        var constant = _devianceConstants[type];
-        var maxDistance = constant.MaxDistance;
-        var distanceWeight = (distance - constant.MinDistance) / (maxDistance - constant.MinDistance);
-        distanceWeight = Mathf.Clamp(distanceWeight, 0f, 1f);
-
-        var output = Vector3.Lerp(
-            a,
-            b,
-            Mathf.Lerp(constant.MinWeight, constant.MaxWeight, distanceWeight)
-        );
-        return output;
+        var distance = Mathf.InverseLerp(Close, Far, (current - reported).magnitude);
+        return Vector3.Lerp(current, reported, Mathf.Lerp(WeightWhenClose, 1f, distance));
     }
 
     // Distance past which an enemy/ally position correction snaps instead of smoothing (teleport/respawn/spawn).
@@ -74,11 +38,11 @@ public class PositionSync : BaseTargetSync
     {
         if (Plugin.Instance.Network.Server)
         {
-            foreach (var entry in _devianceConstants)
+            foreach (var type in Types)
             {
-                foreach (var data in Identifier.GetIdentifiers(entry.Key))
+                foreach (var (id, target) in Identifier.GetIdentifiers(type))
                 {
-                    yield return (new IdentifierData{ Type = entry.Key, Id = data.id}, data.target);
+                    yield return (new IdentifierData { Type = type, Id = id }, target);
                 }
             }
         }
@@ -94,7 +58,7 @@ public class PositionSync : BaseTargetSync
         }
     }
 
-    protected override BasePacket CreateSyncPacket(CSteamID peer, IdentifierData id, GameObject target)
+    protected override BasePacket CreateSyncPacket(IdentifierData id, GameObject target)
     {
         return new SyncPositionPacket
         {
@@ -103,7 +67,7 @@ public class PositionSync : BaseTargetSync
         };
     }
 
-    protected override bool Compare(CSteamID peer, IdentifierData id, GameObject target, BasePacket current, BasePacket last)
+    protected override bool Compare(IdentifierData id, GameObject target, BasePacket current, BasePacket last)
     {
         var a = (SyncPositionPacket)current;
         var b = (SyncPositionPacket)last;
@@ -140,18 +104,14 @@ public class PositionSync : BaseTargetSync
                 if (!Plugin.Instance.Network.Server && body != null &&
                     player.Player?.SteamID == Plugin.Instance.Network.Owner)
                 {
-                    body.position += CalculatePosition(IdentifierType.Player, target.transform.position, sync.Position) - target.transform.position;
+                    body.position += Correct(target.transform.position, sync.Position) - target.transform.position;
                 }
 
                 return;
             }
 
             player.Player.Controller.enabled = false;
-            target.transform.position = CalculatePosition(
-                IdentifierType.Player,
-                target.transform.position,
-                sync.Position
-            );
+            target.transform.position = Correct(target.transform.position, sync.Position);
             player.Player.Controller.enabled = true;
         }
         else

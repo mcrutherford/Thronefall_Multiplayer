@@ -31,7 +31,7 @@ public class AllyPathfinderSync : BaseTargetSync
         }
     }
 
-    protected override BasePacket CreateSyncPacket(CSteamID peer, IdentifierData id, GameObject target)
+    protected override BasePacket CreateSyncPacket(IdentifierData id, GameObject target)
     {
         var pathfinder = target.GetComponent<PathfindMovementPlayerunit>();
         var nextPathPointIndex = Traverse.Create(pathfinder).Field<int>("nextPathPointIndex");
@@ -53,7 +53,7 @@ public class AllyPathfinderSync : BaseTargetSync
         };
     }
 
-    protected override bool Compare(CSteamID peer, IdentifierData id, GameObject target, BasePacket current, BasePacket last)
+    protected override bool Compare(IdentifierData id, GameObject target, BasePacket current, BasePacket last)
     {
         var a = (SyncAllyPathfinderPacket)current;
         var b = (SyncAllyPathfinderPacket)last;

@@ -41,7 +41,7 @@ public class LevelDataSync : BaseSync
         Plugin.Instance.Network.Server &&
         SceneTransitionManagerPatch.CurrentScene != "_StartMenu";
 
-    protected override BasePacket CreateSyncPacket(CSteamID peer)
+    protected override BasePacket CreateSyncPacket()
     {
         var packet = new SyncLevelDataPacket
         {
@@ -63,7 +63,7 @@ public class LevelDataSync : BaseSync
         return packet;
     }
 
-    protected override bool Compare(CSteamID peer, BasePacket current, BasePacket last)
+    protected override bool Compare(BasePacket current, BasePacket last)
     {
         var a = (SyncLevelDataPacket)current;
         var b = (SyncLevelDataPacket)last;
@@ -98,7 +98,7 @@ public class LevelDataSync : BaseSync
 
         if (packet.From != SceneTransitionManagerPatch.CurrentScene)
         {
-            Plugin.Instance.Network.SendSingle(CreateSyncPacket(peer), peer);
+            Plugin.Instance.Network.SendSingle(CreateSyncPacket(), peer);
             return;
         }
 
@@ -283,7 +283,7 @@ public class LevelDataSync : BaseSync
         Equip.EquipEquipment(Plugin.Instance.PlayerManager.LocalPlayer.Weapon);
         EndlessWavesPatch.PickSeed();
         // The new weapons have to be there before the pawns of the restarted level arm themselves.
-        Plugin.Instance.Network.Send(CreateSyncPacket(CSteamID.Nil));
+        Plugin.Instance.Network.Send(CreateSyncPacket());
         Plugin.Instance.Network.Send(new RestartLevelPacket
         {
             Level = request.To,
@@ -521,7 +521,7 @@ public class LevelDataSync : BaseSync
         SceneTransitionManagerPatch.Transition(packet.Level, packet.Level);
     }
 
-    protected override void HandlePacket(CSteamID peer, BasePacket packet)
+    public override void Handle(CSteamID peer, BasePacket packet)
     {
         switch (packet.TypeID)
         {
