@@ -16,9 +16,11 @@ Both need Docker and an installed game in which BepInEx has run once; `THRONEFAL
 
 - `Tests/Unit`: what the mod does without the game (messages, saves, updates, menu navigation).
 - `Tests/CheckReferences`: everything the mod uses of the game exists in the installed version, also the names in
-  `Traverse.Create(x).Field<T>("name")`. Keep those names literal, right in the call, or this test cannot see them.
+  `Traverse.Create(x).Field<T>("name")`. Keep those names literal, right in the call, or this test cannot see them. It
+  also reports when the game has changed a method we have our own version of. Replacing hooks are found by themselves; add
+  other copies to `copied-methods.txt` by hand.
 - `Tests/AttachPatches`: every patch attaches to the game's real code, in the order the plugin uses, and every method of the
-  mod compiles with the game's files.
+  mod compiles with the game's files. `PlayerMovementPatch` needs Unity and is left out.
 
 What only shows in the running game (Unity, Steam, two machines) has to be played.
 
@@ -43,20 +45,23 @@ What only shows in the running game (Unity, Steam, two machines) has to be playe
 | `Main/Patches` | Changes to the game's own methods, one file per class or subject |
 | `Main/Components` | Our own components on pawns and enemies |
 | `Main/UI` | Our screens, dialogs and controller support |
+| `Main/Equip.cs` | Perks and weapons by number. The order of `Equipment` is sent, like `PacketId` |
 
 ## Adding things
 
 **A message**
 1. A number at the **end** of `PacketId`. The number is what is sent.
 2. A class in `Packets`. `Send` and `Receive` must agree on every field; `Tests/Unit` checks that for all of them.
-3. A line in `PacketHandler`, with the method that handles it.
+3. A line in `PacketHandler`, with the method that handles it. State that a sync repeats has `RegisterForSync` there
+   instead, and the sync's `CanHandle` names it.
 
 `ShouldPropagate` makes the host pass a client's message on to the others, so a handler never does that itself.
 `Send(packet, handleLocal: true)` handles it here as well. Changing a message means everybody needs the new version; the
 version check refuses anything else.
 
 **A patch**
-- A Harmony attribute class, or an `On.Type.Method +=` hook in an `Apply` method that is listed in `PatchList`.
+- An `On.Type.Method +=` hook in an `Apply` method that is listed in `PatchList`, or a Harmony attribute class. Some types
+  of the game have no `On.` hooks.
 - Mono builds tiny methods into their callers as soon as a caller is patched, and a patch on the tiny method then does
   nothing. `PatchList.BeforeHarmony` is for those; `Tests/AttachPatches` finds them.
 - Prefer calling the game's method and correcting around it. The bugs in this mod came mostly from copies of game methods
@@ -84,4 +89,5 @@ version check refuses anything else.
    number marks this fork's versions; the first three are those of the original it is based on.
 2. `./test.sh`, `./build.sh`, and play it on two machines.
 3. Create a GitHub release with the tag `v<version>` and the DLL. Installed copies offer it on the title screen. Keep the DLL
-   under 500 KB: a host cannot pass on a larger one, and versions up to 1.3.9.12 do not download it either.
+   under 500 KB: a host cannot pass on a larger one, and versions up to 1.3.9.12 do not download it either. Publishing
+   would also start the upload to Nexus (`.github/workflows/nexus.yml`), which is switched off in this fork.

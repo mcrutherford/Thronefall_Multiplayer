@@ -4,7 +4,6 @@ using System.IO;
 using HarmonyLib;
 using Steamworks;
 using Thronefall.SaveServices;
-using ThronefallMP.Patches;
 using UnityEngine;
 
 namespace ThronefallMP.Network;
@@ -18,7 +17,6 @@ public class ProgressSync : MonoBehaviour
 
     private static readonly SteamChannel Messages = new(RawChannel.Progress, "ProgressSync");
     private static (string group, string baseSave, string craaghelmSave, CSteamID from)? _pending;
-
 
     public static void Push()
     {

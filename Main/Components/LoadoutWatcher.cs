@@ -3,7 +3,6 @@ using System.Linq;
 using Steamworks;
 using ThronefallMP.Network;
 using ThronefallMP.Network.Packets.Game;
-using ThronefallMP.Patches;
 using ThronefallMP.UI;
 using UnityEngine;
 

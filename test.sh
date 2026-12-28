@@ -19,15 +19,18 @@ echo "== Unit tests and references"
     cp -r /repo/Tests /repo/README.md .
     dotnet test Tests/Unit/ThronefallMP.Tests.csproj -c Release -v quiet --nologo -p:WarningLevel=0 -p:RunAnalyzers=false --logger "console;verbosity=minimal"
     cp Tests/Unit/bin/Release/*/com.badwolf.thronefall_mp.dll /out/
-    dotnet run --project Tests/CheckReferences -c Release -v quiet -- /out/com.badwolf.thronefall_mp.dll /game /bepinex lib
+    dotnet run --project Tests/CheckReferences -c Release -v quiet -- /out/com.badwolf.thronefall_mp.dll Tests/CheckReferences/copied-methods.txt /game /bepinex lib
 '
 
 echo "== Patches"
 "${container[@]}" --network none -v "$repo/Tests/AttachPatches:/src:ro" -v "$managed:/managed:ro" -v "$bepinex:/core:ro" \
     -v "$mmhook:/hooks/MMHOOK_Assembly-CSharp.dll:ro" -v "$out:/mod:ro" mono:6.12 bash -euc '
         mcs -nologo -out:/tmp/attach.exe /src/Program.cs
-        # Mono complains at length that Unity and its own class libraries do not belong together.
-        mono /tmp/attach.exe /mod/com.badwolf.thronefall_mp.dll /core /managed /hooks /mod 2>/dev/null | grep -E "^(FAILED|Harmony)"
-        exit "${PIPESTATUS[0]}"
+        # Mono complains at length that Unity and its own class libraries do not belong together. That is only worth reading
+        # when nothing else came out.
+        result=0
+        mono /tmp/attach.exe /mod/com.badwolf.thronefall_mp.dll /core /managed /hooks /mod >/tmp/out 2>/tmp/err || result=$?
+        grep -E "^(FAILED|Harmony)" /tmp/out || tail -20 /tmp/err
+        exit "$result"
     '
 echo "All tests passed."

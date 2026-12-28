@@ -1,4 +1,4 @@
-# Thronefall Multiplayer (updated for Thronefall v2.13)
+# Thronefall Multiplayer
 
 Co-op multiplayer for Thronefall over Steam lobbies, kept working on the current game version.
 
@@ -12,6 +12,54 @@ ThronefallMultiplayerContinued 1.2.2), stopped working with Thronefall v2.13. It
 
 Bemno's fork (1.2.6 to 1.3.9) was developed with the help of Claude (Anthropic), an AI assistant, which wrote much of
 the code and documentation under human direction and in-game testing.
+
+## Install
+
+1. Find the game folder: in Steam, right-click Thronefall -> Manage -> Browse local files. It is usually
+   `C:\Program Files (x86)\Steam\steamapps\common\Thronefall\` or `<your Steam library>\steamapps\common\Thronefall\`.
+2. Extract [BepInExPack_Thronefall](https://thunderstore.io/c/thronefall/p/BepInEx/BepInExPack_Thronefall/) into that
+   folder, so that `winhttp.dll` and the `BepInEx` folder sit next to `Thronefall.exe`.
+3. Linux and Steam Deck only: right-click Thronefall -> Properties, and put
+   `WINEDLLOVERRIDES="winhttp=n,b" %command%` into the launch options. Without it Proton ignores BepInEx.
+4. Start the game once and close it, so BepInEx creates its folders.
+5. Download `com.badwolf.thronefall_mp.dll` from the [Releases](../../releases) page and put it in
+   `Thronefall\BepInEx\plugins\ThronefallMultiplayer\` (create the `ThronefallMultiplayer` folder if it does not exist).
+
+After that the mod offers new versions on the title screen.
+
+Resulting layout:
+
+```
+Thronefall\
+  Thronefall.exe
+  winhttp.dll
+  BepInEx\
+    plugins\
+      ThronefallMultiplayer\
+        com.badwolf.thronefall_mp.dll
+```
+
+All players must run the same build.
+
+## Building and testing
+
+The game's own DLLs are not part of this repository; everything is built against the installed game, where BepInEx has to
+have run once.
+
+On Linux, with Docker:
+
+- `./build.sh` builds the DLL in a .NET container. `./build.sh --install` also copies it into the game.
+- `./test.sh` runs the tests: the mod's own logic, that everything it uses exists in the installed game, and that every
+  patch attaches to the game's code. It takes a few seconds and does not start the game.
+
+Set `THRONEFALL_DIR` if the game is not in one of Steam's own folders.
+
+On Windows, run `setup.ps1` to copy the game's DLLs into `lib/`, then `dotnet build Main/ThronefallMP.csproj -c Release`.
+The DLL ends up in `bin/Main/Release/netstandard2.1/`; copy it to `BepInEx/plugins/ThronefallMultiplayer/`.
+`installer/build-installer.ps1 -Game <Thronefall folder>` packs BepInEx from that game folder and the built DLL into
+`dist/Thronefall-Multiplayer-Installer.exe` (uses IExpress, built into Windows).
+
+# Versions
 
 ## 1.3.9.13: many more bugs
 
@@ -46,6 +94,7 @@ Runs and restarts
 - A singleplayer run that was saved without the mod keeps its gold, and the other way round.
 - What the host builds while the other machine still loads a saved run no longer counts twice there.
 - An invite that fails or is cancelled leaves a singleplayer level alone, and "Friend is hosting" is not missed any more.
+  Joining right after leaving a game, while the title screen is still opening, works.
 - Nordfels Siege starts with its gold, and the bonus of the Treasure Hunter counts at the start of every level.
 - Freifort's Reversed Siege can be played: enemies die for everybody, and both players get the same score for the night.
 - After the host leaves a Craaghelm level, the others land on the Craaghelm map.
@@ -56,7 +105,7 @@ Craaghelm
 - The Lava Golem and the Crystal Dragon change at the same time for everybody, and the dragon hunts every player. The
   Corrupt King appears at the same place. An angry Crystal Dragon no longer follows a knocked-out player around.
 - Dwarven Tech no longer weakens the Royal Spanner a bit more with every use, and a Barrage no longer takes the speed of
-  Dwarven Nobility away (both together only; the game does the same alone).
+  Dwarven Nobility away. That is in co-op; alone the game still does both.
 - Coins of a building that is replaced come back as coins instead of energy cores, and the cores cannot go below zero.
 - Light Spear, Pickaxe and Falchion heal by your own bonuses, and the Royal Spanner's wrench flies back to its owner.
 
@@ -347,99 +396,3 @@ Craaghelm maps is untested. The same build works with and without the DLC.
 - Hosting copies a `steam://joinlobby/...` link to the clipboard, a fallback when the lobby list does not show the game.
 - Invites: the host gets a popup with the invite after loading in, **Copy Invite** in the Esc menu copies it again, and
   **Direct Connect** (or Ctrl+V) in the Multiplayer menu joins the lobby from an invite on the clipboard.
-
-## Install
-
-1. Find the game folder: in Steam, right-click Thronefall -> Manage -> Browse local files. It is usually
-   `C:\Program Files (x86)\Steam\steamapps\common\Thronefall\` or `<your Steam library>\steamapps\common\Thronefall\`.
-2. Extract [BepInExPack_Thronefall](https://thunderstore.io/c/thronefall/p/BepInEx/BepInExPack_Thronefall/) into that
-   folder, so that `winhttp.dll` and the `BepInEx` folder sit next to `Thronefall.exe`.
-3. Linux and Steam Deck only: right-click Thronefall -> Properties, and put
-   `WINEDLLOVERRIDES="winhttp=n,b" %command%` into the launch options. Without it Proton ignores BepInEx.
-4. Start the game once and close it, so BepInEx creates its folders.
-5. Download `com.badwolf.thronefall_mp.dll` from the [Releases](../../releases) page and put it in
-   `Thronefall\BepInEx\plugins\ThronefallMultiplayer\` (create the `ThronefallMultiplayer` folder if it does not exist).
-
-After that the mod offers new versions on the title screen.
-
-Resulting layout:
-
-```
-Thronefall\
-  Thronefall.exe
-  winhttp.dll
-  BepInEx\
-    plugins\
-      ThronefallMultiplayer\
-        com.badwolf.thronefall_mp.dll
-```
-
-All players must run the same build.
-
-## Building and testing
-
-The game's own DLLs are not part of this repository; everything is built against the installed game, where BepInEx has to
-have run once.
-
-On Linux, with Docker:
-
-- `./build.sh` builds the DLL in a .NET container. `./build.sh --install` also copies it into the game.
-- `./test.sh` runs the tests: the mod's own logic, that everything it uses exists in the installed game, and that every
-  patch attaches to the game's code. It takes a few seconds and does not start the game.
-
-Set `THRONEFALL_DIR` if the game is not in one of Steam's own folders.
-
-On Windows, run `setup.ps1` to copy the game's DLLs into `lib/`, then `dotnet build Main/ThronefallMP.csproj -c Release`.
-The DLL ends up in `bin/Main/Release/netstandard2.1/`; copy it to `BepInEx/plugins/ThronefallMultiplayer/`.
-`installer/build-installer.ps1 -Game <Thronefall folder>` packs BepInEx from that game folder and the built DLL into
-`dist/Thronefall-Multiplayer-Installer.exe` (uses IExpress, built into Windows).
-
----
-
-## Previous README (Bwarhness fork)
-
-> **This is a community fork of [MunWolf/thronefall_multiplayer](https://github.com/MunWolf/thronefall_multiplayer) by Rikhardur Bjarni Einarsson (BadWolf).**
-> All credit for the mod itself goes to BadWolf. The original repository was archived in February 2024, and BadWolf
-> generously invited anyone to *"fork it, release their own version and do whatever they want with it as long as
-> they give credit."* This fork exists only to keep the mod working after a Thronefall game update broke the
-> original 1.0.5 release.
-
-## What this fork fixes (v1.0.6)
-
-A 2024+ Thronefall update changed several `Assembly-CSharp` APIs that the mod hooks/uses, so the original 1.0.5
-build crashed on load with:
-
-```
-InvalidOperationException: Parameter #0 of hook for ... TransitionToTarget(...) doesn't match, must be CameraRig or related
-```
-
-This fork recompiles the original source against the current game and adapts every broken call site. Notable changes:
-
-- **`CameraRig.TransitionToTarget`** — gained a `float targetCameraSize` parameter, and the private `targetPosition`
-  field it relied on was removed. The reimplemented camera coroutine now exits on the camera's actual position and
-  eases the orthographic size toward `targetCameraSize` (matching vanilla), fixing both the load crash and a
-  potential camera lock-up.
-- **`CommandUnits.PlaceCommandedUnitsAndCalculateTargetPositions`** — gained a `bool _smartCommand` parameter.
-- **Treasure hunter gold** — `PerkManager.treasureHunterGoldAmount` was split per-wave; rewritten to use the new
-  `EnemySpawner.GetTreasureHunterBonus(wave, out amount)`.
-- **`Spawn.GetRandomPointOnSpawnLine`** — now requires an `NNConstraint`; supplied with the same flying/large/ground
-  priority the game uses.
-- **`PlayerInteraction.EquippedWeapon` → `ManualAttack`**, **`EquipWeapon(manual, auto)`**,
-  **`PerkManager.UnlockedEquippables` → `allEquippables`**, **`UpgradeCommander.moveSpeedMultiplicator` →
-  `CommandUnits.commanderUnitMoveSpeedMulti`**, **`SettingsManager.UseLargeInGameUI`** removed,
-  **`UnityEvent.m_PersistentCalls`** accessed via reflection, **`Lerp.Interpolate` → `Mathf.Lerp`**.
-
----
-
-## Original README
-
-### Information
-This is the development repository for the WIP Thronefall Multiplayer mod.
-It uses BepInEx to inject code into the game.
-
-### Development Setup
-
-This is written in CSharp so you will have to acquire an IDE that can read .sln files (for example JetBrains Rider)
-You will also need an installation of Thronefall, run the setup.ps1 script to acquire all required dlls from your installation.
-After that open the solution file and run the build.
-

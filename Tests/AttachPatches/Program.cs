@@ -50,10 +50,27 @@ internal static class Program
         var classes = AttachClasses(mod, harmony);
         hooks += AttachHooks(mod, "AfterHarmony");
         CheckOrder();
+        CheckLists(mod);
         CompileEverything(mod);
         Console.WriteLine("Harmony: " + classes + " classes, On.*: " + hooks + " classes, " + Patched.Count +
                           " methods, failed: " + _failed);
         return _failed == 0 ? 0 : 1;
+    }
+
+    // An Apply that is in neither list is never called, and nothing says so.
+    private static void CheckLists(Assembly mod)
+    {
+        var listed = new[] { "BeforeHarmony", "AfterHarmony" }
+            .SelectMany(list => (Action[])mod.GetType("ThronefallMP.Patches.PatchList", true).GetField(list, Any).GetValue(null))
+            .Select(apply => apply.Method).ToList();
+        foreach (var type in mod.GetTypes().Where(t => t.Namespace == "ThronefallMP.Patches"))
+        {
+            var apply = type.GetMethod("Apply", Any, null, Type.EmptyTypes, null);
+            if (apply != null && !listed.Contains(apply))
+            {
+                Fail(type.Name + ".Apply", "not in PatchList");
+            }
+        }
     }
 
     // Mono compiles a method when it is first called. One that needs something the game does not have fails only then, in the

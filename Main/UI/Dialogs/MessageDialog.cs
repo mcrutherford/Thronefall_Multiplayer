@@ -1,4 +1,3 @@
-using ThronefallMP.Patches;
 using ThronefallMP.UI.Controls;
 using TMPro;
 using UnityEngine;

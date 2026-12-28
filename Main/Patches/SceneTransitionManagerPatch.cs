@@ -9,7 +9,6 @@ namespace ThronefallMP.Patches;
 
 public static class SceneTransitionManagerPatch
 {
-
     private static bool _transitionHookEnabled = true;
 
     public static void Apply()

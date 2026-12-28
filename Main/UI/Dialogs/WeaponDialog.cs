@@ -3,7 +3,6 @@ using HarmonyLib;
 using MPUIKIT;
 using ThronefallMP.Components;
 using ThronefallMP.Network;
-using ThronefallMP.Patches;
 using ThronefallMP.UI.Controls;
 using TMPro;
 using UnityEngine;

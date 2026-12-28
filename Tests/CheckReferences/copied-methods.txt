@@ -1,0 +1,55 @@
+# Methods of the game that the mod has its own version of, and what they looked like when the two were last compared
+# (2026-12-28, game version 2.18). See CheckCopies in Program.cs.
+
+BuildingInteractor.OnDawn_AfterSunrise F34942701705
+CameraRig.Start CD6FE8E714DD
+CommandUnits.MakeUnitsInBufferHoldPosition C25227AA8738
+CommandUnits.PlaceCommandedUnitsAndCalculateTargetPositions B5B963405A28
+CommandUnits.Update 8F453418C20B
+DayNightCycle.DawnCallAfterSunrise BF1979604D52
+DayNightCycle.DawnCallBeforeSunrise CC9A9043CDFF
+DayNightCycle.Update 1682F792F0EB
+EnemySpawner.Update 0E654D6B4D10
+InGameResignUIHelper.Resign A478972A3D17
+LevelBorder.Start D4CE794CD74B
+NightCall.UpdateFill CC72511B71AD
+PlayerAttack.Update 41C3F61C35CE
+PlayerInteraction.AddCoin 510223F3F2DB
+PlayerInteraction.FetchCoins A30C1D15A99A
+PlayerInteraction.RunInteraction AB6C911C55E1
+PlayerInteraction.SpendCoins A81CEFB2F1CB
+PlayerMovement.Awake DCC8AC69D34E
+PlayerMovement.Update AD6532C8B7A4
+PlayerScept.Update DA9B9F4A1243
+SteamManager.UploadHighscore DD071D5ADBDD
+TreasuryUI.Start 199EAF96F357
+UpgradeAssassinsTraining.OnEnable 5EBD06FB1BBF
+
+# Not replaced by an On. hook, but followed in another way: by a Harmony patch that skips the game's method, or step by step
+# (spawning, opening a level, loading a profile, arming a pawn, reviving, building a group, leading units).
+AutoRevive.Update C6FCC68C9CA7
+BloodWandPassiveAttEffect.Effect 99075C87E233
+BonusLevelInteractor.InteractionBegin A70F102FB1C6
+BuildSlot.TryToBuildOrUpgradeAndPay 9836CD69BAA3
+CommandUnits.OnUnitAdd 4139326A0D2D
+CurseEffect.Effect 9800DF9BA0D2
+DamagePlayerWhenEnteringRange.Update 137222BDBBAA
+ElectricCurse.Effect 386ECB678FAB
+EnemySpawner.SpawnDeathSpawn 90D6438BAF30
+Ghostqueen.SpawnGhosts 91BA1C3C6CDA
+LevelInteractor.InteractionBegin D7E6E1116E67
+PacifistPact.EnablePacifistPact D1203D157EF7
+PerkHpModifyer.Execute A92FCC5AABFA
+PerkPlayerHealthRegen.Execute 49E731639D4A
+PerkWeaponModifyer.Start D54C01115A33
+PlayerInteraction.AddEnergyCores E247DB0D6514
+PlayerInteraction.SpendEnergyCores DA471957FF17
+RoyalForgeUpgrade.AutoAttackMulti 486FD8F9259E
+RoyalForgeUpgrade.ManualAttackMulti 8ABB59C5A72D
+SaveLoadManager.LoadGame 1872D07CF35A
+SceneTransitionManager.TransitionFromNullToLevel 69F67FA31493
+Spawn.AdjustEnemyParametersAfterSpawn 5AA67AFCDF8D
+Spawn.Update A3598C3C9ECE
+UnitProductionSelector.CommandAllMyUnits 30B5773D9436
+UnitProductionSelector.CustomUpdate 259755C6171D
+WeaponEquipper.Start AC062B4CB546

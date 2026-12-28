@@ -260,7 +260,7 @@ public class PartnerMarkers : MonoBehaviour
 
     private void ShowNightCall(PlayerNetworkData calling, RectTransform parent, Vector2 size)
     {
-        if (calling == null || SceneTransitionManagerInLevelSelect || DayNightCycle.Instance == null ||
+        if (calling == null || Scenes.InLevelSelect || DayNightCycle.Instance == null ||
             DayNightCycle.Instance.CurrentTimestate != DayNightCycle.Timestate.Day)
         {
             if (_night != null)
@@ -289,8 +289,6 @@ public class PartnerMarkers : MonoBehaviour
             _night.SetActive(true);
         }
     }
-
-    private static bool SceneTransitionManagerInLevelSelect => Scenes.InLevelSelect;
 
     private static RectTransform Box(string boxName, Transform parent, Vector2 position, Vector2 size)
     {

@@ -251,7 +251,7 @@ public class PlayerManager
             Object.Destroy(player.Object);
         }
 
-        Plugin.Log.LogInfo($"Instantiating player {player.SteamID}:{player.Id} at {player.SpawnLocation}");
+        Plugin.Log.LogInfo($"Instantiating player {player.SteamID}:{player.Id} at {position}");
         player.Object = Object.Instantiate(_playerPrefab, _playerContainer.transform);
         player.Controller = player.Object.GetComponent<CharacterController>();
         player.Data = player.Object.GetComponent<PlayerNetworkData>();
