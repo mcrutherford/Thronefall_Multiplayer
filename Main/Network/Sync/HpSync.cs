@@ -175,6 +175,11 @@ public class HpSync : BaseTargetSync
                     Traverse.Create(armoured).Method("RecalculateDamageReduction").GetValue();
                 }
             }
+
+            if (difference < 0f && sync.Target.Type == IdentifierType.Enemy)
+            {
+                BossPhasePatch.HealthLost(hp);
+            }
         }
 
         hp.invulnerable = sync.Invulnerable;

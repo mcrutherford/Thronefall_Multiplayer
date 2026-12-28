@@ -105,6 +105,29 @@ internal static class MothGodPatch
     }
 }
 
+// The angry Crystal Dragon hunts a player who is close to the castle, and only looked at the host's.
+[HarmonyPatch(typeof(CrystalDragonPhasing), "UpdateAngerPhase")]
+internal static class DragonHuntPatch
+{
+    private static void Prefix(out PlayerMovement __state)
+    {
+        __state = PlayerMovement.instance;
+        var castle = CastleCenter.instance;
+        var closest = Plugin.Instance.Network.Online && castle != null
+            ? ClosestPawn.To(castle.transform.position, true)
+            : null;
+        if (closest != null)
+        {
+            PlayerMovement.instance = closest.GetComponent<PlayerMovement>();
+        }
+    }
+
+    private static void Finalizer(PlayerMovement __state)
+    {
+        PlayerMovement.instance = __state;
+    }
+}
+
 // The Arc Pylon's beam slows the player it hits, not this machine's own.
 [HarmonyPatch(typeof(BeamProjectile), nameof(BeamProjectile.OnHit))]
 internal static class BeamSlowPatch
