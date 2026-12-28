@@ -397,7 +397,8 @@ public class LoadoutWatcher : MonoBehaviour
             if (pick != Equipment.Invalid)
             {
                 var equippable = Equip.Convert(pick);
-                weaponName = equippable != null ? equippable.displayName : pick.ToString();
+                // displayName is a working title: the Shadow Codex is still the "Cursed Blowpipe" there.
+                weaponName = equippable != null ? TextTranslator.Translate(equippable.LOCIDENTIFIER_NAME) : pick.ToString();
             }
 
             var ready = LoadoutState.Ready.ContainsKey(player.Id);
