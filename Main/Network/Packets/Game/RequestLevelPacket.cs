@@ -8,7 +8,6 @@ public class RequestLevelPacket : BasePacket
 
     public string To;
     public string From;
-    public Equipment SelectedWeapon;
     public List<Equipment> Perks = new();
     public bool OverwriteSave;
     // Start Over: the presser went through the in-level loadout grid.

@@ -716,7 +716,6 @@ public class Network : MonoBehaviour
         { SyncHpPacket.PacketID, typeof(SyncHpPacket) },
         { SyncLevelDataPacket.PacketID, typeof(SyncLevelDataPacket) },
         { SyncPlayerInputPacket.PacketID, typeof(SyncPlayerInputPacket) },
-        { SyncPlayersPacket.PacketID, typeof(SyncPlayersPacket) },
         { SyncPositionPacket.PacketID, typeof(SyncPositionPacket) },
         { SyncResourcePacket.PacketID, typeof(SyncResourcePacket) },
         

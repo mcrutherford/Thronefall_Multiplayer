@@ -53,7 +53,6 @@ public class AllyPathfinderSync : BaseTargetSync
             Ally = id.Id,
             TargetObject = seekToTaggedObjId,
             HomePosition = pathfinder.HomePosition,
-            HasReachedHomePositionAlready = pathfinder.HasReachedHomePositionAlready,
             Slowed = pathfinder.IsSlowed,
             HoldPosition = pathfinder.HoldPosition,
             PathIndex = (ushort)nextPathPointIndex.Value,
@@ -84,7 +83,6 @@ public class AllyPathfinderSync : BaseTargetSync
         return a.TargetObject.Type == b.TargetObject.Type
                && a.TargetObject.Id == b.TargetObject.Id
                && (a.HomePosition - b.HomePosition).sqrMagnitude < Helpers.PositionEpsilonSqr
-               && a.HasReachedHomePositionAlready == b.HasReachedHomePositionAlready
                && a.Slowed == b.Slowed
                && a.HoldPosition == b.HoldPosition;
     }
@@ -112,7 +110,6 @@ public class AllyPathfinderSync : BaseTargetSync
 
         var targetPosition = Traverse.Create(pathfinder).Field<Vector3>("seekToTargetPos");
         var walkingHome = Traverse.Create(pathfinder).Field<bool>("currentlyWalkingHome");
-        var hasReachedHomePositionAlready = Traverse.Create(pathfinder).Field<bool>("hasReachedHomePositionAlready");
         var followingPlayer = Traverse.Create(pathfinder).Field<bool>("followingPlayer");
         var slowedFor = Traverse.Create(pathfinder).Field<float>("slowedFor");
         var nextPathPointIndex = Traverse.Create(pathfinder).Field<int>("nextPathPointIndex");
@@ -133,7 +130,8 @@ public class AllyPathfinderSync : BaseTargetSync
         targetPosition.Value = followingPlayer.Value || walkingHome.Value || target == null ? pathfinder.HomePosition : target.transform.position;
         seekToTaggedObj.Value = isTargetNull || sync.TargetObject.Type == IdentifierType.Player ? null : target.GetComponent<TaggedObject>();
         walkingHome.Value = isTargetNull;
-        hasReachedHomePositionAlready.Value = sync.HasReachedHomePositionAlready;
+        // While it is on its way home a unit does not look for enemies. The host does that.
+        pathfinder.HasReachedHomePositionAlready = false;
         slowedFor.Value = sync.Slowed ? float.MaxValue : float.MinValue;
         nextPathPointIndex.Value = sync.PathIndex;
         path.Value = sync.Path;

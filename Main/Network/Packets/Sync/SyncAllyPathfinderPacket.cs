@@ -15,7 +15,6 @@ public class SyncAllyPathfinderPacket : BasePacket
     public ushort Ally;
     public IdentifierData TargetObject;
     public Vector3 HomePosition;
-    public bool HasReachedHomePositionAlready;
     public bool Slowed;
     public bool HoldPosition;
     public ushort PathIndex;

@@ -28,7 +28,7 @@ public class CombinedPacket : BasePacket
         var count = reader.ReadUInt16();
         for (var i = 0; i < count; ++i)
         {
-            var packet = Plugin.Instance.Network.CreatePacket(InnerPacketType);
+            var packet = Network.CreatePacket(InnerPacketType);
             if (packet == null)
             {
                 Plugin.Log.LogWarning($"Unable to parse Combined packet, could not create packet of type '{InnerPacketType}'");

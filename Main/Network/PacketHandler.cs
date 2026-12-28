@@ -29,6 +29,7 @@ public enum PacketId
     SyncPingInfo,
     SyncLevelData,
     SyncResource,
+    // Not used any more. The numbers of the others must not change.
     SyncPlayer,
     SyncPlayerInput,
     SyncAllyPathfinder,
