@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using Steamworks;
 
@@ -12,13 +12,13 @@ public class CheatHandler
     private delegate bool CheatMessageHandler(string user, string[] parts);
 
     private Dictionary<string, CheatMessageHandler> _handlers = new();
-    
+
     public CheatHandler()
     {
         _handlers.Add("add_coins", AddCoins);
         Plugin.Instance.Network.AddChatMessageHandler(100, OnMessageReceived);
     }
-    
+
     private bool OnMessageReceived(string user, string message)
     {
         if (!CheatsEnabled || !Plugin.Instance.Network.Server || !message.StartsWith("/"))
@@ -34,7 +34,7 @@ public class CheatHandler
         {
             return handler(user, parts.Skip(1).ToArray());
         }
-        
+
         Plugin.Log.LogInfo($"Not found");
         return false;
     }
@@ -46,7 +46,7 @@ public class CheatHandler
             Plugin.Log.LogInfo($"Too many arguments");
             return false;
         }
-        
+
         if (!int.TryParse(parts[0], out var coins))
         {
             Plugin.Log.LogInfo($"Failed to parse coins");

@@ -1,6 +1,5 @@
-﻿using System.Collections;
+using System.Collections;
 using HarmonyLib;
-using I2.Loc;
 using ThronefallMP.Components;
 
 namespace ThronefallMP.Patches;
@@ -37,7 +36,7 @@ public static class PlayerSceptPatch
         }
         return null;
     }
-    
+
     private static void Update(On.PlayerScept.orig_Update original, PlayerScept self)
     {
         var data = self.transform.parent.GetComponent<PlayerNetworkData>();
@@ -45,7 +44,7 @@ public static class PlayerSceptPatch
         {
             return;
         }
-        
+
         if (data.SharedData.InteractButton && !data.PlayerScepterInteractLast)
         {
             self.StopAllCoroutines();

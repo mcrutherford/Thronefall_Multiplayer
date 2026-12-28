@@ -41,7 +41,7 @@ public static class DayNightCyclePatch
 
         var currentNightLength = Traverse.Create(self).Field<float>("currentNightLength");
         currentNightLength.Value += Time.deltaTime;
-        var shouldSwitchToDay = 
+        var shouldSwitchToDay =
             TagManager.instance && EnemySpawner.instance &&
             !EnemySpawner.instance.SpawningInProgress &&
             TagManager.instance.CountAllTaggedObjectsWithTag(TagManager.ETag.EnemyOwned) < 1 &&
@@ -53,7 +53,7 @@ public static class DayNightCyclePatch
         {
             return;
         }
-        
+
         EndNight(self, !shouldSwitchToDay);
     }
 
@@ -207,7 +207,7 @@ public static class DayNightCyclePatch
         CallAll(self, o => o.OnDawn_BeforeSunrise());
         ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.NightSurvived);
     }
-    
+
     // A unit without a number (BuildingIds) lives on each machine by itself. The log says so once a night.
     private static void LogUnidentifiedAllies()
     {

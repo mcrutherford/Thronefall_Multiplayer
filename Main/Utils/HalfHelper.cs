@@ -20,7 +20,7 @@ internal static class HalfHelper
     private static readonly ushort[] baseTable = GenerateBaseTable();
     private static readonly sbyte[] shiftTable = GenerateShiftTable();
 
-    // Transforms the subnormal representation to a normalized one. 
+    // Transforms the subnormal representation to a normalized one.
     private static uint ConvertMantissa(int i)
     {
         uint m = (uint)(i << 13); // Zero pad mantissa bits
@@ -30,7 +30,7 @@ internal static class HalfHelper
         while ((m & 0x00800000) == 0)
         {
             e -= 0x00800000; // Decrement exponent (1<<23)
-            m <<= 1; // Shift mantissa                
+            m <<= 1; // Shift mantissa
         }
         m &= unchecked((uint)~0x00800000); // Clear leading 1 bit
         e += 0x38800000; // Adjust bias ((127-14)<<23)

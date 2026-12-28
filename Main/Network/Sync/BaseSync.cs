@@ -13,10 +13,10 @@ public abstract class BaseSync
         public BasePacket LastPacket;
         public float ForceTimer;
     }
-    
+
     private readonly Dictionary<CSteamID, State> _states = new();
     private readonly State _state = new();
-    
+
     protected BaseSync()
     {
         SyncManager.RegisterSync(this);
@@ -28,7 +28,7 @@ public abstract class BaseSync
     protected abstract BasePacket CreateSyncPacket(CSteamID peer);
     protected abstract bool Compare(CSteamID peer, BasePacket current, BasePacket last);
     protected abstract void HandlePacket(CSteamID peer, BasePacket packet);
-    
+
     public abstract bool CanHandle(BasePacket packet);
     public void Handle(CSteamID peer, BasePacket packet)
     {
@@ -51,12 +51,12 @@ public abstract class BaseSync
             state.LastPacket = current;
             return null;
         }
-        
+
         state.LastPacket = current;
         state.ForceTimer = 0;
         return current;
     }
-    
+
     public void Update()
     {
         if (!ShouldUpdate)
@@ -90,7 +90,7 @@ public abstract class BaseSync
             }
         }
     }
-    
+
     public void Reset()
     {
         _states.Clear();
@@ -103,7 +103,7 @@ public abstract class BaseSync
         {
             return;
         }
-        
+
         state.ForceTimer = 0;
         state.LastPacket = null;
     }

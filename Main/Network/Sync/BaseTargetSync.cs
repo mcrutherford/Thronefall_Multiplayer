@@ -14,11 +14,11 @@ public abstract class BaseTargetSync
         public BasePacket LastPacket;
         public float ForceTimer;
     }
-    
+
     private const int CombineThreshold = 10;
-    
+
     private readonly Dictionary<(CSteamID, IdentifierData), State> _states = new();
-    
+
     protected BaseTargetSync()
     {
         SyncManager.RegisterSync(this);
@@ -34,7 +34,7 @@ public abstract class BaseTargetSync
     protected abstract IEnumerable<(IdentifierData id, GameObject target)> Targets();
     protected abstract BasePacket CreateSyncPacket(CSteamID peer, IdentifierData id, GameObject target);
     protected abstract bool Compare(CSteamID peer, IdentifierData id, GameObject target, BasePacket current, BasePacket last);
-    
+
     public abstract bool CanHandle(BasePacket packet);
     public abstract void Handle(CSteamID peer, BasePacket packet);
 
@@ -54,12 +54,12 @@ public abstract class BaseTargetSync
         {
             return null;
         }
-        
+
         state.LastPacket = current;
         state.ForceTimer = 0;
         return current;
     }
-    
+
     public void Update()
     {
         if (!ShouldUpdate)
@@ -72,7 +72,7 @@ public abstract class BaseTargetSync
         {
             return;
         }
-        
+
         var toSend = new Dictionary<CSteamID, List<BasePacket>>();
         foreach (var peer in Plugin.Instance.Network.Peers)
         {
@@ -87,14 +87,14 @@ public abstract class BaseTargetSync
                 {
                     continue;
                 }
-                
+
                 foreach (var peer in Plugin.Instance.Network.Peers)
                 {
                     if (Filter(peer, data.id, data.target))
                     {
                         continue;
                     }
-                    
+
                     if (!_states.TryGetValue((peer, data.id), out var last))
                     {
                         last = new State();
@@ -117,7 +117,7 @@ public abstract class BaseTargetSync
                 {
                     continue;
                 }
-                
+
                 if (!_states.TryGetValue((CSteamID.Nil, data.id), out var last))
                 {
                     last = new State();
@@ -129,7 +129,7 @@ public abstract class BaseTargetSync
                 {
                     continue;
                 }
-                
+
                 foreach (var peer in Plugin.Instance.Network.Peers)
                 {
                     if (!Filter(peer, data.id, data.target))
@@ -147,7 +147,7 @@ public abstract class BaseTargetSync
             {
                 continue;
             }
-                
+
             if (pair.Value.Count > CombineThreshold)
             {
                 Plugin.Instance.Network.SendSingle(
@@ -168,7 +168,7 @@ public abstract class BaseTargetSync
             }
         }
     }
-    
+
     public void Reset()
     {
         _states.Clear();
@@ -182,7 +182,7 @@ public abstract class BaseTargetSync
             {
                 continue;
             }
-            
+
             data.Value.ForceTimer = 0;
             data.Value.LastPacket = null;
         }

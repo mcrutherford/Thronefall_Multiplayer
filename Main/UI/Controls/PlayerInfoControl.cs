@@ -1,4 +1,4 @@
-﻿using Steamworks;
+using Steamworks;
 using TMPro;
 using UnityEngine;
 
@@ -8,13 +8,12 @@ public class PlayerInfoControl : MonoBehaviour
 {
     private const int GoodPing = 80;
     private const int BadPing = 300;
-    
+
     public int playerId;
     public GameObject hostIdentifier;
     public GameObject container;
     public TMP_Text playerName;
     public TMP_Text ping;
-    // TODO: Add image component that will be which weapon is used.
 
     private void OnEnable()
     {
@@ -24,7 +23,7 @@ public class PlayerInfoControl : MonoBehaviour
             Destroy(gameObject);
             return;
         }
-        
+
         hostIdentifier.gameObject.SetActive(player.SteamID == Plugin.Instance.Network.Owner);
         playerName.text = SteamManager.Initialized ? SteamFriends.GetFriendPersonaName(player.SteamID) : "Unknown";
         OnPingUpdated(player);
@@ -37,7 +36,7 @@ public class PlayerInfoControl : MonoBehaviour
     {
         hostIdentifier.gameObject.SetActive(Plugin.Instance.PlayerManager.Get(owner)?.Id == playerId);
     }
-    
+
     private void OnPlayerRemoved(Network.PlayerManager.Player player)
     {
         if (player.Id == playerId)
@@ -60,7 +59,7 @@ public class PlayerInfoControl : MonoBehaviour
         {
             return;
         }
-        
+
         ping.text = player.Ping.ToString();
         ping.color = Color.Lerp(
             Color.green,

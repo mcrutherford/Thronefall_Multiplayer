@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using Steamworks;
@@ -24,22 +24,22 @@ public class HpSync : BaseTargetSync
         {
             yield return (new IdentifierData{ Type = IdentifierType.Player, Id = data.id}, data.target);
         }
-        
+
         foreach (var data in Identifier.GetIdentifiers(IdentifierType.Building))
         {
             yield return (new IdentifierData{ Type = IdentifierType.Building, Id = data.id}, data.target);
         }
-        
+
         foreach (var data in Identifier.GetIdentifiers(IdentifierType.Ally))
         {
             yield return (new IdentifierData{ Type = IdentifierType.Ally, Id = data.id}, data.target);
         }
-        
+
         foreach (var data in Identifier.GetIdentifiers(IdentifierType.Enemy))
         {
             yield return (new IdentifierData{ Type = IdentifierType.Enemy, Id = data.id}, data.target);
         }
-        
+
         foreach (var data in Identifier.GetDestroyed(IdentifierType.Enemy))
         {
             yield return (new IdentifierData{ Type = IdentifierType.Enemy, Id = data}, null);
@@ -105,7 +105,7 @@ public class HpSync : BaseTargetSync
         {
             return;
         }
-        
+
         hp.maxHp = sync.MaxHp;
         HpPatch.WithHealthChangesAllowed(() => Apply(hp, sync));
     }

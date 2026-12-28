@@ -1,20 +1,13 @@
-using System;
-using System.Collections.Generic;
-using System.Reflection;
 using HarmonyLib;
-using ThronefallMP.Components;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Events;
-using UnityEngine.SceneManagement;
-using Debug = System.Diagnostics.Debug;
 
 namespace ThronefallMP.Patches;
 
 public class TreasuryUIPatch
 {
     public static bool OverrideFocus = false;
-    
+
     public static void Apply()
     {
         On.TreasuryUI.Start += Start;
@@ -25,7 +18,7 @@ public class TreasuryUIPatch
         // should be if (this.coinQeue < 0 && this.removalCounter <= 0f)
         // but doesn't matter because the removal interval is 0
     }
-    
+
     private static void Start(On.TreasuryUI.orig_Start original, TreasuryUI self)
     {
         Plugin.Log.LogInfo($"Registering Treasury UI");

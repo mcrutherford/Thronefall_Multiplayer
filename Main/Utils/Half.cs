@@ -5,17 +5,17 @@ using System.Globalization;
 namespace ThronefallMP.Utils;
 
 /// <summary>
-/// Represents a half-precision floating point number. 
+/// Represents a half-precision floating point number.
 /// </summary>
 /// <remarks>
 /// Note:
-///     Half is not fast enought and precision is also very bad, 
+///     Half is not fast enought and precision is also very bad,
 ///     so is should not be used for matemathical computation (use Single instead).
-///     The main advantage of Half type is lower memory cost: two bytes per number. 
+///     The main advantage of Half type is lower memory cost: two bytes per number.
 ///     Half is typically used in graphical applications.
-///     
-/// Note: 
-///     All functions, where is used conversion half->float/float->half, 
+///
+/// Note:
+///     All functions, where is used conversion half->float/float->half,
 ///     are approx. ten times slower than float->double/double->float, i.e. ~3ns on 2GHz CPU.
 ///
 /// References:
@@ -59,7 +59,7 @@ public struct Half : IComparable, IFormattable, IConvertible, IComparable<Half>,
     /// Represents negative infinity. This field is constant.
     /// </summary>
     public static readonly Half NegativeInfinity = Half.ToHalf(0xfc00);
-        
+
     /// <summary>
     /// Represents positive infinity. This field is constant.
     /// </summary>
@@ -74,37 +74,37 @@ public struct Half : IComparable, IFormattable, IConvertible, IComparable<Half>,
     /// </summary>
     /// <param name="value">The value to represent as a System.Half.</param>
     public Half(float value) { this = HalfHelper.SingleToHalf(value); }
-        
+
     /// <summary>
     /// Initializes a new instance of System.Half to the value of the specified 32-bit signed integer.
     /// </summary>
     /// <param name="value">The value to represent as a System.Half.</param>
     public Half(int value) : this((float)value) { }
-        
+
     /// <summary>
     /// Initializes a new instance of System.Half to the value of the specified 64-bit signed integer.
     /// </summary>
     /// <param name="value">The value to represent as a System.Half.</param>
     public Half(long value) : this((float)value) { }
-        
+
     /// <summary>
     /// Initializes a new instance of System.Half to the value of the specified double-precision floating-point number.
     /// </summary>
     /// <param name="value">The value to represent as a System.Half.</param>
     public Half(double value) : this((float)value) { }
-        
+
     /// <summary>
     /// Initializes a new instance of System.Half to the value of the specified decimal number.
     /// </summary>
     /// <param name="value">The value to represent as a System.Half.</param>
     public Half(decimal value) : this((float)value) { }
-        
+
     /// <summary>
     /// Initializes a new instance of System.Half to the value of the specified 32-bit unsigned integer.
     /// </summary>
     /// <param name="value">The value to represent as a System.Half.</param>
     public Half(uint value) : this((float)value) { }
-        
+
     /// <summary>
     /// Initializes a new instance of System.Half to the value of the specified 64-bit unsigned integer.
     /// </summary>
@@ -112,7 +112,7 @@ public struct Half : IComparable, IFormattable, IConvertible, IComparable<Half>,
     public Half(ulong value) : this((float)value) { }
 
     #endregion
-        
+
     #region Numeric operators
 
     /// <summary>
@@ -196,7 +196,7 @@ public struct Half : IComparable, IFormattable, IConvertible, IComparable<Half>,
     /// </summary>
     /// <param name="half1">A System.Half.</param>
     /// <param name="half2">A System.Half.</param>
-    /// <returns>The System.Half result of subtracting half1 and half2.</returns>        
+    /// <returns>The System.Half result of subtracting half1 and half2.</returns>
     public static Half operator -(Half half1, Half half2) => (Half)((float)half1 - (float)half2);
 
     /// <summary>
@@ -447,7 +447,7 @@ public struct Half : IComparable, IFormattable, IConvertible, IComparable<Half>,
     /// This instance is equal to value. Greater than zero This instance is greater than value.
     /// </returns>
     public int CompareTo(Half other)
-    {            
+    {
         int result = 0;
 
         if (this < other)
@@ -520,14 +520,14 @@ public struct Half : IComparable, IFormattable, IConvertible, IComparable<Half>,
     /// Returns the hash code for this instance.
     /// </summary>
     /// <returns>A 32-bit signed integer hash code.</returns>
-    public override int GetHashCode() => 
+    public override int GetHashCode() =>
         value.GetHashCode();
 
     /// <summary>
     /// Returns the System.TypeCode for value type System.Half.
     /// </summary>
     /// <returns>The enumerated constant (TypeCode)255.</returns>
-    public TypeCode GetTypeCode() => 
+    public TypeCode GetTypeCode() =>
         (TypeCode)255;
 
     #region BitConverter & Math methods for Half
@@ -537,14 +537,14 @@ public struct Half : IComparable, IFormattable, IConvertible, IComparable<Half>,
     /// </summary>
     /// <param name="value">The number to convert.</param>
     /// <returns>An array of bytes with length 2.</returns>
-    public static byte[] GetBytes(Half value) => 
+    public static byte[] GetBytes(Half value) =>
         BitConverter.GetBytes(value.value);
 
     /// <summary>
     /// Converts the value of a specified instance of System.Half to its equivalent binary representation.
     /// </summary>
     /// <param name="value">A System.Half value.</param>
-    /// <returns>A 16-bit unsigned integer that contain the binary representation of value.</returns>        
+    /// <returns>A 16-bit unsigned integer that contain the binary representation of value.</returns>
     public static ushort GetBits(Half value) =>
         value.value;
 
@@ -598,7 +598,7 @@ public struct Half : IComparable, IFormattable, IConvertible, IComparable<Half>,
     /// </summary>
     /// <param name="value">A number in the range System.Half.MinValue ≤ value ≤ System.Half.MaxValue.</param>
     /// <returns>A half-precision floating-point number, x, such that 0 ≤ x ≤System.Half.MaxValue.</returns>
-    public static Half Abs(Half value) => 
+    public static Half Abs(Half value) =>
         HalfHelper.Abs(value);
 
     /// <summary>
@@ -610,7 +610,7 @@ public struct Half : IComparable, IFormattable, IConvertible, IComparable<Half>,
     /// Parameter value1 or value2, whichever is larger. If value1, or value2, or both val1
     /// and value2 are equal to System.Half.NaN, System.Half.NaN is returned.
     /// </returns>
-    public static Half Max(Half value1, Half value2) => 
+    public static Half Max(Half value1, Half value2) =>
         (value1 < value2) ? value2 : value1;
 
     /// <summary>
@@ -665,11 +665,11 @@ public struct Half : IComparable, IFormattable, IConvertible, IComparable<Half>,
     /// <exception cref="System.ArgumentNullException">value is null.</exception>
     /// <exception cref="System.FormatException">value is not in the correct format.</exception>
     /// <exception cref="System.OverflowException">value represents a number less than System.Half.MinValue or greater than System.Half.MaxValue.</exception>
-    public static Half Parse(string value) => 
+    public static Half Parse(string value) =>
         (Half)float.Parse(value, CultureInfo.InvariantCulture);
-        
+
     /// <summary>
-    /// Converts the string representation of a number to its System.Half equivalent 
+    /// Converts the string representation of a number to its System.Half equivalent
     /// using the specified culture-specific format information.
     /// </summary>
     /// <param name="value">The string representation of the number to convert.</param>
@@ -678,7 +678,7 @@ public struct Half : IComparable, IFormattable, IConvertible, IComparable<Half>,
     /// <exception cref="System.ArgumentNullException">value is null.</exception>
     /// <exception cref="System.FormatException">value is not in the correct format.</exception>
     /// <exception cref="System.OverflowException">value represents a number less than System.Half.MinValue or greater than System.Half.MaxValue.</exception>
-    public static Half Parse(string value, IFormatProvider provider) => 
+    public static Half Parse(string value, IFormatProvider provider) =>
         (Half)float.Parse(value, provider);
 
     /// <summary>
@@ -698,17 +698,17 @@ public struct Half : IComparable, IFormattable, IConvertible, IComparable<Half>,
     /// </exception>
     /// <exception cref="System.FormatException">value is not in the correct format.</exception>
     /// <exception cref="System.OverflowException">value represents a number less than System.Half.MinValue or greater than System.Half.MaxValue.</exception>
-    public static Half Parse(string value, NumberStyles style) => 
+    public static Half Parse(string value, NumberStyles style) =>
         (Half)float.Parse(value, style, CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// Converts the string representation of a number to its System.Half equivalent 
+    /// Converts the string representation of a number to its System.Half equivalent
     /// using the specified style and culture-specific format.
     /// </summary>
     /// <param name="value">The string representation of the number to convert.</param>
     /// <param name="style">
     /// A bitwise combination of System.Globalization.NumberStyles values that indicates
-    /// the style elements that can be present in value. A typical value to specify is 
+    /// the style elements that can be present in value. A typical value to specify is
     /// System.Globalization.NumberStyles.Number.
     /// </param>
     /// <param name="provider">An System.IFormatProvider object that supplies culture-specific information about the format of value.</param>
@@ -720,7 +720,7 @@ public struct Half : IComparable, IFormattable, IConvertible, IComparable<Half>,
     /// </exception>
     /// <exception cref="System.FormatException">value is not in the correct format.</exception>
     /// <exception cref="System.OverflowException">value represents a number less than System.Half.MinValue or greater than System.Half.MaxValue.</exception>
-    public static Half Parse(string value, NumberStyles style, IFormatProvider provider) => 
+    public static Half Parse(string value, NumberStyles style, IFormatProvider provider) =>
         (Half)float.Parse(value, style, provider);
 
     /// <summary>
@@ -769,7 +769,7 @@ public struct Half : IComparable, IFormattable, IConvertible, IComparable<Half>,
     /// </param>
     /// <returns>true if s was converted successfully; otherwise, false.</returns>
     /// <exception cref="System.ArgumentException">
-    /// style is not a System.Globalization.NumberStyles value. -or- style 
+    /// style is not a System.Globalization.NumberStyles value. -or- style
     /// is the System.Globalization.NumberStyles.AllowHexSpecifier value.
     /// </exception>
     public static bool TryParse(string value, NumberStyles style, IFormatProvider provider, out Half result)
@@ -793,7 +793,7 @@ public struct Half : IComparable, IFormattable, IConvertible, IComparable<Half>,
     /// Converts the numeric value of this instance to its equivalent string representation.
     /// </summary>
     /// <returns>A string that represents the value of this instance.</returns>
-    public override string ToString() => 
+    public override string ToString() =>
         ((float)this).ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
@@ -802,7 +802,7 @@ public struct Half : IComparable, IFormattable, IConvertible, IComparable<Half>,
     /// </summary>
     /// <param name="formatProvider">An System.IFormatProvider that supplies culture-specific formatting information.</param>
     /// <returns>The string representation of the value of this instance as specified by provider.</returns>
-    public string ToString(IFormatProvider formatProvider) => 
+    public string ToString(IFormatProvider formatProvider) =>
         ((float)this).ToString(formatProvider);
 
     /// <summary>
@@ -810,18 +810,18 @@ public struct Half : IComparable, IFormattable, IConvertible, IComparable<Half>,
     /// </summary>
     /// <param name="format">A numeric format string.</param>
     /// <returns>The string representation of the value of this instance as specified by format.</returns>
-    public string ToString(string format) => 
+    public string ToString(string format) =>
         ((float)this).ToString(format, CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// Converts the numeric value of this instance to its equivalent string representation 
+    /// Converts the numeric value of this instance to its equivalent string representation
     /// using the specified format and culture-specific format information.
     /// </summary>
     /// <param name="format">A numeric format string.</param>
     /// <param name="formatProvider">An System.IFormatProvider that supplies culture-specific formatting information.</param>
     /// <returns>The string representation of the value of this instance as specified by format and provider.</returns>
     /// <exception cref="System.FormatException">format is invalid.</exception>
-    public string ToString(string format, IFormatProvider formatProvider) => 
+    public string ToString(string format, IFormatProvider formatProvider) =>
         ((float)this).ToString(format, formatProvider);
 
     #endregion

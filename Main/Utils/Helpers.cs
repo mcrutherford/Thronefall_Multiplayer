@@ -9,11 +9,11 @@ public static class Helpers
     // Real position dead-band (squared) for "did this move enough to resend?" checks. 0.0025 = 5cm.
     // (EpsilonSqr above is ~0 and must NOT be used for position change detection — it never suppresses a send.)
     public const float PositionEpsilonSqr = 0.0025f;
-    
+
     private const float SpawnRadiusIncrement = 5.0f;
     private const int SpawnAngleIncrement = 60;
     private const int SpawnAngleEvenOffset = 30;
-    
+
     public static Vector3 GetSpawnLocation(Vector3 position, int playerId)
     {
         if (playerId == -1)
@@ -40,7 +40,7 @@ public static class Helpers
         offset = Quaternion.AngleAxis(currentAngle + (useOffset ? SpawnAngleEvenOffset : 0), Vector3.up) * offset;
         return position + offset;
     }
-    
+
     public static string GetPath(Transform tr)
     {
         Transform parent = tr.parent;
@@ -68,7 +68,7 @@ public static class Helpers
 
         return closest;
     }
-    
+
     /// <summary>
     /// Will instantiate an object disabled preventing it from calling Awake/OnEnable.
     /// </summary>
@@ -78,7 +78,7 @@ public static class Helpers
         {
             return Object.Instantiate(original, parent, worldPositionStays);
         }
-        
+
         var (coreObject, coreObjectTransform) = CreateDisabledCoreObject(parent);
         var instance = Object.Instantiate(original, coreObjectTransform, worldPositionStays);
         SetActiveState(instance, false);
@@ -86,7 +86,7 @@ public static class Helpers
         Object.Destroy(coreObject);
         return instance;
     }
-    
+
     /// <summary>
     /// Will instantiate an object disabled preventing it from calling Awake/OnEnable.
     /// </summary>
@@ -96,7 +96,7 @@ public static class Helpers
         {
             return Object.Instantiate(original, position, rotation, parent);
         }
-        
+
         (GameObject coreObject, Transform coreObjectTransform) = CreateDisabledCoreObject(parent);
         T instance = Object.Instantiate(original, position, rotation, coreObjectTransform);
         SetActiveState(instance, false);
@@ -104,7 +104,7 @@ public static class Helpers
         Object.Destroy(coreObject);
         return instance;
     }
-    
+
     private static (GameObject coreObject, Transform coreObjectTransform) CreateDisabledCoreObject(Transform parent = null)
     {
         GameObject coreObject = new GameObject(string.Empty);

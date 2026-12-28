@@ -1,4 +1,4 @@
-﻿using ThronefallMP.Components;
+using ThronefallMP.Components;
 using ThronefallMP.Utils;
 using UnityEngine;
 

@@ -4,9 +4,7 @@ using System.Linq;
 using HarmonyLib;
 using Pathfinding;
 using ThronefallMP.Components;
-using ThronefallMP.Network.Packets.Game;
 using ThronefallMP.Network.Packets.PlayerCommand;
-using ThronefallMP.Utils;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
@@ -50,14 +48,14 @@ public static class CommandUnitsPatch
         {
             return;
         }
-        
+
         var units = Traverse.Create(self).Field<List<PathfindMovementPlayerunit>>("playerUnitsCommanding");
         var data = self.GetComponent<PlayerNetworkData>();
         if (data == null)
         {
             return;
         }
-        
+
         if (SceneTransitionManagerPatch.InLevelSelect)
         {
             self.commandingIndicator.SetActive(false);
@@ -81,7 +79,7 @@ public static class CommandUnitsPatch
         {
             HandleNotCommanding(self, data);
         }
-        
+
         for (var i = units.Value.Count - 1; i >= 0; i--)
         {
             var unit = units.Value[i];
@@ -94,7 +92,7 @@ public static class CommandUnitsPatch
                 self.OnUnitRemove(unit);
             }
         }
-        
+
         self.commandingIndicator.SetActive(units.Value.Count > 0 && !data.SharedData.CommandUnitsButton);
         if (!data.SharedData.CommandUnitsButton && self.rangeIndicator.Active)
         {
@@ -308,7 +306,7 @@ public static class CommandUnitsPatch
         {
             return;
         }
-        
+
         var commanding = Traverse.Create(self).Field<List<PathfindMovementPlayerunit>>("playerUnitsCommanding").Value;
         commanding.RemoveAll(unit => unit == null);
         if (commanding.Count == 0)
@@ -323,7 +321,7 @@ public static class CommandUnitsPatch
         var unitBuffer = Traverse.Create(self).Field<List<PathfindMovementPlayerunit>>("playerUnitsCommandingBuffer");
         unitBuffer.Value.Clear();
         unitBuffer.Value.AddRange(units);
-        
+
         var id = self.GetComponent<Identifier>();
         var packet = new CommandPlacePacket { Player = id.Id };
         foreach (var unit in units)
@@ -334,19 +332,20 @@ public static class CommandUnitsPatch
                 Home = unit.HomePosition
             });
         }
-        
+
         Plugin.Instance.Network.Send(packet, true);
     }
 
     // As in the game: a circle around the player, then away from each other until nobody stands too close.
     private static void SpreadOut(CommandUnits self, List<PathfindMovementPlayerunit> units)
     {
+#pragma warning disable CS0618 // The game itself still uses these.
         var astarPath = Traverse.Create(self).Field<AstarPath>("astarPath").Value;
         var groundConstraint = Traverse.Create(self).Field<NNConstraint>("nearestConstraint").Value;
         var airConstraint = Traverse.Create(self).Field<NNConstraint>("nearestConstraintAir").Value;
         for (var i = 0; i < units.Count; i++)
         {
-            var vector = 
+            var vector =
                 Quaternion.AngleAxis(360f * i / units.Count, Vector3.up) *
                 Vector3.right * self.unitDistanceMoveStep;
             var randomVector = new Vector3(Random.value - 0.5f, 0f, Random.value - 0.5f);
@@ -355,7 +354,7 @@ public static class CommandUnitsPatch
                 units[i].Flying ? airConstraint : groundConstraint
             ).position;
         }
-        
+
         for (var j = 0; j < self.maxPositioningRepeats; j++)
         {
             var flag = false;
@@ -377,12 +376,13 @@ public static class CommandUnitsPatch
                     flag = true;
                 }
             }
-            
+
             if (!flag)
             {
                 break;
             }
         }
+#pragma warning restore CS0618
     }
 
     private static void MakeUnitsInBufferHoldPosition(On.CommandUnits.orig_MakeUnitsInBufferHoldPosition orig, CommandUnits self)
@@ -397,7 +397,7 @@ public static class CommandUnitsPatch
         {
             return;
         }
-        
+
         var packet = new CommandHoldPositionPacket();
         packet.Player = data.id;
         var unitBuffer = Traverse.Create(self).Field<List<PathfindMovementPlayerunit>>("playerUnitsCommandingBuffer");
@@ -411,7 +411,7 @@ public static class CommandUnitsPatch
                 }
             );
         }
-        
+
         Plugin.Instance.Network.Send(packet, true);
     }
 
@@ -436,7 +436,7 @@ public static class CommandUnitsPatch
         audio.PlaySoundAsOneShot(sound(Traverse.Create(self).Field<AudioSet>("audioSet").Value), volume, pitch, audio.mgSFX, priority);
     }
 
-    public static void PlaceUnit(CommandUnits self, PathfindMovementPlayerunit unit, Vector3 home)
+    public static void PlaceUnit(PathfindMovementPlayerunit unit, Vector3 home)
     {
         // Scripts that clear a platform or lift hand the units to the host's player, also when somebody else commands
         // them. OnUnitRemove undoes the bonuses of being commanded, so it has to run once for each list the unit is in.
@@ -480,7 +480,7 @@ public static class CommandUnitsPatch
         {
             return;
         }
-        
+
         PlaySound(self, set => set.AddedUnitToCommanding, 0.55f, 0.7f + units.Value.Count * 0.025f, 50);
         units.Value.Add(unit);
         unit.FollowPlayer(true);
@@ -509,7 +509,7 @@ public static class CommandUnitsPatch
              unit.movementSpeed *= self.commanderUnitMoveSpeedMulti;
              return;
         }
-        
+
         foreach (var autoAttack in unit.GetComponents<AutoAttack>())
         {
             autoAttack.enabled = false;

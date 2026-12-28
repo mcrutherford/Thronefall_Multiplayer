@@ -1,10 +1,8 @@
 using System.Collections.Generic;
 using HarmonyLib;
 using MPUIKIT;
-using Steamworks;
 using ThronefallMP.Components;
 using ThronefallMP.Network;
-using ThronefallMP.Network.Sync;
 using ThronefallMP.Patches;
 using ThronefallMP.UI.Controls;
 using TMPro;
@@ -37,7 +35,7 @@ public class WeaponDialog : BaseUI
     private TextMeshProUGUI _weaponName;
     private readonly Dictionary<Equipment, Selectable> _icons = new();
     private Equipment _selectedEquipment;
-    
+
     public override void ConstructPanelContent()
     {
         _background = UIHelper.CreateUIObject("background", PanelRoot);
@@ -49,7 +47,7 @@ public class WeaponDialog : BaseUI
             rectTransform.anchorMin = new Vector2(0, 0);
             rectTransform.anchorMax = new Vector2(1, 1);
         }
-        
+
         var panelBorders = UIHelper.CreateUIObject("panel", PanelRoot);
         {
             var image = panelBorders.AddComponent<Image>();
@@ -68,13 +66,12 @@ public class WeaponDialog : BaseUI
                 5,
                 TextAnchor.MiddleLeft
             );
-            // TODO: Change this to fit content automatically.
             var rectTransform = panelBorders.GetComponent<RectTransform>();
             // Nine weapons side by side, at the Steam Deck's UI scale of 0.8 too.
             rectTransform.anchorMin = new Vector2(0.24f, 0.32f);
             rectTransform.anchorMax = new Vector2(0.76f, 0.64f);
         }
-        
+
         var panel = UIHelper.CreateUIObject("panel", panelBorders);
         {
             var image = panel.AddComponent<Image>();
@@ -118,7 +115,7 @@ public class WeaponDialog : BaseUI
             rectTransform.anchorMin = new Vector2(0.0f, 0.7f);
             rectTransform.anchorMax = new Vector2(1.0f, 0.9f);
         }
-        
+
         _title = UIHelper.CreateText(titleContainer, "title", "Weapon Selection");
         _title.fontSize = 36;
         _title.alignment = TextAlignmentOptions.Center;
@@ -183,7 +180,7 @@ public class WeaponDialog : BaseUI
             rectTransform.anchorMin = new Vector2(0.0f, 0.06f);
             rectTransform.anchorMax = new Vector2(1.0f, 0.24f);
         }
-        
+
         _button = UIHelper.CreateButton(buttons, "button", "Confirm");
         UIHelper.SetLayoutElement(_button.gameObject, minHeight: 48);
         _button.FitText(140);
@@ -244,7 +241,7 @@ public class WeaponDialog : BaseUI
         var selected = new Color(0.106f, 0.322f, 0.584f, 1);
         var outlineNormal = new Color(0.784f, 0.651f, 0.455f, 1);
         var outlineSelected = new Color(1, 0.906f, 0.769f, 1);
-        
+
         var frame = UIHelper.CreateUIObject($"weapon_{equipment}", parent);
         var icon = UIHelper.CreateUIObject($"weapon_{equipment}", frame);
 
@@ -264,7 +261,7 @@ public class WeaponDialog : BaseUI
             image.fillAmount = 1;
             image.CircleFitToRect = true;
             image.Shape = DrawShape.Circle;
-            
+
             var button = frame.AddComponent<Button>();
             button.image = image;
             button.colors = new ColorBlock()
@@ -277,7 +274,7 @@ public class WeaponDialog : BaseUI
                 colorMultiplier = 1,
                 fadeDuration = 0
             };
-            
+
             frame.AddComponent<EventTrigger>();
             UIHelper.AddEvent(frame, EventTriggerType.PointerClick, (_) =>
             {
@@ -322,7 +319,7 @@ public class WeaponDialog : BaseUI
                 }
             }
         }
-        
+
         {
             var rectTransform = icon.GetComponent<RectTransform>();
             rectTransform.pivot = new Vector2(0.5f, 0.5f);
@@ -332,7 +329,7 @@ public class WeaponDialog : BaseUI
             image.sprite = Traverse.Create(Equip.Convert(equipment)).Field<Sprite>("icon").Value;
             image.color = outlineNormal;
         }
-        
+
         OnWeaponChanged += () =>
         {
             var iconImage = icon.GetComponent<Image>();

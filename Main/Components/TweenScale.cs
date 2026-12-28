@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace ThronefallMP.Components;
 
@@ -18,7 +18,7 @@ public class TweenScale : MonoBehaviour
         {
             return;
         }
-        
+
         _timer += Time.unscaledDeltaTime;
         if (_timer >= _actualDuration)
         {
@@ -26,13 +26,13 @@ public class TweenScale : MonoBehaviour
             transform.localScale = _end;
             return;
         }
-        
+
         var weight = Mathf.Min(_timer / _duration, 1 + _bounce * 2);
         if (weight > 1 + _bounce)
         {
             weight = 2 + 2 * _bounce - weight;
         }
-        
+
         transform.localScale = Vector3.LerpUnclamped(_start, _end, weight);
     }
 

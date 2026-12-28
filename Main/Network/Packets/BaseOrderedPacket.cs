@@ -1,4 +1,4 @@
-﻿using Steamworks;
+using Steamworks;
 
 namespace ThronefallMP.Network.Packets;
 
@@ -16,7 +16,7 @@ public abstract class BaseOrderedPacket : BasePacket
     {
         return (_sentByPlayer, _count);
     }
-    
+
     public override void Send(Buffer writer)
     {
         writer.Write(_count);

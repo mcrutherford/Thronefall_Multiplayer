@@ -1,4 +1,4 @@
-﻿using ThronefallMP.Network;
+using ThronefallMP.Network;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -28,7 +28,7 @@ public class LobbyItem : MonoBehaviour, IPointerClickHandler, IPointerEnterHandl
             UpdateColor();
         }
     }
-    
+
     public void OnPointerClick(PointerEventData eventData)
     {
         OnClick?.Invoke();

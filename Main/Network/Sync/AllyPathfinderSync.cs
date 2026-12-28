@@ -1,5 +1,4 @@
-﻿using System.Collections.Generic;
-using System.Linq;
+using System.Collections.Generic;
 using HarmonyLib;
 using Steamworks;
 using ThronefallMP.Components;
@@ -96,7 +95,7 @@ public class AllyPathfinderSync : BaseTargetSync
             Plugin.Log.LogInfoFiltered("PathfindingAllySync", $"Ally {sync.Ally} not found, discarding");
             return;
         }
-        
+
         var pathfinder = ally.GetComponent<PathfindMovementPlayerunit>();
         if (pathfinder == null)
         {
@@ -113,7 +112,7 @@ public class AllyPathfinderSync : BaseTargetSync
         // A target that already died here (the packet was sent before the kill arrived) counts as none.
         var target = sync.FollowingPlayer ? null : sync.TargetObject.Get();
         var targetTag = target != null ? target.GetComponent<TaggedObject>() : null;
-        
+
         pathfinder.HomePosition = sync.HomePosition;
         if (pathfinder.HoldPosition != sync.HoldPosition && PlayerUpgradeManager.instance != null)
         {

@@ -1,8 +1,6 @@
-using System.Collections;
 using System.Collections.Generic;
 using HarmonyLib;
 using ThronefallMP.Components;
-using ThronefallMP.Network;
 using ThronefallMP.Network.Packets.PlayerCommand;
 using UnityEngine;
 
@@ -16,9 +14,9 @@ public static class BuildSlotPatch
         public int EnergyCoreCost;
         public int CurrentLevel;
     }
-    
-    private static bool _disableNetworkHook; 
-    
+
+    private static bool _disableNetworkHook;
+
     public static void Apply()
     {
         On.BuildSlot.Start += Start;
@@ -83,7 +81,7 @@ public static class BuildSlotPatch
                     Choice = (byte)choiceIndex,
                     PlayerID = Plugin.Instance.PlayerManager.LocalId
                 };
-                
+
                 Plugin.Instance.Network.Send(packet, true);
             }
             else
@@ -103,7 +101,7 @@ public static class BuildSlotPatch
             original(self, choice);
         }
     }
-    
+
     public static BuildSlot FindSlot(ushort id)
     {
         var target = Identifier.GetGameObject(IdentifierType.BuildSlot, id);
@@ -168,7 +166,7 @@ public static class BuildSlotPatch
             Plugin.Log.LogInfo($"Building interactor for {id}:{level}:{choice} inactive");
             building.buildingInteractor = building.GetComponentInChildren<BuildingInteractor>(true);
         }
-        
+
         var upgrade = building.upgrades[level];
         var branch = upgrade.upgradeBranches[choice];
         if (playerId != Plugin.Instance.PlayerManager.LocalId)

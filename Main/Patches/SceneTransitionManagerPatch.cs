@@ -1,13 +1,8 @@
 using System.Collections;
 using System.Linq;
 using HarmonyLib;
-using Steamworks;
-using ThronefallMP.Components;
 using ThronefallMP.Network;
 using ThronefallMP.Network.Packets.Game;
-using ThronefallMP.Network.Sync;
-using TMPro;
-using UnityEngine;
 using UnityEngine.SceneManagement;
 
 namespace ThronefallMP.Patches;
@@ -16,9 +11,9 @@ public static class SceneTransitionManagerPatch
 {
     public static string CurrentScene;
     public static bool InLevelSelect;
-    
+
     private static bool _transitionHookEnabled = true;
-    
+
     public static void Apply()
     {
         On.SceneTransitionManager.TransitionToScene += TransitionToScene;
@@ -186,7 +181,7 @@ public static class SceneTransitionManagerPatch
             LevelLoadQueue.Apply();
         }
     }
-    
+
     private static void TransitionToScene(On.SceneTransitionManager.orig_TransitionToScene original, SceneTransitionManager self, string scene)
     {
         if (_transitionHookEnabled && scene != "_StartMenu" && Plugin.Instance.Network.Online)
@@ -199,7 +194,7 @@ public static class SceneTransitionManagerPatch
             RequestLevel(scene);
             return;
         }
-        
+
         CurrentScene = scene;
         InLevelSelect = DlcOwnership.IsLevelSelect(scene);
         Plugin.Log.LogInfo($"Transitioning '{scene}'");
@@ -249,7 +244,7 @@ public static class SceneTransitionManagerPatch
             OverwriteSave = MatchSaveLoadHandler.OverwriteCurrentSave,
             PickWeapons = grid != null && grid.inMatch
         };
-        
+
         foreach (var item in PerkManager.instance.CurrentlyEquipped)
         {
             packet.Perks.Add(Equip.Convert(item.name));

@@ -1,7 +1,5 @@
-using System.Collections;
 using HarmonyLib;
 using I2.Loc;
-using Rewired.Integration.UnityUI;
 using ThronefallMP.UI.Dialogs;
 using ThronefallMP.UI.Panels;
 using ThronefallMP.Utils;
@@ -34,7 +32,7 @@ public static class UIManager
     private static bool _initialized;
     private static GameObject _canvas;
     private static GameObject _container;
-    
+
     public static RectTransform Root => _container != null ? (RectTransform)_container.transform : null;
 
     // The screen the player is operating: the one drawn on top, which is the last one in the hierarchy.
@@ -94,7 +92,7 @@ public static class UIManager
         {
             _canvas.AddComponent<StandaloneInputModule>();
         }
-        
+
         _container = new GameObject("Mod UI", typeof(RectTransform));
         var containerTransform = _container.GetComponent<RectTransform>();
         containerTransform.SetParent(_canvas.transform, false);
@@ -102,7 +100,7 @@ public static class UIManager
         containerTransform.anchorMax = new Vector2(1, 1);
         containerTransform.offsetMin = new Vector2(0, 0);
         containerTransform.offsetMax = new Vector2(0, 0);
-        
+
         TitleScreen = GameObject.Find("UI Canvas/Title Frame").gameObject;
         // v2.13 moved the buttons from "Menu Items" into a per-campaign carousel page.
         var menuItems = TitleScreen.transform.Find("Menu Items") ?? TitleScreen.transform.Find("Menu Root/Menu_0_Thronefall/Menu");
@@ -114,10 +112,10 @@ public static class UIManager
         HostPanel = BaseUI.Create<HostPanel>(_canvas, _container);
         ChatPanel = BaseUI.Create<ChatPanel>(_canvas, _container);
         GameStatusPanel = BaseUI.Create<GameStatusPanel>(_canvas, _container);
-        
+
         ChatPanel.Enabled = true;
         GameStatusPanel.Enabled = true;
-        
+
         var multiplayer = Helpers.InstantiateDisabled(settings.gameObject, settings.transform.parent);
         multiplayer.name = "Multiplayer";
         multiplayer.transform.SetSiblingIndex(1);
@@ -137,7 +135,7 @@ public static class UIManager
             LobbyListPanel.Open();
             TitleScreen.SetActive(false);
         });
- 
+
         button.rightNav = settings;
         if (SteamManager.Initialized)
         {
@@ -150,7 +148,7 @@ public static class UIManager
             button.cannotBeSelected = true;
             textMesh.color = NoninteractiveButtonTextColor;
         }
-        
+
         multiplayer.SetActive(true);
 
         // Show the mod version on the main menu so players can verify both machines are on the same
@@ -215,7 +213,7 @@ public static class UIManager
         {
             dialog.OnClick += onClick;
         }
-        
+
         dialog.Enabled = true;
         return dialog;
     }

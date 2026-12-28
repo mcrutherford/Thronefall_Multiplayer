@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using ThronefallMP.Utils;
@@ -21,7 +21,7 @@ public static class BuildingInteractorPatch
             UIFrameManager.instance.CloseActiveFrame();
             ChoiceManager.instance.CancelChoice();
         }
-        
+
         orig(self);
     }
 
@@ -35,7 +35,7 @@ public static class BuildingInteractorPatch
         {
             modifier.OnDawn();
         }
-        
+
         self.UpdateInteractionState();
     }
 

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Steamworks;
 using ThronefallMP.Components;
 using UnityEngine;
@@ -12,7 +12,7 @@ public class CommandHoldPositionPacket : BasePacket
         public IdentifierData Unit;
         public Vector3 Home;
     }
-    
+
     public const PacketId PacketID = PacketId.CommandHoldPosition;
 
     public ushort Player;

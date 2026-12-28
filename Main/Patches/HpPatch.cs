@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using ThronefallMP.Components;
 using ThronefallMP.Network.Packets.Game;
 
@@ -30,7 +30,7 @@ public static class HpPatch
             AllowHealthChangeOnClient = before;
         }
     }
-    
+
     private static bool TakeDamage(
         On.Hp.orig_TakeDamage original,
         Hp self,
@@ -45,7 +45,7 @@ public static class HpPatch
         {
             return original(self, amount, damageComingFrom, causedByPlayer, invokeFeedbackEvents);
         }
-        
+
         if (Plugin.Instance.Network.Server)
         {
             // Healing weapons deal negative damage; that is not a hit, and neither is one that a shield blocks, nor health
@@ -91,7 +91,7 @@ public static class HpPatch
             original(self, multiply);
             return;
         }
-        
+
         if (Plugin.Instance.Network.Server || AllowHealthChangeOnClient)
         {
             original(self, multiply);

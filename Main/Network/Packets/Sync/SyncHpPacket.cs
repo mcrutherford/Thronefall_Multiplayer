@@ -1,4 +1,4 @@
-﻿using ThronefallMP.Components;
+using ThronefallMP.Components;
 
 namespace ThronefallMP.Network.Packets.Sync;
 

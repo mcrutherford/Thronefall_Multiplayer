@@ -1,4 +1,4 @@
-﻿using ThronefallMP.Patches;
+using ThronefallMP.Patches;
 using ThronefallMP.UI.Controls;
 using TMPro;
 using UnityEngine;
@@ -22,7 +22,7 @@ public class MessageDialog : BaseUI
 
     // Whether B or Esc presses the only button. Not for a button that does more than close the dialog.
     public bool BackPressesButton { get; set; } = true;
-    
+
     public bool FadeScreen
     {
         get => _background.activeSelf;
@@ -73,7 +73,7 @@ public class MessageDialog : BaseUI
     private GameObject _background;
     private ButtonControl _button;
     private ButtonControl _secondButton;
-    
+
     public override void ConstructPanelContent()
     {
         _background = UIHelper.CreateUIObject("background", PanelRoot);
@@ -85,7 +85,7 @@ public class MessageDialog : BaseUI
             rectTransform.anchorMin = new Vector2(0, 0);
             rectTransform.anchorMax = new Vector2(1, 1);
         }
-        
+
         var panelBorders = UIHelper.CreateUIObject("panel", PanelRoot);
         {
             var image = panelBorders.AddComponent<Image>();
@@ -104,12 +104,11 @@ public class MessageDialog : BaseUI
                 5,
                 TextAnchor.MiddleLeft
             );
-            // TODO: Change this to fit content automatically.
             var rectTransform = panelBorders.GetComponent<RectTransform>();
             rectTransform.anchorMin = new Vector2(0.35f, 0.3f);
             rectTransform.anchorMax = new Vector2(0.65f, 0.7f);
         }
-        
+
         var panel = UIHelper.CreateUIObject("panel", panelBorders);
         {
             var image = panel.AddComponent<Image>();
@@ -153,11 +152,11 @@ public class MessageDialog : BaseUI
             rectTransform.anchorMin = new Vector2(0.0f, 0.7f);
             rectTransform.anchorMax = new Vector2(1.0f, 0.9f);
         }
-        
+
         _title = UIHelper.CreateText(titleContainer, "title", "Title");
         _title.fontSize = 36;
         _title.alignment = TextAlignmentOptions.Center;
-        
+
         _message = UIHelper.CreateText(panel, "message", "Message");
         _message.alignment = TextAlignmentOptions.Center;
 
@@ -181,7 +180,7 @@ public class MessageDialog : BaseUI
             rectTransform.anchorMin = new Vector2(0.0f, 0.1f);
             rectTransform.anchorMax = new Vector2(1.0f, 0.3f);
         }
-        
+
         _button = UIHelper.CreateButton(buttons, "button", "Close");
         UIHelper.SetLayoutElement(_button.gameObject, minHeight: 48);
         _button.FitText();
@@ -197,7 +196,7 @@ public class MessageDialog : BaseUI
         _secondButton.FitText();
         _secondButton.OnClick += Decline;
         _secondButton.gameObject.SetActive(false);
-        
+
         LayoutRebuilder.ForceRebuildLayoutImmediate(panelBorders.GetComponent<RectTransform>());
     }
 

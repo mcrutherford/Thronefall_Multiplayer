@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Steamworks;
 using ThronefallMP.Network;
 using ThronefallMP.UI.Controls;
@@ -12,7 +12,7 @@ public partial class LobbyListPanel : BaseUI
 {
     private Callback<LobbyDataUpdate_t> _lobbyUpdated;
     private readonly CallResult<LobbyMatchList_t> _onLobbyMatchListCallResult;
-    
+
     public override string Name => "Lobby List Panel";
     public override bool Interactive => true;
     public override Selectable DefaultSelection => Host.Button;
@@ -46,7 +46,7 @@ public partial class LobbyListPanel : BaseUI
         _lobbyUpdated = new Callback<LobbyDataUpdate_t>(OnLobbyDataUpdated);
         _onLobbyMatchListCallResult = CallResult<LobbyMatchList_t>.Create(OnLobbiesRefreshed);
     }
-    
+
     private void PlaySelectSound()
     {
         if (!_muteSound)
@@ -63,8 +63,7 @@ public partial class LobbyListPanel : BaseUI
         {
             return;
         }
-        
-        // TODO: Show loading sprite.
+
 
         if (_friendsOnly.Toggle.isOn)
         {
@@ -99,18 +98,18 @@ public partial class LobbyListPanel : BaseUI
                 Plugin.Log.LogInfo("Adding no password filter");
                 SteamMatchmaking.AddRequestLobbyListStringFilter("password", "yes", ELobbyComparison.k_ELobbyComparisonNotEqual);
             }
-            
+
             _onLobbyMatchListCallResult.Set(SteamMatchmaking.RequestLobbyList());
         }
     }
-    
+
     private void SelectLobby(LobbyItem item)
     {
         if (_currentlySelectedLobby != null)
         {
             _currentlySelectedLobby.Chosen = false;
         }
-            
+
         _currentlySelectedLobby = item;
         _currentlySelectedLobby.Chosen = true;
         _connect.SetInteractable(true);
@@ -122,15 +121,14 @@ public partial class LobbyListPanel : BaseUI
         {
             Destroy(lobby.gameObject);
         }
-        
+
         _lobbies.Clear();
         _idToLobbies.Clear();
-        // TODO: Try and keep this one on refresh.
         _currentlySelectedLobby = null;
-        
+
         _connect.SetInteractable(false);
     }
-    
+
     private static void RequestPartnerLobbies()
     {
         foreach (var lobby in Plugin.Instance.Partners.KnownLobbies)
@@ -262,7 +260,7 @@ public partial class LobbyListPanel : BaseUI
         {
             DirectConnect();
         }
-        
+
         _timer += Time.deltaTime;
         if (_timer < UpdateCooldown)
         {
@@ -289,11 +287,11 @@ public partial class LobbyListPanel : BaseUI
 
         if (ioFailure)
         {
-            var reason = SteamUtils.GetAPICallFailureReason(_onLobbyMatchListCallResult.Handle);
-            // TODO: Show error dialog.
+            Plugin.Log.LogWarning(
+                $"Steam did not return the lobbies: {SteamUtils.GetAPICallFailureReason(_onLobbyMatchListCallResult.Handle)}");
             return;
         }
-        
+
         Plugin.Log.LogInfo($"Populating Lobby list {list.m_nLobbiesMatching}");
         for (var i = 0; i < list.m_nLobbiesMatching; ++i)
         {
@@ -302,7 +300,7 @@ public partial class LobbyListPanel : BaseUI
             {
                 continue;
             }
-            
+
             Plugin.Log.LogInfo($"Lobby {lobby.m_SteamID} password {SteamMatchmaking.GetLobbyData(lobby, "password")}");
             AddLobbyEntry(new Lobby()
             {
@@ -337,7 +335,7 @@ public partial class LobbyListPanel : BaseUI
             {
                 return;
             }
-            
+
             AddLobbyEntry(new Lobby()
             {
                 Id = id,
@@ -355,7 +353,7 @@ public partial class LobbyListPanel : BaseUI
                 _currentlySelectedLobby = null;
                 _connect.SetInteractable(false);
             }
-            
+
             Destroy(lobby.gameObject);
             _lobbies.Remove(lobby);
             _idToLobbies.Remove(lobby.LobbyInfo.Id);

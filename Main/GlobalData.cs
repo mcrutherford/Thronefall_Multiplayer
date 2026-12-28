@@ -18,7 +18,7 @@ public static class GlobalData
         LocalBalanceDelta = 0;
         LocalEnergyCoreDelta = 0;
     }
-    
+
     // What this machine's player has spent and the host has not confirmed yet.
     public static int LocalBalanceDelta;
     public static int Balance
@@ -36,7 +36,7 @@ public static class GlobalData
             }
         }
     }
-    
+
     public static int NetWorth => Internal.NetWorth;
 
     // Craaghelm's second currency, pooled like gold: the server owns the value, clients add a local delta until

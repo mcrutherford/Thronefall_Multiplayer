@@ -1,4 +1,4 @@
-﻿using Steamworks;
+using Steamworks;
 using UnityEngine;
 
 namespace ThronefallMP.Network.Packets.Game;
@@ -6,7 +6,7 @@ namespace ThronefallMP.Network.Packets.Game;
 public class EnemySpawnPacket : BasePacket
 {
     public const PacketId PacketID = PacketId.EnemySpawn;
-    
+
     public byte Wave;
     public byte Spawn;
     public ushort Id;

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using HarmonyLib;
 using Rewired;
 using ThronefallMP.UI;
@@ -59,17 +59,17 @@ public class PlayerNetworkData : MonoBehaviour
                 && SmartCommandButton == b.SmartCommandButton;
         }
     }
-    
+
     public const float NightFillSteps = 20f;
 
     public ushort id;
     public Network.PlayerManager.Player Player;
-    
+
     public bool IsLocal => Plugin.Instance.PlayerManager.LocalId == id;
 
     // Shared variables
     public Shared SharedData = new();
-    
+
     // Local variables
     public bool PlayerScepterInteractLast { get; set; }
     // When another player's ability was last used here.

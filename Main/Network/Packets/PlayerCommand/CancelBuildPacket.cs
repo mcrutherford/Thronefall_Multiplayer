@@ -1,11 +1,11 @@
-﻿using Steamworks;
+using Steamworks;
 
 namespace ThronefallMP.Network.Packets.PlayerCommand;
 
 public class CancelBuildPacket : BasePacket
 {
     public const PacketId PacketID = PacketId.CancelBuild;
-    
+
     public ushort BuildingId;
 
     public override PacketId TypeID => PacketID;

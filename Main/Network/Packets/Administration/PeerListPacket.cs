@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Steamworks;
 using UnityEngine;
 
@@ -13,7 +13,7 @@ public class PeerListPacket : BasePacket
         public byte SpawnId;
         public Vector3 Position;
     }
-    
+
     public const PacketId PacketID = PacketId.PeerSync;
 
     public override PacketId TypeID => PacketID;
@@ -26,7 +26,7 @@ public class PeerListPacket : BasePacket
     public List<PlayerData> Players = new();
     // Whose progress and runs the session uses; can include players who have left. Empty when the host uses its own.
     public List<CSteamID> Group = new();
-    
+
     public override void Send(Buffer writer)
     {
         writer.Write(Players.Count);

@@ -1,15 +1,9 @@
-using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.InteropServices;
 using JetBrains.Annotations;
 using Steamworks;
-using ThronefallMP.Network.Packets;
 using ThronefallMP.Network.Packets.Administration;
-using ThronefallMP.Network.Packets.Game;
-using ThronefallMP.Network.Packets.PlayerCommand;
-using ThronefallMP.Network.Packets.Sync;
 using ThronefallMP.Network.Sync;
 using ThronefallMP.Patches;
 using ThronefallMP.UI;
@@ -25,14 +19,14 @@ public partial class Network : MonoBehaviour
 
     public IEnumerable<CSteamID> Peers => _peers;
     public event OwnerChangedHandler OnOwnerChanged;
-    
+
     [UsedImplicitly] private Callback<LobbyChatUpdate_t> _lobbyChatUpdate;
     [UsedImplicitly] private Callback<GameLobbyJoinRequested_t> _lobbyJoinRequested;
     [UsedImplicitly] private Callback<LobbyChatMsg_t> _lobbyChatMessage;
-    
+
     [UsedImplicitly] private Callback<SteamNetworkingMessagesSessionRequest_t> _sessionRequestCallback;
     [UsedImplicitly] private Callback<SteamNetworkingMessagesSessionFailed_t> _sessionFailed;
-    
+
     private CallResult<LobbyEnter_t> _lobbyEnterResult;
     // The lobby Steam was asked to join and has not answered for yet.
     private CSteamID _joining = CSteamID.Nil;
@@ -83,7 +77,7 @@ public partial class Network : MonoBehaviour
 
         var username = SteamFriends.GetFriendPersonaName(id);
         HandleMessage("Server", $"{username} joined");
-        
+
         var groupChanged = PartnerProgress.UseForSession(_peers.Where(p => p != SteamUser.GetSteamID()));
         var packet = new PeerListPacket();
         packet.Group.AddRange(PartnerProgress.Members);
@@ -100,7 +94,7 @@ public partial class Network : MonoBehaviour
                 Position = position
             });
         }
-        
+
         Plugin.Log.LogInfoFiltered("Network", $"Sending peer sync");
         Send(packet);
 
@@ -149,12 +143,12 @@ public partial class Network : MonoBehaviour
             Plugin.Log.LogInfoFiltered("Network", $"Player {id.m_SteamID} kicked with reason {reason}");
             Plugin.Instance.PlayerManager.Remove(player.Id);
         }
-        
+
         _peers.Remove(id);
         _pendingPeers.Remove(id);
         SendSingle(new DisconnectPacket { DisconnectReason = reason }, id);
     }
-    
+
     private void OnSessionFailed(SteamNetworkingMessagesSessionFailed_t failed)
     {
         var id = failed.m_info.m_identityRemote.GetSteamID();
@@ -194,7 +188,6 @@ public partial class Network : MonoBehaviour
 
         if (!Server)
         {
-            // TODO: Show an error
             Online = _peers.Count != 0;
             Server = true;
         }
@@ -237,7 +230,7 @@ public partial class Network : MonoBehaviour
             UIManager.LobbyListPanel.CloseConnectingDialog();
             AwaitingApproval = false;
         }
-        
+
         if (Lobby.IsValid())
         {
             Plugin.Log.LogInfoFiltered("Network", $"Leaving lobby {Lobby.m_SteamID}");
@@ -248,7 +241,7 @@ public partial class Network : MonoBehaviour
                 sid.SetSteamID(peer);
                 SteamNetworkingMessages.CloseSessionWithUser(ref sid);
             }
-            
+
             _peers.Clear();
             // Lobby.Clear() would only clear a copy: CSteamID is a struct.
             Lobby = CSteamID.Nil;
@@ -261,7 +254,7 @@ public partial class Network : MonoBehaviour
         SaveSync.ForgetHostSaves();
         _lastOrdered.Clear();
     }
-    
+
     // In the lobby, and waiting for the host to let us in.
     public bool AwaitingApproval { get; set; }
 
@@ -275,11 +268,11 @@ public partial class Network : MonoBehaviour
         CloseLobby();
         SceneTransitionManagerPatch.ForgetPending();
         PartnerProgress.Restore();
-        
+
         Plugin.Log.LogInfoFiltered("Network", "Switched to Local");
         Server = true;
         Online = false;
-        
+
         Plugin.Instance.PlayerManager.Clear();
         Plugin.Instance.PlayerManager.LocalId = Plugin.Instance.PlayerManager.GenerateID();
         var player = Plugin.Instance.PlayerManager.CreateOrGet(CSteamID.Nil, Plugin.Instance.PlayerManager.LocalId);
@@ -296,7 +289,7 @@ public partial class Network : MonoBehaviour
     public void Host(CSteamID lobby, string password)
     {
         CloseLobby();
-        
+
         Plugin.Log.LogInfoFiltered("Network", $"Switched to Host in lobby {lobby.m_SteamID} server {SteamUser.GetSteamID()}");
         _password = password;
         Lobby = lobby;
@@ -355,7 +348,7 @@ public partial class Network : MonoBehaviour
         DlcOwnership.Publish(lobby);
         Plugin.Instance.PlayerManager.Clear();
         Owner = SteamMatchmaking.GetLobbyOwner(lobby);
-        
+
         Plugin.Log.LogInfoFiltered("Network", $"Sending approval packet to server {Owner.m_SteamID}");
         AwaitingApproval = true;
         _peers.Add(Owner);
@@ -368,7 +361,7 @@ public partial class Network : MonoBehaviour
         {
             Password = password
         };
-            
+
         var host = Owner;
         var waited = 0f;
         while (AwaitingApproval)
@@ -401,7 +394,7 @@ public partial class Network : MonoBehaviour
             Local();
             return;
         }
-        
+
         if (!Server || !Online || !Lobby.IsValid())
         {
             return;
@@ -425,7 +418,7 @@ public partial class Network : MonoBehaviour
             SyncManager.OnConnected(id);
             return;
         }
-        
+
         if (!Server)
         {
             Plugin.Log.LogInfoFiltered("Network", $"Not a Server");

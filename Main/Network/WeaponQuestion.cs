@@ -27,7 +27,7 @@ public static class WeaponQuestion
             Answer(_answer);
             return;
         }
-        
+
         _dialog = UIManager.CreateWeaponDialog();
     }
 

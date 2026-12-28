@@ -1,16 +1,9 @@
-using System.Collections;
-using System.Collections.Generic;
 using System.Linq;
-using HarmonyLib;
 using Steamworks;
-using ThronefallMP.Components;
 using ThronefallMP.Network.Packets.Administration;
-using ThronefallMP.Network.Packets.Game;
-using ThronefallMP.Network.Packets.PlayerCommand;
 using ThronefallMP.Patches;
 using ThronefallMP.UI;
 using ThronefallMP.Utils;
-using UnityEngine;
 
 namespace ThronefallMP.Network.Handlers;
 
@@ -78,7 +71,7 @@ internal static class SessionHandlers
         {
             PartnerProgress.SwitchWhenPossible(others);
         }
-        
+
         Plugin.Log.LogInfoFiltered("PacketHandler", "Received player list");
         var steamId = SteamUser.GetSteamID();
         // Before any pawn is made: who is the local player decides what a pawn gets.
@@ -91,7 +84,7 @@ internal static class SessionHandlers
             {
                 continue;
             }
-            
+
             player.Controller.enabled = false;
             player.Object.transform.position = data.Position;
             player.Controller.enabled = true;
@@ -109,7 +102,7 @@ internal static class SessionHandlers
             DisconnectPacket.Reason.WrongVersion => "Different multiplayer mod version.",
             _ => "Unknown"
         };
-            
+
         UIManager.LobbyListPanel.CloseConnectingDialog();
         UIManager.CreateMessageDialog("Disconnected", message);
         if (!Plugin.Instance.Network.Server)

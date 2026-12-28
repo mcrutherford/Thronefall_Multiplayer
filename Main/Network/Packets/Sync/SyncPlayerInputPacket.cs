@@ -1,4 +1,4 @@
-﻿using Steamworks;
+using Steamworks;
 using ThronefallMP.Components;
 using UnityEngine;
 
@@ -7,14 +7,14 @@ namespace ThronefallMP.Network.Packets.Sync;
 public class SyncPlayerInputPacket : BasePacket
 {
     public const PacketId PacketID = PacketId.SyncPlayerInput;
-    
+
     public ushort PlayerID;
     public PlayerNetworkData.Shared Data = new();
-    
+
     public override PacketId TypeID => PacketID;
     public override Channel Channel => Channel.Player;
     public override int DeliveryMask => Constants.k_nSteamNetworkingSend_UnreliableNoNagle;
-    
+
     public override void Send(Buffer writer)
     {
         writer.Write(PlayerID);

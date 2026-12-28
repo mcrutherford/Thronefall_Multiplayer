@@ -1,6 +1,4 @@
-﻿using System;
 using System.Collections.Generic;
-using HarmonyLib;
 using Steamworks;
 using ThronefallMP.Components;
 using ThronefallMP.Network.Packets;
@@ -69,7 +67,7 @@ public class InputSync : BaseTargetSync
         {
             return;
         }
-        
+
         player.Shared.Set(sync.Data);
     }
 }

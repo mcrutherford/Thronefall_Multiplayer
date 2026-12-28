@@ -1,8 +1,7 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using MPUIKIT;
 using ThronefallMP.Network.Packets.Game;
 using UnityEngine;
-using UnityEngine.Networking;
 
 namespace ThronefallMP.Patches;
 
@@ -22,7 +21,7 @@ public static class NightCallPatch
         {
             return;
         }
-        
+
         var active = Traverse.Create(self).Field<bool>("active");
         var currentFill = Traverse.Create(self).Field<float>("currentFill");
         var background = Traverse.Create(self).Field<MPImage>("background");
@@ -33,7 +32,7 @@ public static class NightCallPatch
             // game 2024+ removed the SettingsManager.UseLargeInGameUI toggle; in-game UI scaling is now handled
             // globally via the canvas reference-resolution factor, so this element no longer scales itself.
             self.scaleParent.localScale = Vector3.one;
-            
+
             if (data.SharedData.CallNightButton && player.IsFreeToCallNight && !DayNightCycle.Instance.AutomatedDaytime)
             {
                 currentFill.Value += Time.deltaTime * (1f / self.nightCallTime);
@@ -57,7 +56,7 @@ public static class NightCallPatch
 
                 Plugin.Instance.Network.Send(packet, Plugin.Instance.Network.Server);
             }
-            
+
             if (currentFill.Value > 0f)
             {
                 self.nightCallCueText.gameObject.SetActive(true);
@@ -83,7 +82,7 @@ public static class NightCallPatch
             {
                 return;
             }
-            
+
             currentFill.Value -= Time.deltaTime * 2f;
             var color = defaultBackgroundColor.Value;
             color.a = Mathf.InverseLerp(0f, 0.4f, currentFill.Value);

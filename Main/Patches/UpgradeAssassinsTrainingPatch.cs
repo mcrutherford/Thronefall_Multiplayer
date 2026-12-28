@@ -1,4 +1,4 @@
-﻿namespace ThronefallMP.Patches;
+namespace ThronefallMP.Patches;
 
 public static class UpgradeAssassinsTrainingPatch
 {
@@ -17,7 +17,7 @@ public static class UpgradeAssassinsTrainingPatch
             {
                 continue;
             }
-            
+
             foreach (var manualAttack in player.Object.GetComponentsInChildren<ManualAttack>(true))
             {
                 if (manualAttack.autoAttack)

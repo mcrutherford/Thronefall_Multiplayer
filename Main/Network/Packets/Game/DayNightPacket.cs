@@ -1,5 +1,3 @@
-﻿using Steamworks;
-
 namespace ThronefallMP.Network.Packets.Game;
 
 public class DayNightPacket : BasePacket

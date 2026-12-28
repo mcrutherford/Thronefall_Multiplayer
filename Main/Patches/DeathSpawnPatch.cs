@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using HarmonyLib;
-using ThronefallMP.Components;
 using ThronefallMP.Network.Packets.Game;
 using UnityEngine;
 

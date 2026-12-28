@@ -11,7 +11,7 @@ public class CombinedPacket : BasePacket
 
     public PacketId InnerPacketType;
     public List<BasePacket> Packets = new();
-    
+
     public override void Send(Buffer writer)
     {
         writer.Write(InnerPacketType);
@@ -34,7 +34,7 @@ public class CombinedPacket : BasePacket
                 Plugin.Log.LogWarning($"Unable to parse Combined packet, could not create packet of type '{InnerPacketType}'");
                 return;
             }
-            
+
             packet.Receive(reader);
             Packets.Add(packet);
         }

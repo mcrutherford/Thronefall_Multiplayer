@@ -1,16 +1,7 @@
-using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
-using HarmonyLib;
 using Steamworks;
-using ThronefallMP.Components;
-using ThronefallMP.Network.Packets.Administration;
-using ThronefallMP.Network.Packets.Game;
 using ThronefallMP.Network.Packets.PlayerCommand;
 using ThronefallMP.Patches;
-using ThronefallMP.UI;
 using ThronefallMP.Utils;
-using UnityEngine;
 
 namespace ThronefallMP.Network.Handlers;
 
@@ -28,7 +19,7 @@ internal static class BuildHandlers
         {
             return;
         }
-        
+
         var buyer = Plugin.Instance.PlayerManager.Get(sender);
         if (buyer == null || !BuildSlotPatch.TryGetUpgradeInfo(packet.BuildingId, packet.Level, packet.Choice, out var info) ||
             GlobalData.Balance < info.Cost || GlobalData.EnergyCores < info.EnergyCoreCost || info.CurrentLevel > packet.Level)
@@ -80,7 +71,7 @@ internal static class BuildHandlers
         {
             Plugin.Log.LogInfoFiltered("PacketHandler", $"Building {packet.BuildingId}:{packet.Level}:{packet.Choice}");
         }
-        
+
         HpPatch.WithHealthChangesAllowed(() => BuildSlotPatch.HandleUpgrade(
             packet.PlayerID,
             packet.BuildingId,
@@ -98,11 +89,11 @@ internal static class BuildHandlers
         }
     }
 
-    public static void TogglePath(CSteamID sender, TogglePathPacket packet)
+    public static void TogglePath(TogglePathPacket packet)
     {
-        if (!LevelLoadQueue.Defer("a bridge", () => TogglePath(sender, packet)))
+        if (!LevelLoadQueue.Defer("a bridge", () => TogglePath(packet)))
         {
-            CutOpenPathPatch.Handle(sender, packet);
+            CutOpenPathPatch.Handle(packet);
         }
     }
 

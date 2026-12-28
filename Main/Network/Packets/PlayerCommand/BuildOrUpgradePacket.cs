@@ -1,4 +1,4 @@
-﻿using Steamworks;
+using Steamworks;
 
 namespace ThronefallMP.Network.Packets.PlayerCommand;
 

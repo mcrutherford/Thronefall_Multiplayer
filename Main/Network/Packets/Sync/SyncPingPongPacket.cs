@@ -1,4 +1,3 @@
-﻿using System.Collections.Generic;
 using Steamworks;
 using UnityEngine;
 
@@ -20,7 +19,7 @@ public class SyncPingPacket : BasePacket
             TimeMs = (uint)(Time.unscaledTime * 1000)
         };
     }
-    
+
     public override void Send(Buffer writer)
     {
         writer.Write(TimeMs);
@@ -48,7 +47,7 @@ public class SyncPongPacket : BasePacket
             TimeMs = ping.TimeMs
         };
     }
-    
+
     public override void Send(Buffer writer)
     {
         writer.Write(TimeMs);
@@ -79,7 +78,7 @@ public class SyncPingInfoPacket : BasePacket
             Ping = (uint)(Time.unscaledTime * 1000) - pong.TimeMs
         };
     }
-    
+
     public override void Send(Buffer writer)
     {
         writer.Write(Peer);

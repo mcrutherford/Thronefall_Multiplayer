@@ -1,4 +1,4 @@
-﻿using Steamworks;
+using Steamworks;
 using ThronefallMP.Network.Packets;
 using ThronefallMP.Network.Packets.Sync;
 

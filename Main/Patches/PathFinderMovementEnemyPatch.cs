@@ -1,7 +1,5 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using Pathfinding;
-using ThronefallMP.Components;
-using ThronefallMP.Network.Packets.Game;
 using UnityEngine;
 
 namespace ThronefallMP.Patches;
@@ -15,7 +13,6 @@ public static class PathFinderMovementEnemyPatch
         On.PathfindMovementEnemy.FindMoveToTarget += FindMoveToTarget;
     }
 
-    // TODO: FollowPathUpdate uses CalculateMovementDeltaTime which depends on these, maybe look into just noopint the OnComplete instead?
     private static void OriginalOnPathComplete(On.PathfindMovementEnemy.orig_OriginalOnPathComplete original, PathfindMovementEnemy self, Path p)
     {
         // We sync all path requests from the server.

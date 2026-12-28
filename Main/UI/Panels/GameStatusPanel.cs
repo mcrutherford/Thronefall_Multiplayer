@@ -1,4 +1,4 @@
-﻿using ThronefallMP.Patches;
+using ThronefallMP.Patches;
 using ThronefallMP.UI.Controls;
 using TMPro;
 using UnityEngine;
@@ -10,12 +10,12 @@ public class GameStatusPanel : BaseUI
 {
     private static readonly Color BackgroundColor = new(0.11f, 0.11f, 0.11f, 0.95f);
     private static readonly Color EntryColor = new(0.2f, 0.2f, 0.2f, 1f);
-    
+
     public override string Name => "Game Status Panel";
 
     private GameObject _playerList;
     private ButtonControl _copyInvite;
-    
+
     public override void ConstructPanelContent()
     {
         var container = UIHelper.CreateUIObject("container", PanelRoot);
@@ -37,7 +37,7 @@ public class GameStatusPanel : BaseUI
                 TextAnchor.UpperLeft
             );
         }
-        
+
         _playerList = UIHelper.CreateUIObject("background", container);
         {
             _playerList.AddComponent<Mask>();
@@ -80,12 +80,12 @@ public class GameStatusPanel : BaseUI
         playerName.alignment = TextAlignmentOptions.Left;
         playerName.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
         UIHelper.SetLayoutElement(playerName.gameObject, flexibleWidth: 1);
-        
+
         var ping = UIHelper.CreateText(playerEntry, "ping", "Ping", UIManager.DefaultFont);
         ping.alignment = TextAlignmentOptions.Center;
         ping.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
         UIHelper.SetLayoutElement(ping.gameObject, minWidth: 40);
-        
+
         LayoutRebuilder.ForceRebuildLayoutImmediate(_playerList.GetComponent<RectTransform>());
 
         foreach (var player in Plugin.Instance.PlayerManager.GetAllPlayers())
@@ -138,7 +138,7 @@ public class GameStatusPanel : BaseUI
             Plugin.Log.LogInfo($"List toggled {_playerList.activeSelf}");
         }
     }
-    
+
     public void CreatePlayerLine(Network.PlayerManager.Player player)
     {
         var playerEntry = UIHelper.CreateBox(_playerList, $"player_{player.Id}", EntryColor);
@@ -167,12 +167,12 @@ public class GameStatusPanel : BaseUI
             new Vector2(0.5f, 0.5f)
         );
         UIHelper.SetLayoutElement(isHost, minWidth: 24);
-        
+
         var playerName = UIHelper.CreateText(playerEntry, "name", "", UIManager.DefaultFont);
         playerName.alignment = TextAlignmentOptions.Left;
         playerName.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
         UIHelper.SetLayoutElement(playerName.gameObject, flexibleWidth: 1);
-        
+
         var ping = UIHelper.CreateText(playerEntry, "ping", "", UIManager.DefaultFont);
         ping.alignment = TextAlignmentOptions.Center;
         ping.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;

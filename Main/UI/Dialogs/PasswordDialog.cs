@@ -1,9 +1,7 @@
-﻿using System;
 using ThronefallMP.Patches;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using Object = UnityEngine.Object;
 
 namespace ThronefallMP.UI.Dialogs;
 
@@ -27,7 +25,7 @@ public class PasswordDialog : BaseUI
 
     private GameObject _background;
     private TMP_InputField _input;
-    
+
     public override void ConstructPanelContent()
     {
         _background = UIHelper.CreateUIObject("background", PanelRoot);
@@ -39,7 +37,7 @@ public class PasswordDialog : BaseUI
             rectTransform.anchorMin = new Vector2(0, 0);
             rectTransform.anchorMax = new Vector2(1, 1);
         }
-        
+
         var panelBorders = UIHelper.CreateUIObject("panel", PanelRoot);
         {
             var image = panelBorders.AddComponent<Image>();
@@ -62,7 +60,7 @@ public class PasswordDialog : BaseUI
             rectTransform.anchorMin = new Vector2(0.35f, 0.4f);
             rectTransform.anchorMax = new Vector2(0.65f, 0.6f);
         }
-        
+
         var panel = UIHelper.CreateUIObject("panel", panelBorders);
         {
             var image = panel.AddComponent<Image>();
@@ -86,7 +84,6 @@ public class PasswordDialog : BaseUI
             rectTransform.anchorMax = new Vector2(1.0f, 1.0f);
         }
 
-        
         var titleContainer = UIHelper.CreateUIObject("titleContainer", panel);
         {
             UIHelper.SetLayoutGroup<HorizontalLayoutGroup>(
@@ -107,7 +104,7 @@ public class PasswordDialog : BaseUI
             rectTransform.anchorMin = new Vector2(0.0f, 0.7f);
             rectTransform.anchorMax = new Vector2(1.0f, 0.9f);
         }
-        
+
         var title = UIHelper.CreateText(titleContainer, "title", "Password");
         title.fontSize = 36;
         title.alignment = TextAlignmentOptions.Center;
@@ -134,19 +131,19 @@ public class PasswordDialog : BaseUI
             rectTransform.anchorMin = new Vector2(0.0f, 0.1f);
             rectTransform.anchorMax = new Vector2(1.0f, 0.3f);
         }
-        
+
         var connect = UIHelper.CreateButton(buttons, "connect", "Connect");
         UIHelper.SetLayoutElement(connect.gameObject, minHeight: 48);
         connect.FitText(120);
         connect.OnClick += Accept;
         // Enter after typing the password.
         _input.onSubmit.AddListener(_ => Accept());
-        
+
         var cancel = UIHelper.CreateButton(buttons, "cancel", "Cancel");
         UIHelper.SetLayoutElement(cancel.gameObject, minHeight: 48);
         cancel.FitText(120);
         cancel.OnClick += OnBack;
-        
+
         LayoutRebuilder.ForceRebuildLayoutImmediate(panelBorders.GetComponent<RectTransform>());
     }
 

@@ -8,24 +8,24 @@ public static class SyncManager
 {
     private static readonly List<BaseSync> RegisteredSyncs = new();
     private static readonly List<BaseTargetSync> RegisteredTargetSyncs = new();
-    
+
     public static void RegisterSync(BaseSync sync)
     {
         RegisteredSyncs.Add(sync);
     }
-    
+
     public static void RegisterSync(BaseTargetSync sync)
     {
         RegisteredTargetSyncs.Add(sync);
     }
-    
+
     public static void UpdateSyncs()
     {
         foreach (var sync in RegisteredSyncs)
         {
             sync.Update();
         }
-        
+
         foreach (var sync in RegisteredTargetSyncs)
         {
             sync.Update();
@@ -38,7 +38,7 @@ public static class SyncManager
         {
             sync.Reset();
         }
-        
+
         foreach (var sync in RegisteredTargetSyncs)
         {
             sync.Reset();
@@ -51,7 +51,7 @@ public static class SyncManager
         {
             sync.OnConnected(id);
         }
-        
+
         foreach (var sync in RegisteredTargetSyncs)
         {
             sync.OnConnected(id);
@@ -66,22 +66,22 @@ public static class SyncManager
             {
                 continue;
             }
-            
+
             sync.Handle(sender, packet);
             return true;
         }
-        
+
         foreach (var sync in RegisteredTargetSyncs)
         {
             if (!sync.CanHandle(packet))
             {
                 continue;
             }
-            
+
             sync.Handle(sender, packet);
             return true;
         }
-        
+
         return false;
     }
 }

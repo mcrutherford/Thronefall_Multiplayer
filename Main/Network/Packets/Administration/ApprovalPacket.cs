@@ -1,4 +1,4 @@
-﻿using Steamworks;
+using Steamworks;
 
 namespace ThronefallMP.Network.Packets.Administration;
 
@@ -15,7 +15,7 @@ public class ApprovalPacket : BasePacket
     {
         return Plugin.Instance.Network.Server;
     }
-    
+
     public override void Send(Buffer writer)
     {
         writer.Write(Plugin.VersionString);

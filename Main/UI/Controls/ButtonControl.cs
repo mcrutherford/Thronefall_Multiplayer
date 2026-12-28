@@ -1,9 +1,8 @@
-﻿using System;
+using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
-using UnityEngine.UIElements.Experimental;
 
 namespace ThronefallMP.UI.Controls;
 
@@ -14,7 +13,7 @@ public class ButtonControl : MonoBehaviour
         public Color Color;
         public float Size;
     }
-    
+
     public delegate void ButtonEvent();
 
     public event ButtonEvent OnSelected;
@@ -57,7 +56,7 @@ public class ButtonControl : MonoBehaviour
         get => Button.navigation.selectOnDown;
         set => Button.navigation = Button.navigation with { selectOnDown = value };
     }
-    
+
     private bool _hovering;
     private float _startSize;
     private float _endSize;
@@ -90,7 +89,7 @@ public class ButtonControl : MonoBehaviour
 
         Apply(value ? Normal : Noninteractive);
     }
-    
+
     private void Awake()
     {
         Button = GetComponent<Button>();
@@ -128,7 +127,7 @@ public class ButtonControl : MonoBehaviour
             {
                 return;
             }
-            
+
             Selected = true;
             Apply(_hovering ? HoverSelected : NormalSelected);
             OnSelected?.Invoke();
@@ -192,7 +191,7 @@ public class ButtonControl : MonoBehaviour
         Selected = false;
         Apply(Button.interactable ? Normal : Noninteractive, true);
     }
-    
+
     private void OnDisable()
     {
         Reset();

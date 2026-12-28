@@ -1,16 +1,10 @@
 using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
 using HarmonyLib;
 using Steamworks;
 using ThronefallMP.Components;
-using ThronefallMP.Network.Packets.Administration;
 using ThronefallMP.Network.Packets.Game;
-using ThronefallMP.Network.Packets.PlayerCommand;
 using ThronefallMP.Patches;
-using ThronefallMP.UI;
 using ThronefallMP.Utils;
-using UnityEngine;
 
 namespace ThronefallMP.Network.Handlers;
 
@@ -32,13 +26,13 @@ internal static class MatchHandlers
         {
             return;
         }
-        
+
         // Alone there may be no Steam to ask who we are.
         if (Plugin.Instance.Network.Online && Plugin.Instance.Network.Server && sender != Network.SteamId)
         {
             Plugin.Instance.Network.Send(packet);
         }
-        
+
         if (packet.Timestate == DayNightCycle.Timestate.Night)
         {
             // Nobody asked before an automatic night: close an upgrade choice that is still open, like vanilla.

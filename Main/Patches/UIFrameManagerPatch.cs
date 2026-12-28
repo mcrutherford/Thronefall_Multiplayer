@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using HarmonyLib;
 using I2.Loc;
 using ThronefallMP.UI;
@@ -17,7 +17,7 @@ public static class UIFrameManagerPatch
     private static TFUITextButton _disconnectButton;
     private static PauseUILoadoutHelper _pauseUI;
     private static ThronefallUIElement _copyInviteButton;
-    
+
     public static void Apply()
     {
         On.UIFrameManager.OpenMenu += OpenMenu;
@@ -68,13 +68,13 @@ public static class UIFrameManagerPatch
                 _menuItems = menu.GetComponent<VerticalLayoutGroup>();
 
                 _resignButton = menu.Find("Back To Menu").GetComponent<TFUITextButton>();
-                
+
                 var disconnect = Helpers.InstantiateDisabled(_resignButton.gameObject, _resignButton.gameObject.transform.parent);
                 disconnect.name = "Disconnect";
                 _disconnectButton = disconnect.GetComponent<TFUITextButton>();
                 var textMesh = disconnect.GetComponent<TextMeshProUGUI>();
                 Object.DestroyImmediate(disconnect.GetComponent<Localize>());
-                
+
                 Traverse.Create(_disconnectButton).Field<string>("originalString").Value = "Disconnect";
                 textMesh.text = "Disconnect";
                 textMesh.SetAllDirty();
@@ -84,7 +84,7 @@ public static class UIFrameManagerPatch
                     Plugin.Instance.Network.Local();
                     SceneTransitionManagerPatch.Transition("_StartMenu", SceneTransitionManagerPatch.CurrentScene);
                 });
-                
+
                 _disconnectButton.topNav = _resignButton;
                 _disconnectButton.botNav = _resignButton.botNav;
 
@@ -104,7 +104,7 @@ public static class UIFrameManagerPatch
                 {
                     transform.sizeDelta = transform.sizeDelta with { y = 80 };
                 }
-                
+
                 _disconnectButton.gameObject.SetActive(true);
                 _resignButton.botNav = _disconnectButton;
                 _pauseUI.botmostButton = _disconnectButton;
@@ -117,7 +117,7 @@ public static class UIFrameManagerPatch
                 {
                     transform.sizeDelta = transform.sizeDelta with { y = 100 };
                 }
-                
+
                 _disconnectButton.gameObject.SetActive(false);
                 _resignButton.botNav = _disconnectButton.botNav;
                 _pauseUI.botmostButton = _resignButton;
@@ -225,7 +225,7 @@ public static class UIFrameManagerPatch
             // The game goes on for the others, but in singleplayer a menu pauses it.
             nextframe.freezeTime = freezes && !Plugin.Instance.Network.Online;
         }
-        
+
         original(
             self,
             nextframe,

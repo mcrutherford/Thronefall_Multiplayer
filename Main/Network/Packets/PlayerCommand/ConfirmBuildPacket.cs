@@ -1,11 +1,11 @@
-﻿using Steamworks;
+using Steamworks;
 
 namespace ThronefallMP.Network.Packets.PlayerCommand;
 
 public class ConfirmBuildPacket : BasePacket
 {
     public const PacketId PacketID = PacketId.ConfirmBuild;
-    
+
     public ushort PlayerID;
     public ushort BuildingId;
     public byte Level;

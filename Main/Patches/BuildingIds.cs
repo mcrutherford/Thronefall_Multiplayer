@@ -37,7 +37,7 @@ internal static class BuildingIds
         Identifier.Clear(IdentifierType.BuildSlot);
         Identifier.Clear(IdentifierType.Building);
         Identifier.Clear(IdentifierType.Ally);
-        
+
         Plugin.Log.LogInfo("Processing buildings");
         // In the order in which they hang on each other, which is the same on every machine. The place in the hierarchy is not
         // enough: Craaghelm nests slots in groups.

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
@@ -24,14 +24,14 @@ namespace ThronefallMP
         public static readonly System.Random Random = new();
         public static Plugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }
-        
+
         public Network.Network Network { get; private set; }
         public Network.ModUpdater Updater { get; private set; }
         public Network.RecentPartners Partners { get; private set; }
         public Network.PlayerManager PlayerManager { get; private set; }
         public TextureRepository TextureRepository { get; private set; }
         [UsedImplicitly] public CheatHandler CheatHandler { get; private set; }
-        
+
         // Network syncs
         [UsedImplicitly] public PingPongSync PingPongSync = new();
         [UsedImplicitly] public LevelDataSync LevelDataSync = new();
@@ -41,12 +41,12 @@ namespace ThronefallMP
         [UsedImplicitly] public HpSync HpSync = new();
         [UsedImplicitly] public AllyPathfinderSync AllyPathfinderSync = new();
         [UsedImplicitly] public EnemyPathfinderSync EnemyPathfinderSync = new();
-        
+
         private void Awake()
         {
             var enableNetworkSimulation = Config.Bind(
                 "Network", "EnableSimulation", false, "Enable simulation of a bad network for debugging");
-            
+
             Instance = this;
             ThronefallMP.Network.PartnerProgress.Bind(Config);
             TextureRepository = new TextureRepository();
@@ -75,7 +75,7 @@ namespace ThronefallMP
                     SetSteamNetworkSimulationValues();
                 }
             }
-            
+
             foreach (var apply in PatchList.BeforeHarmony)
             {
                 apply();
@@ -90,7 +90,7 @@ namespace ThronefallMP
             // Bind now so the [Controls] keys appear in the config file before the Controls menu is first opened.
             _ = ModKeybinds.OpenChat;
             _ = ModKeybinds.PlayerList;
-            
+
             // Apply settings.
             Application.runInBackground = true;
             SceneManager.sceneLoaded += OnSceneChanged;
@@ -101,16 +101,16 @@ namespace ThronefallMP
             UIManager.Initialize();
             var enableNetworkSimulation = Config.Bind(
                 "Network", "EnableSimulation", false, "Enable simulation of a bad network for debugging");
-            
+
             if (enableNetworkSimulation.Value)
             {
                 UIManager.CreateMessageDialog("Network Debug Simulation", "Simulation of a bad network is enabled");
             }
         }
-        
+
         public delegate void LoadCallback();
 
-        private static Dictionary<string, List<(bool waitForTransition, LoadCallback callback)>> _loadCallbacks = new(); 
+        private static Dictionary<string, List<(bool waitForTransition, LoadCallback callback)>> _loadCallbacks = new();
         private void OnSceneChanged(Scene scene, LoadSceneMode mode)
         {
             if (scene.name == "_UI")
@@ -131,7 +131,7 @@ namespace ThronefallMP
                         data.callback();
                     }
                 }
-                
+
                 callbacks.Clear();
             }
         }
@@ -143,7 +143,7 @@ namespace ThronefallMP
                 callbacks = new List<(bool waitForTransition, LoadCallback callback)>();
                 _loadCallbacks[scene] = callbacks;
             }
-            
+
             callbacks.Add((waitForTransition, callback));
         }
 
@@ -151,14 +151,14 @@ namespace ThronefallMP
         {
             Instance.StartCoroutine(WaitForTransition(callback));
         }
-    
+
         private static IEnumerator WaitForTransition(LoadCallback callback)
         {
             while (SceneTransitionManager.instance.SceneTransitionIsRunning)
             {
                 yield return null;
             }
-        
+
             callback?.Invoke();
         }
 
@@ -169,7 +169,7 @@ namespace ThronefallMP
                 ESteamNetworkingConfigDataType.k_ESteamNetworkingConfig_Int32,
                 1600
             );
-            
+
             SetSteamNetworkValue(
                 ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_TimeoutConnected,
                 ESteamNetworkingConfigDataType.k_ESteamNetworkingConfig_Int32,
@@ -177,7 +177,7 @@ namespace ThronefallMP
                 // who really left are reported by the lobby.
                 15000
             );
-            
+
             // This is in bytes.
             SetSteamNetworkValue(
                 ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_SendBufferSize,
@@ -193,55 +193,55 @@ namespace ThronefallMP
                 ESteamNetworkingConfigDataType.k_ESteamNetworkingConfig_Float,
                 Config.Bind("Network", "PacketLossSendPercentage", 0.3f).Value
             );
-            
+
             SetSteamNetworkValue(
                 ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketLoss_Recv,
                 ESteamNetworkingConfigDataType.k_ESteamNetworkingConfig_Float,
                 Config.Bind("Network", "PacketLossReceivePercentage", 0.3f).Value
             );
-            
+
             SetSteamNetworkValue(
                 ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketLag_Send,
                 ESteamNetworkingConfigDataType.k_ESteamNetworkingConfig_Int32,
                 Config.Bind("Network", "PacketLagSendMs", 80).Value
             );
-            
+
             SetSteamNetworkValue(
                 ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketLag_Recv,
                 ESteamNetworkingConfigDataType.k_ESteamNetworkingConfig_Int32,
                 Config.Bind("Network", "PacketLagReceiveMs", 80).Value
             );
-            
+
             SetSteamNetworkValue(
                 ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketReorder_Send,
                 ESteamNetworkingConfigDataType.k_ESteamNetworkingConfig_Float,
                 Config.Bind("Network", "PacketReorderPercentageSend", 0.1f).Value
             );
-            
+
             SetSteamNetworkValue(
                 ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketReorder_Recv,
                 ESteamNetworkingConfigDataType.k_ESteamNetworkingConfig_Float,
                 Config.Bind("Network", "PacketReorderPercentageReceive", 0.1f).Value
             );
-            
+
             SetSteamNetworkValue(
                 ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketReorder_Time,
                 ESteamNetworkingConfigDataType.k_ESteamNetworkingConfig_Int32,
                 Config.Bind("Network", "PacketReorderTime", 20).Value
             );
-            
+
             SetSteamNetworkValue(
                 ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketDup_Send,
                 ESteamNetworkingConfigDataType.k_ESteamNetworkingConfig_Float,
                 Config.Bind("Network", "PacketDuplicatePercentSend", 0.1f).Value
             );
-            
+
             SetSteamNetworkValue(
                 ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketDup_Recv,
                 ESteamNetworkingConfigDataType.k_ESteamNetworkingConfig_Float,
                 Config.Bind("Network", "PacketDuplicatePercentReceive", 0.1f).Value
             );
-            
+
             SetSteamNetworkValue(
                 ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketDup_TimeMax,
                 ESteamNetworkingConfigDataType.k_ESteamNetworkingConfig_Int32,

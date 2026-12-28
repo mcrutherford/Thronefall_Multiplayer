@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Text;
 using Steamworks;
 using ThronefallMP.Components;
@@ -22,7 +22,7 @@ public class Buffer
     {
         Data = new byte[capacity];
     }
-    
+
     private void EnsureSize(int extra)
     {
         if (WriteHead + extra <= Data.Length)
@@ -45,7 +45,7 @@ public class Buffer
         LastReadFailed = !canRead;
         return canRead;
     }
-    
+
     public void Write(bool value)
     {
         var output = BitConverter.GetBytes(value);
@@ -58,14 +58,14 @@ public class Buffer
         output.CopyTo(Data, WriteHead);
         WriteHead += output.Length;
     }
-    
+
     public void Write(byte value)
     {
         EnsureSize(1);
         Data[WriteHead] = value;
         WriteHead += 1;
     }
-    
+
     public void Write(short value)
     {
         var output = BitConverter.GetBytes(value);
@@ -78,7 +78,7 @@ public class Buffer
         output.CopyTo(Data, WriteHead);
         WriteHead += output.Length;
     }
-    
+
     public void Write(ushort value)
     {
         var output = BitConverter.GetBytes(value);
@@ -91,7 +91,7 @@ public class Buffer
         output.CopyTo(Data, WriteHead);
         WriteHead += output.Length;
     }
-    
+
     public void Write(int value)
     {
         var output = BitConverter.GetBytes(value);
@@ -104,7 +104,7 @@ public class Buffer
         output.CopyTo(Data, WriteHead);
         WriteHead += output.Length;
     }
-    
+
     public void Write(uint value)
     {
         var output = BitConverter.GetBytes(value);
@@ -117,7 +117,7 @@ public class Buffer
         output.CopyTo(Data, WriteHead);
         WriteHead += output.Length;
     }
-    
+
     public void Write(long value)
     {
         var output = BitConverter.GetBytes(value);
@@ -130,7 +130,7 @@ public class Buffer
         output.CopyTo(Data, WriteHead);
         WriteHead += output.Length;
     }
-    
+
     public void Write(ulong value)
     {
         var output = BitConverter.GetBytes(value);
@@ -143,7 +143,7 @@ public class Buffer
         output.CopyTo(Data, WriteHead);
         WriteHead += output.Length;
     }
-    
+
     public void Write(float value)
     {
         var output = BitConverter.GetBytes(value);
@@ -156,7 +156,7 @@ public class Buffer
         output.CopyTo(Data, WriteHead);
         WriteHead += output.Length;
     }
-    
+
     public void Write(Half value)
     {
         var output = Half.GetBytes(value);
@@ -169,7 +169,7 @@ public class Buffer
         output.CopyTo(Data, WriteHead);
         WriteHead += output.Length;
     }
-    
+
     public void Write(string value)
     {
         if (value == null)
@@ -177,14 +177,14 @@ public class Buffer
             Write((ushort)0);
             return;
         }
-        
+
         var output = Encoding.UTF8.GetBytes(value);
         Write((ushort)output.Length);
         EnsureSize(output.Length);
         output.CopyTo(Data, WriteHead);
         WriteHead += output.Length;
     }
-    
+
     public void Write(Vector3 value, bool half = false)
     {
         if (half)
@@ -200,7 +200,7 @@ public class Buffer
             Write(value.z);
         }
     }
-    
+
     public void Write(Quaternion value, bool half = false)
     {
         if (half)
@@ -218,23 +218,23 @@ public class Buffer
             Write(value.w);
         }
     }
-    
+
     public void Write(PacketId value)
     {
         Write((byte)value);
     }
-    
+
     public void Write(Equipment value)
     {
         Write((byte)value);
     }
-    
+
     public void Write(IdentifierData value)
     {
         Write((byte)value.Type);
         Write(value.Id);
     }
-    
+
     public void Write(CSteamID value)
     {
         var output = BitConverter.GetBytes(value.m_SteamID);
@@ -272,13 +272,13 @@ public class Buffer
         {
             Array.Reverse(Data, ReadHead, sizeof(bool));
         }
-        
+
         var output = BitConverter.ToBoolean(Data, ReadHead);
         if (!BitConverter.IsLittleEndian)
         {
             Array.Reverse(Data, ReadHead, sizeof(bool));
         }
-        
+
         ReadHead += sizeof(bool);
         return output;
     }
@@ -295,13 +295,13 @@ public class Buffer
         {
             Array.Reverse(Data, ReadHead, sizeof(ushort));
         }
-        
+
         var output = BitConverter.ToUInt16(Data, ReadHead);
         if (!BitConverter.IsLittleEndian)
         {
             Array.Reverse(Data, ReadHead, sizeof(ushort));
         }
-        
+
         ReadHead += sizeof(ushort);
         return output;
     }
@@ -318,13 +318,13 @@ public class Buffer
         {
             Array.Reverse(Data, ReadHead, sizeof(int));
         }
-        
+
         var output = BitConverter.ToInt32(Data, ReadHead);
         if (!BitConverter.IsLittleEndian)
         {
             Array.Reverse(Data, ReadHead, sizeof(int));
         }
-        
+
         ReadHead += sizeof(int);
         return output;
     }
@@ -341,13 +341,13 @@ public class Buffer
         {
             Array.Reverse(Data, ReadHead, sizeof(uint));
         }
-        
+
         var output = BitConverter.ToUInt32(Data, ReadHead);
         if (!BitConverter.IsLittleEndian)
         {
             Array.Reverse(Data, ReadHead, sizeof(uint));
         }
-        
+
         ReadHead += sizeof(uint);
         return output;
     }
@@ -364,13 +364,13 @@ public class Buffer
         {
             Array.Reverse(Data, ReadHead, sizeof(long));
         }
-        
+
         var output = BitConverter.ToInt64(Data, ReadHead);
         if (!BitConverter.IsLittleEndian)
         {
             Array.Reverse(Data, ReadHead, sizeof(long));
         }
-        
+
         ReadHead += sizeof(long);
         return output;
     }
@@ -387,13 +387,13 @@ public class Buffer
         {
             Array.Reverse(Data, ReadHead, sizeof(ulong));
         }
-        
+
         var output = BitConverter.ToUInt64(Data, ReadHead);
         if (!BitConverter.IsLittleEndian)
         {
             Array.Reverse(Data, ReadHead, sizeof(ulong));
         }
-        
+
         ReadHead += sizeof(ulong);
         return output;
     }
@@ -405,7 +405,7 @@ public class Buffer
             Plugin.Log.LogInfoFiltered("Buffer", "Failed to read half");
             return new Half(0);
         }
-        
+
         if (!BitConverter.IsLittleEndian)
         {
             Array.Reverse(Data, ReadHead, sizeof(ushort));
@@ -428,7 +428,7 @@ public class Buffer
             Plugin.Log.LogInfoFiltered("Buffer", "Failed to read float");
             return 0;
         }
-        
+
         if (!BitConverter.IsLittleEndian)
         {
             Array.Reverse(Data, ReadHead, sizeof(float));
@@ -439,11 +439,11 @@ public class Buffer
         {
             Array.Reverse(Data, ReadHead, sizeof(float));
         }
-        
+
         ReadHead += sizeof(float);
         return output;
     }
-    
+
     public string ReadString()
     {
         var old = ReadHead;
@@ -454,14 +454,14 @@ public class Buffer
             ReadHead = old;
             return "";
         }
-        
+
         if (!CanReadInternal(size))
         {
             Plugin.Log.LogInfoFiltered("Buffer", $"Failed to read string of length {size} ({old}:{Data.Length})");
             ReadHead = old;
             return "";
         }
-        
+
         var output = Encoding.UTF8.GetString(Data, ReadHead, size);
         ReadHead += size;
         return output;
@@ -528,12 +528,12 @@ public class Buffer
         output.w = ReadFloat();
         return output;
     }
-    
+
     public PacketId ReadPacketId()
     {
         return (PacketId)ReadByte();
     }
-    
+
     public Equipment ReadEquipment()
     {
         return (Equipment)ReadByte();
@@ -552,7 +552,7 @@ public class Buffer
         data.Id = ReadUInt16();
         return data;
     }
-    
+
     public CSteamID ReadSteamID()
     {
         if (!CanReadInternal(sizeof(ulong)))

@@ -1,7 +1,6 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using Rewired;
 using ThronefallMP.Components;
-using ThronefallMP.Network.Packets.Game;
 using ThronefallMP.Network.Packets.PlayerCommand;
 using ThronefallMP.UI;
 using UnityEngine;
@@ -70,7 +69,7 @@ public static class PlayerInteractionPatch
             // Without data it is the level's own player, which would leave a price shown when it goes.
             return;
         }
-        
+
         original(self);
         TreasuryUIPatch.OverrideFocus = self.FocussedInteractor is BuildingInteractor;
     }
@@ -131,13 +130,13 @@ public static class PlayerInteractionPatch
             {
                 focussedInteractor.Value.InteractionHold(self);
             }
-            
+
             if (input.Value.GetButtonUp("Interact"))
             {
                 focussedInteractor.Value.InteractionEnd(self);
             }
         }
-        
+
         BuildingInteractor.displayAllBuildPreviews = input.Value.GetButton("Preview Build Options");
     }
 
@@ -156,7 +155,7 @@ public static class PlayerInteractionPatch
             // This function is used by Coin and EnemySpawner, both times we only need to handle them on the server.
             return;
         }
-        
+
         GlobalData.Internal.NetWorth += amount;
         GlobalData.Balance += amount;
     }

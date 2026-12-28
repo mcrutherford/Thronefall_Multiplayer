@@ -1,4 +1,4 @@
-﻿using ThronefallMP.UI;
+using ThronefallMP.UI;
 using UnityEngine;
 
 namespace ThronefallMP.Patches;

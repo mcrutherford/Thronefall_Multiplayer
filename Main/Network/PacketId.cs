@@ -7,7 +7,7 @@ public enum PacketId
     Approval,
     Disconnect,
     PeerSync,
-    
+
     SyncPing,
     SyncPong,
     SyncPingInfo,
@@ -20,7 +20,7 @@ public enum PacketId
     SyncEnemyPathfinder,
     SyncPosition,
     SyncHp,
-    
+
     Combined,
     DayNight,
     EnemySpawn,
@@ -31,7 +31,7 @@ public enum PacketId
     TeleportPlayer,
     WeaponRequest,
     WeaponResponse,
-    
+
     BuildOrUpgrade,
     CancelBuild,
     CommandAdd,

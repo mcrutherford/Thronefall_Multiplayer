@@ -14,7 +14,7 @@ public abstract class BaseUI : MonoBehaviour
         get => PanelRoot.activeSelf;
         set => PanelRoot.SetActive(value);
     }
-    
+
     public abstract string Name { get; }
     public abstract void ConstructPanelContent();
 

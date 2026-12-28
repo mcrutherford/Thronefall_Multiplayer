@@ -1,5 +1,4 @@
-﻿using Steamworks;
-using ThronefallMP.Patches;
+using Steamworks;
 using ThronefallMP.UI.Controls;
 using TMPro;
 using UnityEngine;
@@ -25,7 +24,7 @@ public class HostPanel : BaseUI
     }
 
     public ButtonControl Host { get; private set; }
-    
+
     private const int LabelWidth = 140;
     private const int MinPlayers = 2;
     // The field takes two digits.
@@ -44,7 +43,7 @@ public class HostPanel : BaseUI
 
         _onLobbyCreatedCallResult = CallResult<LobbyCreated_t>.Create(OnLobbyCreated);
     }
-    
+
     public override void ConstructPanelContent()
     {
         var background = UIHelper.CreateUIObject("background", PanelRoot);
@@ -56,7 +55,7 @@ public class HostPanel : BaseUI
             rectTransform.anchorMin = new Vector2(0, 0);
             rectTransform.anchorMax = new Vector2(1, 1);
         }
-        
+
         _window = UIHelper.CreateUIObject("panel", background);
         {
             var image = _window.AddComponent<Image>();
@@ -79,7 +78,7 @@ public class HostPanel : BaseUI
             rectTransform.anchorMin = new Vector2(0.35f, 0.3f);
             rectTransform.anchorMax = new Vector2(0.65f, 0.7f);
         }
-        
+
         var panel = UIHelper.CreateUIObject("panel", _window);
         {
             var image = panel.AddComponent<Image>();
@@ -102,8 +101,7 @@ public class HostPanel : BaseUI
             rectTransform.anchorMin = new Vector2(0.0f, 0.0f);
             rectTransform.anchorMax = new Vector2(1.0f, 1.0f);
         }
-        
-        // TODO: Add validation on the fields, don't allow hosting unless options are valid.
+
         var placeholder = SteamManager.Initialized ? SteamFriends.GetPersonaName() : "Unavailable";
         var config = Plugin.Instance.Config;
         var savedName = config.Bind("Host", "Name", "", "Last lobby name used when hosting (empty = '<you>'s Game').");
@@ -120,7 +118,7 @@ public class HostPanel : BaseUI
         _maxPlayersField = maxPlayersField;
         var friendsOnlyToggle = CreateToggle(panel, "friends_only", "Friends Only", savedFriendsOnly.Value);
         var enableCheatsToggle = CreateToggle(panel, "cheats_enabled", "Enable Cheats", savedCheats.Value);
-        
+
         var buttons = UIHelper.CreateUIObject("buttons", panel);
         {
             UIHelper.SetLayoutGroup<HorizontalLayoutGroup>(
@@ -166,7 +164,7 @@ public class HostPanel : BaseUI
             });
             ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.ButtonApply);
         };
-        
+
         var back = UIHelper.CreateButton(buttons, "back", "Back");
         UIHelper.SetLayoutElement(back.gameObject, minHeight: 48);
         back.FitText();
@@ -203,7 +201,7 @@ public class HostPanel : BaseUI
         bg.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
         var labelText = UIHelper.CreateText(bg, $"{name}_label", $"{label}: ");
         labelText.alignment = TextAlignmentOptions.Left;
-        
+
         bg = UIHelper.CreateBox(group, $"{name}_bg", Color.clear);
         UIHelper.SetLayoutGroup<HorizontalLayoutGroup>(
             bg,
@@ -246,21 +244,21 @@ public class HostPanel : BaseUI
 
     private int MaxPlayers(int fallback) =>
         Mathf.Clamp(int.TryParse(_maxPlayersField.text, out var players) ? players : fallback, MinPlayers, MostPlayers);
-    
+
     private bool CreateLobby(LobbyCreationRequest request)
     {
         if (_currentRequest.HasValue)
         {
             return false;
         }
-        
+
         _window.SetActive(false);
         _currentRequest = request;
         if (request.Password == string.Empty)
         {
             request.Password = null;
         }
-        
+
         _onLobbyCreatedCallResult.Set(SteamMatchmaking.CreateLobby(request.Type, request.MaxPlayers));
         return true;
     }
@@ -285,7 +283,7 @@ public class HostPanel : BaseUI
                 "Steam did not answer. Please try again.");
             return;
         }
-        
+
         if (created.m_eResult != EResult.k_EResultOK)
         {
             _currentRequest = null;
@@ -301,7 +299,6 @@ public class HostPanel : BaseUI
         SteamMatchmaking.SetLobbyData(id, "name", _currentRequest.Value.Name);
         SteamMatchmaking.SetLobbyData(id, "password", hasPassword);
         SteamMatchmaking.SetLobbyData(id, "version", Plugin.VersionString);
-        // TODO: Add an option in the UI for this.
         SteamMatchmaking.SetLobbyData(id, "cheats_enabled", _currentRequest.Value.CheatsEnabled ? "yes" : "no");
         Plugin.Log.LogInfo($"Lobby {created.m_ulSteamIDLobby} created with name '{_currentRequest.Value.Name}' password '{hasPassword}'");
         var joinLink = Network.Network.InviteLink(id);

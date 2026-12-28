@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using HarmonyLib;
 using Steamworks;
 using ThronefallMP.Components;
@@ -42,7 +42,7 @@ public class EnemyPathfinderSync : BaseTargetSync
         {
             seekToTaggedObjId = new IdentifierData(seekToTaggedObj.Value.GetComponent<Identifier>());
         }
-        
+
         return new SyncEnemyPathfinderPacket
         {
             Enemy = id.Id,
@@ -92,7 +92,7 @@ public class EnemyPathfinderSync : BaseTargetSync
             Plugin.Log.LogInfoFiltered("PathfindingEnemySync", $"Enemy {sync.Enemy} not found, discarding");
             return;
         }
-        
+
         var pathfinder = enemy.GetComponent<PathfindMovementEnemy>();
         if (pathfinder == null)
         {

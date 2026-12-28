@@ -1,4 +1,4 @@
-﻿namespace ThronefallMP.Patches;
+namespace ThronefallMP.Patches;
 
 public static class SteamManagerPatch
 {

@@ -7,7 +7,6 @@ using ThronefallMP.Network.Packets.Game;
 using ThronefallMP.Network.Packets.Sync;
 using ThronefallMP.Patches;
 using ThronefallMP.UI;
-using ThronefallMP.UI.Dialogs;
 using UnityEngine;
 
 namespace ThronefallMP.Network.Sync;
@@ -41,7 +40,7 @@ public class LevelDataSync : BaseSync
     protected override bool ShouldUpdate =>
         Plugin.Instance.Network.Server &&
         SceneTransitionManagerPatch.CurrentScene != "_StartMenu";
-    
+
     protected override BasePacket CreateSyncPacket(CSteamID peer)
     {
         var packet = new SyncLevelDataPacket
@@ -96,7 +95,7 @@ public class LevelDataSync : BaseSync
 
             return;
         }
-        
+
         if (packet.From != SceneTransitionManagerPatch.CurrentScene)
         {
             Plugin.Instance.Network.SendSingle(CreateSyncPacket(peer), peer);
@@ -343,7 +342,7 @@ public class LevelDataSync : BaseSync
                 RequestMissingWeapons();
                 timer = 0f;
             }
-            
+
             yield return null;
             if (!Plugin.Instance.Network.Online || LeftBehind(_activeRequest))
             {
@@ -372,7 +371,7 @@ public class LevelDataSync : BaseSync
             MatchSaveLoadHandler.OverwriteCurrentSave = _activeRequest.OverwriteSave;
             Equip.WearShared(_activeRequest.Perks);
         }
-        
+
         foreach (var weapon in _activeRequest.SelectedWeapons)
         {
             var player = Plugin.Instance.PlayerManager.Get(weapon.Key);
@@ -461,7 +460,7 @@ public class LevelDataSync : BaseSync
                 Equip.EquipEquipment(pick != Equipment.Invalid ? pick : player.Weapon);
             }
         }
-        
+
         if (DlcOwnership.RequiresCraaghelm(packet.Level) && !DlcOwnership.LocalOwnsCraaghelm)
         {
             // The host comes back to the other map for us.
@@ -495,10 +494,10 @@ public class LevelDataSync : BaseSync
         {
             return;
         }
-        
+
         _activeRequest.SelectedWeapons[player.Id] = packet.Weapon;
     }
-    
+
     private static void HandleRestartPacket(RestartLevelPacket packet)
     {
         if (!Plugin.Instance.Network.Server && _hostLevel != null && packet.Level != _hostLevel)

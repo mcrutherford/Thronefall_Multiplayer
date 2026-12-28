@@ -1,4 +1,4 @@
-﻿using ThronefallMP.Network.Packets.Game;
+using ThronefallMP.Network.Packets.Game;
 
 namespace ThronefallMP.Patches;
 

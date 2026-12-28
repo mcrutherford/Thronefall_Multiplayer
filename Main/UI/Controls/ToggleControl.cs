@@ -1,9 +1,7 @@
-﻿using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
-using UnityEngine.UIElements.Experimental;
 
 namespace ThronefallMP.UI.Controls;
 
@@ -22,7 +20,7 @@ public class ToggleControl : MonoBehaviour
             FontSize = 20;
         }
     }
-    
+
     public delegate void ToggleEvent();
 
     public event ToggleEvent OnSelected;
@@ -91,7 +89,7 @@ public class ToggleControl : MonoBehaviour
         Toggle.interactable = value;
         Apply(value ? Normal : Noninteractive);
     }
-    
+
     private void Awake()
     {
         Toggle = GetComponent<Toggle>();
@@ -131,7 +129,7 @@ public class ToggleControl : MonoBehaviour
             {
                 return;
             }
-            
+
             Selected = true;
             Apply(_hovering ? HoverSelected : NormalSelected);
             OnSelected?.Invoke();
@@ -183,7 +181,7 @@ public class ToggleControl : MonoBehaviour
             Text.color = style.Color;
             Text.fontSize = style.FontSize;
         }
-        
+
         _checkBorder.GetComponent<Image>().color = style.Color;
         _background.GetComponent<Image>().color = style.BackgroundColor;
         _check.GetComponent<Image>().color = style.Color;

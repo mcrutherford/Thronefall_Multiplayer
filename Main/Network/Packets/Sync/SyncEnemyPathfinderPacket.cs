@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Steamworks;
 using ThronefallMP.Components;
 using UnityEngine;
@@ -17,7 +17,7 @@ public class SyncEnemyPathfinderPacket : BasePacket
     public bool Slowed;
     public ushort PathIndex;
     public List<Vector3> Path = new();
-    
+
     public override void Send(Buffer writer)
     {
         writer.Write(Enemy);

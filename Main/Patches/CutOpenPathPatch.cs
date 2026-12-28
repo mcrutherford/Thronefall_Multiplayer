@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
-using Steamworks;
 using ThronefallMP.Network.Packets.PlayerCommand;
 using UnityEngine;
 using UnityEngine.Events;
@@ -44,7 +43,7 @@ internal static class CutOpenPathPatch
         }
     }
 
-    public static void Handle(CSteamID sender, TogglePathPacket packet)
+    public static void Handle(TogglePathPacket packet)
     {
         var all = All();
         if (packet.Index >= all.Count)

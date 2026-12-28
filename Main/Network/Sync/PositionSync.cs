@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using HarmonyLib;
 using Steamworks;
 using ThronefallMP.Components;
@@ -44,12 +44,12 @@ public class PositionSync : BaseTargetSync
     private Vector3 CalculatePosition(IdentifierType type, Vector3 a, Vector3 b)
     {
         var distance = (a - b).magnitude;
-        
+
         // var ping = Plugin.Instance.PlayerManager.Get(id).Ping;
         // ping = ping < constant.MinPing ? 0 : ping - constant.MinPing;
         // var pingModifier = ping >= constant.PingDifference ? 1f : (float)ping / constant.PingDifference;
         // pingModifier = Mathf.Lerp(1f, constant.PingModifier, pingModifier);
-        
+
         var constant = _devianceConstants[type];
         var maxDistance = constant.MaxDistance;
         var distanceWeight = (distance - constant.MinDistance) / (maxDistance - constant.MinDistance);
@@ -62,7 +62,7 @@ public class PositionSync : BaseTargetSync
         );
         return output;
     }
-    
+
     // Distance past which an enemy/ally position correction snaps instead of smoothing (teleport/respawn/spawn).
     private const float EnemyAllySnapDistance = 7f;
 

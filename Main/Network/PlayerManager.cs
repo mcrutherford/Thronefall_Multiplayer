@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using Steamworks;
@@ -19,11 +19,11 @@ public class PlayerManager
     public event PlayerDelegate OnPlayerInstantiated;
     public event PlayerDelegate OnPlayerRemoved;
     public event PlayerDelegate OnPlayerPingUpdated;
-    
+
     public class Player
     {
         private uint _ping;
-        
+
         public ushort Id;
         public CSteamID SteamID;
         public byte SpawnID;
@@ -43,7 +43,7 @@ public class PlayerManager
                 Plugin.Instance.PlayerManager.OnPlayerPingUpdated?.Invoke(this);
             }
         }
-        
+
         public Vector3 SpawnLocation => SpawnPoint(Plugin.Instance.PlayerManager.SpawnLocation, SpawnID);
     }
 
@@ -59,7 +59,7 @@ public class PlayerManager
     }
 
     public Player LocalPlayer => _players.TryGetValue(LocalId, out var value) ? value : null;
-    
+
     private Dictionary<int, Player> _players = new();
     private Dictionary<CSteamID, Player> _steamToPlayer = new();
     private GameObject _playerContainer;
@@ -82,7 +82,7 @@ public class PlayerManager
             }
         }
     }
-    
+
     // Together the players stand around the game's own spot, alone right on it.
     public static Vector3 SpawnPoint(Vector3 position, int spawnId)
     {
@@ -96,7 +96,7 @@ public class PlayerManager
         while (_players.ContainsKey(id));
         return id;
     }
-    
+
     public Player CreateOrGet(CSteamID steamId, ushort id)
     {
         if (!_players.TryGetValue(id, out var player))
@@ -107,7 +107,7 @@ public class PlayerManager
                 Id = id,
                 SteamID = steamId
             };
-        
+
             _players[id] = player;
             _steamToPlayer[steamId] = player;
             OnPlayerAdded?.Invoke(player);
@@ -126,8 +126,7 @@ public class PlayerManager
         {
             return;
         }
-        
-        // TODO: Add a smoke poof effect when a player is destroyed.
+
         var data = _players[player];
         OnPlayerRemoved?.Invoke(data);
         Plugin.Log.LogInfo($"Destroying player {data.SteamID}:{player}");
@@ -137,8 +136,6 @@ public class PlayerManager
         _players.Remove(player);
         // A choice of somebody who left must not decide over the others' level start.
         LoadoutState.Forget((ushort)player);
-        
-        // TODO: Update spawn ids.
     }
 
     // What a pawn leaves behind when its player quits inside a level.
@@ -162,7 +159,7 @@ public class PlayerManager
 
             foreach (var unit in command.PlayerUnitsCommanding.Where(u => u != null).ToArray())
             {
-                CommandUnitsPatch.PlaceUnit(command, unit, unit.HomePosition);
+                CommandUnitsPatch.PlaceUnit(unit, unit.HomePosition);
             }
 
             command.commanding = false;
@@ -246,7 +243,7 @@ public class PlayerManager
         {
             Object.Destroy(player.Object);
         }
-        
+
         Plugin.Log.LogInfo($"Instantiating player {player.SteamID}:{player.Id} at {player.SpawnLocation}");
         player.Object = Object.Instantiate(_playerPrefab, _playerContainer.transform);
         player.Controller = player.Object.GetComponent<CharacterController>();
@@ -254,7 +251,7 @@ public class PlayerManager
         player.Data.Player = player;
         player.Data.SharedData = player.Shared;
         player.Data.id = player.Id;
-        
+
         var identifier = player.Object.GetComponent<Identifier>();
         identifier.SetIdentity(IdentifierType.Player, player.Id);
         player.Object.transform.position = position;
@@ -318,15 +315,14 @@ public class PlayerManager
         {
             return;
         }
-        
+
         _playerContainer = prefab.transform.parent.gameObject;
         _playerPrefab = Helpers.InstantiateDisabled(prefab, Plugin.Instance.transform, worldPositionStays: true);
-        
+
         var data = _playerPrefab.AddComponent<PlayerNetworkData>();
         data.id = 0;
         _playerPrefab.AddComponent<Identifier>();
-        
-        
+
         Plugin.Log.LogInfo("Initialized player prefab");
 
         SpawnLocation = prefab.transform.position;
@@ -346,7 +342,7 @@ public class PlayerManager
                 Object.Destroy(pair.Value.Object);
             }
         }
-        
+
         _players.Clear();
         _steamToPlayer.Clear();
     }

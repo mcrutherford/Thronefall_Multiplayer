@@ -1,4 +1,4 @@
-﻿namespace ThronefallMP.Network.Packets.Game;
+namespace ThronefallMP.Network.Packets.Game;
 
 public class WeaponRequestPacket : BasePacket
 {

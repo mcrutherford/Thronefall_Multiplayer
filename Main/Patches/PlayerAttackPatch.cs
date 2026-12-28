@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using ThronefallMP.Components;
 using ThronefallMP.Network.Packets.Game;
 

@@ -1,4 +1,4 @@
-﻿using Steamworks;
+using Steamworks;
 
 namespace ThronefallMP.Network.Packets.Sync;
 
@@ -12,7 +12,7 @@ public class SyncResourcePacket : BasePacket
     public int Balance;
     public int NetWorth;
     public int EnergyCores;
-    
+
     public override void Send(Buffer writer)
     {
         writer.Write(Balance);

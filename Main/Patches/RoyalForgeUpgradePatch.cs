@@ -1,6 +1,5 @@
 using System.Collections;
 using HarmonyLib;
-using ThronefallMP.Components;
 using UnityEngine;
 
 namespace ThronefallMP.Patches;

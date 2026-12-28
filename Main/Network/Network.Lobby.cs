@@ -115,7 +115,7 @@ public partial class Network
             UIManager.CreateMessageDialog("Could not join", "Steam did not answer. Please try again.");
             return;
         }
-        
+
         if (entered.m_EChatRoomEnterResponse != (uint)EChatRoomEnterResponse.k_EChatRoomEnterResponseSuccess)
         {
             UIManager.LobbyListPanel.CloseConnectingDialog();
@@ -170,7 +170,7 @@ public partial class Network
         {
             return;
         }
-        
+
         Plugin.Log.LogInfoFiltered("Network", $"{update.m_ulSteamIDUserChanged} left");
 
         var id = new CSteamID(update.m_ulSteamIDUserChanged);
@@ -234,8 +234,7 @@ public partial class Network
 
     private void OnChatMessageReceived(LobbyChatMsg_t chat)
     {
-        var type = (EChatEntryType)chat.m_eChatEntryType;
-        if (type != EChatEntryType.k_EChatEntryTypeChatMsg)
+        if ((EChatEntryType)chat.m_eChatEntryType != EChatEntryType.k_EChatEntryTypeChatMsg)
         {
             return;
         }
@@ -246,7 +245,7 @@ public partial class Network
             out var user,
             _chatBuffer,
             _chatBuffer.Length,
-            out type
+            out _
         );
 
         var buffer = new Buffer() { Data = _chatBuffer };
@@ -256,7 +255,7 @@ public partial class Network
         {
             Plugin.Log.LogWarningFiltered("Network", "Received chat message of invalid length.");
         }
-        
+
         if (messageType == FromPlayer)
         {
             var username = SteamFriends.GetFriendPersonaName(user);
@@ -278,12 +277,12 @@ public partial class Network
             }
         }
     }
-    
+
     public void SendChatMessage(string message)
     {
         SendChat(FromPlayer, message);
     }
-    
+
     public void SendServerMessage(string message)
     {
         if (Server)

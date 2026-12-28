@@ -1,14 +1,9 @@
-using System;
-using System.Collections;
-using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using Pathfinding.RVO;
 using Rewired;
-using Steamworks;
 using ThronefallMP.Components;
 using ThronefallMP.Network.Packets.Game;
-using ThronefallMP.Utils;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -18,7 +13,7 @@ static class PlayerMovementPatch
 {
     private static readonly int Moving = Animator.StringToHash("Moving");
     private static readonly int Sprinting = Animator.StringToHash("Sprinting");
-    
+
     public static void Apply()
     {
         On.PlayerMovement.Awake += Awake;
@@ -65,18 +60,17 @@ static class PlayerMovementPatch
         {
             return;
         }
-        
+
         var rig = self.GetComponentInChildren<CameraRig>();
         Traverse.Create(rig).Field<Quaternion>("startRotation").Value = rig.transform.rotation;
         Traverse.Create(rig).Field<Transform>("cameraTarget").Value = rig.transform.parent;
         rig.transform.SetParent(null);
-        
+
         Plugin.Instance.PlayerManager.SetPrefab(self.gameObject);
         self.enabled = false;
         Object.Destroy(self.gameObject);
     }
-    
-    
+
     private static void Start(On.PlayerMovement.orig_Start original, PlayerMovement self)
     {
         var vanillaPlayer = self.gameObject.GetComponent<PlayerNetworkData>() == null;
@@ -256,7 +250,7 @@ static class PlayerMovementPatch
             };
             Plugin.Instance.Network.Send(packet);
         }
-        
+
         original(self, position);
     }
 }

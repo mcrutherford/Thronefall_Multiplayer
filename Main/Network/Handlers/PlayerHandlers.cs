@@ -1,15 +1,8 @@
-using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
 using HarmonyLib;
-using Steamworks;
 using ThronefallMP.Components;
-using ThronefallMP.Network.Packets.Administration;
 using ThronefallMP.Network.Packets.Game;
 using ThronefallMP.Network.Packets.PlayerCommand;
 using ThronefallMP.Patches;
-using ThronefallMP.UI;
-using ThronefallMP.Utils;
 using UnityEngine;
 
 namespace ThronefallMP.Network.Handlers;
@@ -24,7 +17,7 @@ internal static class PlayerHandlers
         {
             return;
         }
-        
+
         player.Controller.enabled = false;
         player.Object.transform.position = packet.Position;
         player.Controller.enabled = true;
@@ -47,7 +40,7 @@ internal static class PlayerHandlers
         {
             return;
         }
-        
+
         var command = player.Object.GetComponent<CommandUnits>();
         foreach (var unit in packet.Units)
         {
@@ -66,7 +59,7 @@ internal static class PlayerHandlers
         {
             return;
         }
-        
+
         var command = player.Object.GetComponent<CommandUnits>();
         CommandUnitsPatch.EmitWaypoint(command, packet.Units.Count > 0);
         if (player.Data != null)
@@ -79,7 +72,7 @@ internal static class PlayerHandlers
             var component = unit.Unit.Get()?.GetComponent<PathfindMovementPlayerunit>();
             if (component != null)
             {
-                CommandUnitsPatch.PlaceUnit(command, component, unit.Home);
+                CommandUnitsPatch.PlaceUnit(component, unit.Home);
             }
         }
     }
@@ -91,13 +84,13 @@ internal static class PlayerHandlers
         {
             return;
         }
-        
+
         var command = player.Object.GetComponent<CommandUnits>();
         if (packet.Units.Count > 0)
         {
             CommandUnitsPatch.PlayHoldSound(command);
         }
-        
+
         foreach (var unit in packet.Units)
         {
             var component = unit.Unit.Get()?.GetComponent<PathfindMovementPlayerunit>();
@@ -117,7 +110,7 @@ internal static class PlayerHandlers
         {
             return;
         }
-        
+
         var attack = player.GetComponent<PlayerInteraction>().ManualAttack;
         if (attack == null)
         {

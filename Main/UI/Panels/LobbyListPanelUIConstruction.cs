@@ -1,4 +1,4 @@
-﻿using Steamworks;
+using Steamworks;
 using ThronefallMP.Network;
 using ThronefallMP.UI.Controls;
 using TMPro;
@@ -11,8 +11,6 @@ public partial class LobbyListPanel
 {
     public override void ConstructPanelContent()
     {
-        // TODO: Fix select sound and click sound playing when you click a button with the mouse.
-        
         var multiplayer = UIHelper.CreateUIObject("multiplayer", PanelRoot);
         UIHelper.SetLayoutGroup<VerticalLayoutGroup>(
             multiplayer,
@@ -30,7 +28,7 @@ public partial class LobbyListPanel
         var rectTransform = multiplayer.GetComponent<RectTransform>();
         rectTransform.anchorMin = new Vector2(0, 0);
         rectTransform.anchorMax = new Vector2(1, 1);
-        
+
         var lobbiesUI = UIHelper.CreateUIObject("lobbies", multiplayer);
         UIHelper.SetLayoutGroup<VerticalLayoutGroup>(
             lobbiesUI,
@@ -66,24 +64,24 @@ public partial class LobbyListPanel
         var text = UIHelper.CreateText(header, "name", "Name");
         text.alignment = TextAlignmentOptions.BaselineLeft;
         UIHelper.SetLayoutElement(text.gameObject, flexibleWidth: 9999999);
-        
+
         text = UIHelper.CreateText(header, "player_count", "Player Count");
         text.alignment = TextAlignmentOptions.Baseline;
         UIHelper.SetLayoutElement(text.gameObject, minWidth: 160);
-        
+
         text = UIHelper.CreateText(header, "password", "");
         text.alignment = TextAlignmentOptions.Baseline;
         UIHelper.SetLayoutElement(text.gameObject, minWidth: 50);
-        
+
         var separator = UIHelper.CreateUIObject("separator", lobbiesUI);
         var image = separator.AddComponent<Image>();
         image.type = Image.Type.Sliced;
         image.color = UIManager.TextColor;
         UIHelper.SetLayoutElement(separator, minHeight: 2, flexibleHeight: 0);
-        
+
         var scroller = UIHelper.CreateUIObject("scroller", lobbiesUI);
         scroller.gameObject.AddComponent<RectMask2D>();
-        
+
         _lobbyList = UIHelper.CreateUIObject("lobby_list", scroller);
         UIHelper.SetLayoutGroup<VerticalLayoutGroup>(
             _lobbyList,
@@ -104,7 +102,7 @@ public partial class LobbyListPanel
         rectTransform.anchorMax = new Vector2(1, 1);
         var fitter = _lobbyList.AddComponent<ContentSizeFitter>();
         fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-        
+
         _scrollRect = scroller.gameObject.AddComponent<CustomScrollRect>();
         _scrollRect.movementType = ScrollRect.MovementType.Clamped;
         _scrollRect.inertia = false;
@@ -113,13 +111,13 @@ public partial class LobbyListPanel
         _scrollRect.scrollSensitivity = 50.0f;
         _scrollRect.content = _lobbyList.GetComponent<RectTransform>();
         UIHelper.SetLayoutElement(scroller, flexibleHeight: 1);
-        
+
         separator = UIHelper.CreateUIObject("separator", lobbiesUI);
         image = separator.AddComponent<Image>();
         image.type = Image.Type.Sliced;
         image.color = UIManager.TextColor;
         UIHelper.SetLayoutElement(separator, minHeight: 2, flexibleHeight: 0);
-        
+
         _recentRow = UIHelper.CreateUIObject("recent", multiplayer);
         UIHelper.SetLayoutGroup<HorizontalLayoutGroup>(
             _recentRow,
@@ -172,7 +170,7 @@ public partial class LobbyListPanel
         UIHelper.SetLayoutGroup<HorizontalLayoutGroup>(_showWithPassword.gameObject, padTop: 5, padLeft: 20, padBottom: 5, padRight: 20);
         _showFull = UIHelper.CreateLeftToggle(filters, "show_full", "Show Full", true);
         UIHelper.SetLayoutGroup<HorizontalLayoutGroup>(_showFull.gameObject, padTop: 5, padLeft: 20, padBottom: 5, padRight: 20);
-        
+
         var buttons = UIHelper.CreateUIObject("buttons", multiplayer);
         UIHelper.SetLayoutGroup<HorizontalLayoutGroup>(
             buttons,
@@ -257,7 +255,6 @@ public partial class LobbyListPanel
     {
         // Another invite while Steam still works on the first one.
         CloseConnectingDialog();
-        // TODO: Add callbacks to this function for status of request.
         Plugin.Instance.Network.ConnectLobby(lobby, password);
         _activeConnectionDialog = UIManager.CreateMessageDialog(
             "Connecting",
@@ -279,7 +276,7 @@ public partial class LobbyListPanel
         {
             return;
         }
-        
+
         _activeConnectionDialog.gameObject.SetActive(show);
     }
 
@@ -289,7 +286,7 @@ public partial class LobbyListPanel
         {
             return;
         }
-        
+
         Destroy(_activeConnectionDialog.gameObject);
         _activeConnectionDialog = null;
     }
@@ -312,15 +309,15 @@ public partial class LobbyListPanel
         );
         var fitter = lobby.AddComponent<ContentSizeFitter>();
         fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-        
+
         var text = UIHelper.CreateText(lobby, "name", info.Name);
         text.alignment = TextAlignmentOptions.Left;
         UIHelper.SetLayoutElement(text.gameObject, flexibleWidth: 9999999);
-        
+
         text = UIHelper.CreateText(lobby, "player_count", $"{info.PlayerCount}/{info.MaxPlayerCount}");
         text.alignment = TextAlignmentOptions.Center;
         UIHelper.SetLayoutElement(text.gameObject, minWidth: 160);
-        
+
         var container = UIHelper.CreateUIObject("password", lobby);
         UIHelper.SetLayoutGroup<HorizontalLayoutGroup>(
             container,
@@ -349,7 +346,7 @@ public partial class LobbyListPanel
                 new Vector2(0.5f, 0.5f)
             );
         }
-        
+
         var lobbyItem = lobby.AddComponent<LobbyItem>();
         lobbyItem.LobbyGameObject = lobby;
         lobbyItem.LobbyInfo = info;

@@ -1,4 +1,4 @@
-﻿using Steamworks;
+using Steamworks;
 using ThronefallMP.Components;
 using UnityEngine;
 

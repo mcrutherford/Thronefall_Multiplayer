@@ -22,7 +22,7 @@ public static class UIHelper
         image.color = color;
         return border;
     }
-    
+
     public static TextMeshProUGUI CreateText(GameObject root, string name, string text, TMP_FontAsset font = null)
     {
         var textObject = CreateUIObject(name, root);
@@ -32,15 +32,15 @@ public static class UIHelper
         textComponent.font = font ? font : UIManager.DefaultFont;
         textComponent.fontSize = 24;
         textComponent.alignment = TextAlignmentOptions.Center;
-        
+
         var component = textObject.GetComponent<RectTransform>();
         component.anchorMin = Vector2.zero;
         component.anchorMax = Vector2.one;
         component.sizeDelta = Vector2.zero;
-        
+
         return textComponent;
     }
-    
+
     public static ButtonControl CreateButton(GameObject root, string name, string text)
     {
         var buttonObject = CreateUIObject(name, root, new Vector2(25f, 25f));
@@ -48,20 +48,20 @@ public static class UIHelper
         var button = buttonObject.AddComponent<Button>();
         var navigation = button.navigation with { mode = Navigation.Mode.Explicit };
         button.navigation = navigation;
-        
+
         var textComponent = textObject.AddComponent<TextMeshProUGUI>();
         textComponent.text = text;
         textComponent.font = UIManager.DefaultFont;
         textComponent.alignment = TextAlignmentOptions.Center;
-        
+
         var component = textObject.GetComponent<RectTransform>();
         component.anchorMin = Vector2.zero;
         component.anchorMax = Vector2.one;
         component.sizeDelta = Vector2.zero;
         button.onClick.AddListener(() => button.OnDeselect(null));
-        
+
         SetLayoutElement(buttonObject, minWidth: 20, minHeight: 20);
-        
+
         buttonObject.AddComponent<EventTrigger>();
         return buttonObject.AddComponent<ButtonControl>();
     }
@@ -87,7 +87,7 @@ public static class UIHelper
         );
         var navigation = toggle.navigation with { mode = Navigation.Mode.Explicit };
         toggle.navigation = navigation;
-        
+
         var checkBorderObject = CreateUIObject("checkmark", toggleObject);
         SetLayoutElement(checkBorderObject, flexibleWidth: 0, flexibleHeight: 0);
         var checkBackgroundObject = CreateUIObject("background", checkBorderObject).GetComponent<RectTransform>();
@@ -106,7 +106,7 @@ public static class UIHelper
 
         return toggleObject;
     }
-    
+
     public static ToggleControl CreateLeftToggle(GameObject root, string name, string text, bool startsOn = false)
     {
         var toggleObject = CreateCheck(root, name, startsOn);
@@ -118,25 +118,23 @@ public static class UIHelper
         var fitter = textObject.AddComponent<ContentSizeFitter>();
         fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
         fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-        
+
         SetLayoutElement(toggleObject, minWidth: 20, minHeight: 20);
-        
+
         toggleObject.AddComponent<EventTrigger>();
         return toggleObject.AddComponent<ToggleControl>();
     }
-    
 
-    
     public static ToggleControl CreateToggle(GameObject root, string name, bool startsOn = false)
     {
         var toggleObject = CreateCheck(root, name, startsOn);
 
         SetLayoutElement(toggleObject, minWidth: 20, minHeight: 20);
-        
+
         toggleObject.AddComponent<EventTrigger>();
         return toggleObject.AddComponent<ToggleControl>();
     }
-    
+
     public static TMP_InputField CreateInputField(GameObject panel, string name, string label, string value,
         int? labelWidth = null, int limit = 32, TMP_FontAsset font = null)
     {
@@ -177,7 +175,7 @@ public static class UIHelper
             var inputField = bg.AddComponent<TMP_InputField>();
             inputField.textViewport = inputField.transform.parent.GetComponent<RectTransform>();
             inputField.targetGraphic = bg.GetComponent<Image>();
-        
+
             var textArea = new GameObject("area", typeof(RectTransform));
             inputField.textViewport = textArea.GetComponent<RectTransform>();
             textArea.transform.SetParent(bg.transform);
@@ -185,7 +183,7 @@ public static class UIHelper
             inputField.textViewport.anchorMin = new Vector2(0, 0);
             inputField.textViewport.anchorMax = new Vector2(1, 1);
             textArea.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            
+
             var text = CreateText(textArea, $"{name}", $"{value}", font);
             text.color = UIManager.TextColor;
             text.fontSize = 20;
@@ -209,14 +207,14 @@ public static class UIHelper
         var trigger = button.GetComponent<EventTrigger>();
         var entry = new EventTrigger.TriggerEvent();
         entry.AddListener(action);
-        
+
         trigger.triggers.Add(new EventTrigger.Entry()
         {
             eventID = type,
             callback = entry
         });
     }
-    
+
     public static T SetLayoutGroup<T>(
         GameObject gameObject,
         bool? forceWidth = null,
@@ -238,7 +236,7 @@ public static class UIHelper
         }
         return SetLayoutGroup<T>(group, forceWidth, forceHeight, childControlWidth, childControlHeight, spacing, padTop, padBottom, padLeft, padRight, childAlignment);
     }
-    
+
     public static T SetLayoutGroup<T>(
         T group,
         bool? forceWidth = null,
@@ -293,10 +291,10 @@ public static class UIHelper
         {
             group.childAlignment = childAlignment.Value;
         }
-        
+
         return group;
     }
-    
+
     public static GameObject CreateUIObject(string name, GameObject parent, Vector2 sizeDelta = default (Vector2))
     {
         var gameObject = new GameObject(name)
@@ -309,11 +307,11 @@ public static class UIHelper
         {
             gameObject.transform.SetParent(parent.transform, false);
         }
-        
+
         gameObject.AddComponent<RectTransform>().sizeDelta = sizeDelta;
         return gameObject;
     }
-    
+
     public static LayoutElement SetLayoutElement(GameObject gameObject, int? minWidth = null, int? minHeight = null,
         int? flexibleWidth = null, int? flexibleHeight = null, int? preferredWidth = null, int? preferredHeight = null,
         bool? ignoreLayout = null)
@@ -361,7 +359,7 @@ public static class UIHelper
 
         return layout;
     }
-    
+
     public static void SetChildControlHeight(this HorizontalOrVerticalLayoutGroup group, bool value) => group.childControlHeight = value;
     public static void SetChildControlWidth(this HorizontalOrVerticalLayoutGroup group, bool value) => group.childControlWidth = value;
 }

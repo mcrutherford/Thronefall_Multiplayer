@@ -19,7 +19,7 @@ public enum IdentifierType
 public struct IdentifierData : System.IEquatable<IdentifierData>
 {
     public static readonly IdentifierData Invalid = new() { Type = IdentifierType.Invalid, Id = 0 };
-    
+
     public IdentifierType Type;
     public ushort Id;
 
@@ -65,7 +65,7 @@ public class Identifier : MonoBehaviour
         { IdentifierType.Ally, new HashSet<ushort>() },
         { IdentifierType.Enemy, new HashSet<ushort>() }
     };
-    
+
     private static readonly Dictionary<IdentifierType, Dictionary<ushort, GameObject>> Repository = new()
     {
         { IdentifierType.Player, new Dictionary<ushort, GameObject>() },
@@ -118,7 +118,7 @@ public class Identifier : MonoBehaviour
         {
             DestroyedRepository[type].Remove(id);
         }
-        
+
         Type = type;
         Id = id;
         Repository[Type][Id] = gameObject;
@@ -131,12 +131,12 @@ public class Identifier : MonoBehaviour
         // killed the new enemy with that id on the client only.
         DestroyedRepository[type].Clear();
     }
-    
+
     public static GameObject GetGameObject(IdentifierType type, ushort id)
     {
         return type == IdentifierType.Invalid ? null : Repository[type].GetValueSafe(id);
     }
-    
+
     public static IEnumerable<(ushort id, GameObject target)> GetIdentifiers(IdentifierType type)
     {
         foreach (var pair in Repository[type])
@@ -147,7 +147,7 @@ public class Identifier : MonoBehaviour
             }
         }
     }
-    
+
     public static IEnumerable<GameObject> GetGameObjects(IdentifierType type)
     {
         foreach (var pair in Repository[type])
@@ -158,7 +158,7 @@ public class Identifier : MonoBehaviour
             }
         }
     }
-    
+
     public static IEnumerable<ushort> GetDestroyed(IdentifierType type)
     {
         foreach (var id in DestroyedRepository[type])

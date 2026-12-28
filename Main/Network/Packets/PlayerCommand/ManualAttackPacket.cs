@@ -1,4 +1,4 @@
-﻿namespace ThronefallMP.Network.Packets.PlayerCommand;
+namespace ThronefallMP.Network.Packets.PlayerCommand;
 
 public class ManualAttackPacket : BasePacket
 {

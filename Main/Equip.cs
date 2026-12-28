@@ -8,12 +8,12 @@ public enum Equipment
 {
     Invalid,
     PerkPoint,
-        
+
     LongBow,
     LightSpear,
     HeavySword,
     LightningWand,
-        
+
     RoyalMint,
     ArcaneTowers,
     HeavyArmor,
@@ -47,22 +47,22 @@ public enum Equipment
     RangedDamage,
     StrongerHeroes,
     LizardRiderHero,
-        
+
     AssassinsTraining,
     MagicArmor,
     GodlyCurse,
     CastleUp,
-        
+
     MillScarecrow,
     MillWindSpirits,
-        
+
     TowerHotOil,
-        
+
     MeleeFlails,
     RangedHunters,
     MeleeBerserkers,
     RangedFireArchers,
-        
+
     WarGods,
     Turtle,
     Tiger,
@@ -72,7 +72,7 @@ public enum Equipment
     Wasp,
     Death,
     Phoenix,
-    
+
     NoWallsPact,
     NoTowersPact,
     NoUnitsPact,
@@ -141,13 +141,13 @@ public static class Equip
     {
         { "", Equipment.Invalid },
         { "Perk Point", Equipment.PerkPoint },
-        
+
         // Weapons
         { "Long Bow", Equipment.LongBow },
         { "Light Spear", Equipment.LightSpear },
         { "Heavy Sword", Equipment.HeavySword },
         { "Lightning Wand", Equipment.LightningWand },
-        
+
         // Perks
         { "Universal Income", Equipment.RoyalMint },
         { "Arcane Towers", Equipment.ArcaneTowers },
@@ -182,26 +182,26 @@ public static class Equip
         { "Ranged Damage", Equipment.RangedDamage },
         { "Stronger Heros", Equipment.StrongerHeroes },
         { "LizzardRider Hero", Equipment.LizardRiderHero },
-        
+
         // Castle Upgrades
         { "CCAssassinsTraining", Equipment.AssassinsTraining },
         { "CCMagicArmor", Equipment.MagicArmor },
         { "CCGodlyCurse", Equipment.GodlyCurse },
         { "CCCastleUp", Equipment.CastleUp },
-        
+
         // Mill Upgrades
         { "MillScarecrow", Equipment.MillScarecrow },
         { "MillWindSpirits", Equipment.MillWindSpirits },
-        
+
         // Tower Upgrades
         { "TowerHotOil", Equipment.TowerHotOil },
-        
+
         // Units
         { "MeleeFlails", Equipment.MeleeFlails },
         { "RangedHunters", Equipment.RangedHunters },
         { "MeleeBerserks", Equipment.MeleeBerserkers },
         { "RangedFireArchers", Equipment.RangedFireArchers },
-        
+
         // Mutators
         { "Pray to The God of Strength", Equipment.WarGods },
         { "Taunt The Turtle God", Equipment.Turtle },
@@ -262,7 +262,7 @@ public static class Equip
         { "Challenge the God of Choice", Equipment.ChoiceGod },
         { "Pacifist Pact", Equipment.PacifistPact },
     };
-    
+
     // Equippables missing from NameToEquip (Craaghelm content and later additions) get ids from 128 upwards in
     // ordinal name order. Every peer runs the same game build with the same asset list, so the ids agree.
     private const int FirstDynamicId = 128;
@@ -292,7 +292,7 @@ public static class Equip
             EquipmentToEquippable[equipment] = meta.reward;
             EquippableToEquipment[meta.reward] = equipment;
         }
-        
+
         // game 2024+ renamed PerkManager.UnlockedEquippables -> allEquippables (the full, stable equippable
         // list). Using the complete list keeps the equipment<->id mapping identical across clients.
         foreach (var unlocked in PerkManager.instance.allEquippables)
@@ -447,7 +447,7 @@ public static class Equip
 
         PerkManager.instance.CurrentlyEquipped.Add(equippable);
     }
-    
+
     public static Equipment Convert(Equippable equip)
     {
         if (!_initialized)
@@ -457,7 +457,7 @@ public static class Equip
 
         return EquippableToEquipment.GetValueSafe(equip);
     }
-    
+
     public static Equippable Convert(Equipment equip)
     {
         if (!_initialized)
@@ -467,7 +467,7 @@ public static class Equip
 
         return EquipmentToEquippable.GetValueSafe(equip);
     }
-    
+
     public static Equipment Convert(string name)
     {
         if (NameToEquip.TryGetValue(name, out var equipment))

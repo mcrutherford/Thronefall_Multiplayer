@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace ThronefallMP.Network.Packets.Game;
 
@@ -12,7 +12,7 @@ public class TeleportPlayerPacket : BasePacket
 
     public ushort PlayerId;
     public Vector3 Position;
-    
+
     public override void Send(Buffer writer)
     {
         writer.Write(PlayerId);

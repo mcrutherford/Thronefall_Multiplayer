@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 
 namespace ThronefallMP.Network.Packets.Sync;
 
@@ -10,7 +10,7 @@ public class SyncLevelDataPacket : BasePacket
         public byte SpawnId;
         public Equipment Weapon;
     }
-    
+
     public const PacketId PacketID = PacketId.SyncLevelData;
 
     public string Level;
@@ -19,7 +19,7 @@ public class SyncLevelDataPacket : BasePacket
     public int EndlessSeed;
     public List<Equipment> Perks = new();
     public List<Player> PlayerData = new();
-    
+
     public override PacketId TypeID => PacketID;
     public override Channel Channel => Channel.Player;
 
@@ -33,7 +33,7 @@ public class SyncLevelDataPacket : BasePacket
         {
             writer.Write(perk);
         }
-        
+
         writer.Write((byte)PlayerData.Count);
         foreach (var player in PlayerData)
         {
@@ -49,14 +49,14 @@ public class SyncLevelDataPacket : BasePacket
         Level = reader.ReadString();
         FreshStart = reader.ReadBoolean();
         EndlessSeed = reader.ReadInt32();
-        
+
         var perks = reader.ReadByte();
         Perks.Clear();
         for (var i = 0; i < perks; ++i)
         {
             Perks.Add(reader.ReadEquipment());
         }
-        
+
         var spawns = reader.ReadByte();
         for (var i = 0; i < spawns; ++i)
         {

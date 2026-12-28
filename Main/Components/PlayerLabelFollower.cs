@@ -1,4 +1,4 @@
-﻿using Steamworks;
+using Steamworks;
 using TMPro;
 using UnityEngine;
 
@@ -7,14 +7,12 @@ namespace ThronefallMP.Components;
 public class PlayerLabelFollower : MonoBehaviour
 {
     public int TargetPlayer { get; set; }
-    
+
     private TextMeshPro _text;
-    private Camera _camera;
     private Vector3 _offset;
 
     private void Start()
     {
-        _camera = Camera.main;
         _text = GetComponent<TextMeshPro>();
         _text.fontSize = 12;
         _text.fontMaterial.EnableKeyword(ShaderUtilities.Keyword_Outline);

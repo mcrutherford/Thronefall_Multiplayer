@@ -1,4 +1,4 @@
-﻿using Rewired;
+using Rewired;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -15,7 +15,7 @@ public class CustomScrollRect : ScrollRect
         {
             return;
         }
-        
+
         var pointerData = new PointerEventData(EventSystem.current)
         {
             scrollDelta = new Vector2(0, value.Value)
@@ -25,7 +25,7 @@ public class CustomScrollRect : ScrollRect
         OnScroll(pointerData);
         _swallowMouseWheelScrolls = true;
     }
- 
+
     public override void OnScroll(PointerEventData data)
     {
         if (!_swallowMouseWheelScrolls)
