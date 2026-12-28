@@ -1,7 +1,6 @@
 namespace ThronefallMP.Network.Packets.Game;
 
-// "Replay the loadout popup state to me" — sent to the host by a peer that just became able to show
-// the popup (finished joining / returned to the overworld) and may have missed the open broadcast.
+// "Send me the open loadout window": from a machine that can show it now and may have missed that it was opened.
 public class LoadoutStateRequestPacket : BasePacket
 {
     public const PacketId PacketID = PacketId.LoadoutStateRequest;

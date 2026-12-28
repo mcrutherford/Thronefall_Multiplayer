@@ -81,8 +81,7 @@ public static class EnemySpawnerPatch
             netWorth[netWorth.Count - 1] = self.goldBalanceAtStart;
         }
 
-        GlobalData.LocalBalanceDelta = 0;
-        GlobalData.LocalEnergyCoreDelta = 0;
+        GlobalData.ForgetSpending();
         var restoredEnergyCores = _loadedEnergyCores;
         _loadedEnergyCores = 0;
         if (!Plugin.Instance.Network.Server)

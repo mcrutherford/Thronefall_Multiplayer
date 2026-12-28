@@ -81,10 +81,7 @@ public class HpSync : BaseTargetSync
         }
 
         var hp = target.GetComponent<Hp>();
-        // hp can be null (the Identifier resolved a GameObject with no Hp, e.g. certain buildings) or
-        // Unity-fake-null (destroyed) — dereferencing hp.TaggedObj then NRE-floods every frame, and
-        // each escape leaks the native Steam message handle (see Network.HandleChannel), eventually
-        // hard-crashing the client.
+        // Some objects with a number have no Hp, or are being destroyed.
         if (hp == null || hp.TaggedObj == null)
         {
             return;
@@ -128,9 +125,9 @@ public class HpSync : BaseTargetSync
         hp.invulnerable = false;
         if (difference > 0f)
         {
-            // If we are not active then don't revive/heal.
-            if (!hp.gameObject.activeInHierarchy) {}
-            else if (hp.KnockedOut && !sync.KnockedOut)
+            // Something that is switched off is neither revived nor healed.
+            var active = hp.gameObject.activeInHierarchy;
+            if (active && hp.KnockedOut && !sync.KnockedOut)
             {
                 hp.Revive(true, sync.Hp / hp.maxHp);
                 if (sync.Target.Type == IdentifierType.Ally)
@@ -142,7 +139,7 @@ public class HpSync : BaseTargetSync
                     }
                 }
             }
-            else if (!sync.KnockedOut)
+            else if (active && !sync.KnockedOut)
             {
                 // Healing Spirits has already been counted by the host.
                 hp.Heal(difference / Mathf.Max(0.01f, Traverse.Create(hp).Field<float>("healingMultiplyer").Value));

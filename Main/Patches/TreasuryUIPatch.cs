@@ -12,11 +12,6 @@ public class TreasuryUIPatch
     {
         On.TreasuryUI.Start += Start;
         On.TreasuryUI.Update += Update;
-
-        //On.TreasuryUI.Update += Update;
-        // if (this.coinQeue < 0 && this.addCounter <= 0f)
-        // should be if (this.coinQeue < 0 && this.removalCounter <= 0f)
-        // but doesn't matter because the removal interval is 0
     }
 
     private static void Start(On.TreasuryUI.orig_Start original, TreasuryUI self)
@@ -47,7 +42,14 @@ public class TreasuryUIPatch
             : "coin";
         t.Field<string>("coinTextPrefix").Value = $"<sprite name={coinIcon}>";
         t.Field<string>("energyCoreTextPrefix").Value = $"<sprite name={CraaghelmStaticResources.CraaghelmEnergyCoreIconName}>";
-        t.Method(t.Method("IsSecondCurrencyAvailable").GetValue<bool>() ? "SetupSecondCurrencyUI" : "SetupSingleCurrencyUI").GetValue();
+        if (t.Method("IsSecondCurrencyAvailable").GetValue<bool>())
+        {
+            t.Method("SetupSecondCurrencyUI").GetValue();
+        }
+        else
+        {
+            t.Method("SetupSingleCurrencyUI").GetValue();
+        }
     }
 
     private static void Update(On.TreasuryUI.orig_Update original, TreasuryUI self)

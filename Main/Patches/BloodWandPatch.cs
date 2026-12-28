@@ -13,12 +13,7 @@ internal static class BloodWandActivePatch
 {
     private static void Prefix(TaggedObject _attacker, out PlayerMovement __state)
     {
-        __state = PlayerMovement.instance;
-        var caster = _attacker != null ? _attacker.GetComponentInParent<PlayerMovement>() : null;
-        if (caster != null)
-        {
-            PlayerMovement.instance = caster;
-        }
+        __state = Pawns.Pretend(Pawns.Of(_attacker));
     }
 
     private static void Finalizer(PlayerMovement __state)

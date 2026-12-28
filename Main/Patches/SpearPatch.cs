@@ -27,7 +27,7 @@ internal static class SpearPatch
         }
 
         var inRange = InRange.GetOrCreateValue(__instance);
-        foreach (PlayerInteraction pawn in PawnCooldowns.All())
+        foreach (var pawn in Pawns.All())
         {
             var toPawn = pawn.transform.position - __instance.transform.position;
             if (toPawn.magnitude > ___range)

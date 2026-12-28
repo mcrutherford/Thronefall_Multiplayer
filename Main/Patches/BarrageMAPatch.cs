@@ -23,12 +23,7 @@ internal static class BarrageMAPatch
             return;
         }
 
-        var caster = __instance.GetComponentInParent<PlayerMovement>();
-        if (caster != null)
-        {
-            PlayerMovement.instance = caster;
-        }
-
+        Pawns.Pretend(Pawns.Of(__instance));
         var equipper = Traverse.Create(__instance).Field<WeaponEquipper>("weaponEquipper").Value;
         var id = __instance.GetComponentInParent<Identifier>();
         if (equipper == null || equipper.requiredWeapon == null || id == null || id.Type != IdentifierType.Player ||

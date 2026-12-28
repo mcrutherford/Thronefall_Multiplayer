@@ -227,7 +227,7 @@ static class PlayerMovementPatch
         {
             var local = Plugin.Instance.PlayerManager.LocalPlayer;
             var pawn = local?.Object != null ? local.Object.GetComponent<PlayerMovement>() : null;
-            if (SceneTransitionManagerPatch.InLevelSelect && pawn != null)
+            if (Scenes.InLevelSelect && pawn != null)
             {
                 pawn.TeleportTo(Network.PlayerManager.SpawnPoint(position, local.SpawnID));
             }

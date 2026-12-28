@@ -11,7 +11,7 @@ namespace ThronefallMP.Patches;
 // circle on the ground was not where the king came down. Now the host starts each move and the clients show the same one.
 internal static class EnemyMoves
 {
-    public static bool AreOurs => !Plugin.Instance.Network.Online || Plugin.Instance.Network.Server;
+    public static bool AreOurs => !Plugin.Instance.Network.IsClient;
 
     public static void Announce(Component enemy, EnemyMovePacket move)
     {
@@ -46,7 +46,7 @@ internal static class MoleDigPatch
 {
     private static void Postfix(Moleman __instance, PathfindMovementEnemy ___enemyMovement, ref IEnumerator __result)
     {
-        if (!Plugin.Instance.Network.Online || !Plugin.Instance.Network.Server)
+        if (!Plugin.Instance.Network.IsHost)
         {
             return;
         }
@@ -120,7 +120,7 @@ internal static class KingJumpPatch
 {
     private static void Postfix(UnitDashJumpEnemy __instance, TaggedObject _objToAttack)
     {
-        if (Plugin.Instance.Network.Online && Plugin.Instance.Network.Server)
+        if (Plugin.Instance.Network.IsHost)
         {
             EnemyMoves.Announce(__instance, new EnemyMovePacket
             {

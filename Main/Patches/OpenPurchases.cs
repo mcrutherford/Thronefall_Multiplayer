@@ -82,8 +82,7 @@ internal static class OpenPurchases
             }
         }
 
-        GlobalData.LocalBalanceDelta = 0;
-        GlobalData.LocalEnergyCoreDelta = 0;
+        GlobalData.ForgetSpending();
     }
 
     private static List<BuildingInteractor> WaitingFor(BuildSlot building)

@@ -28,7 +28,7 @@ public class LoadoutWatcher : MonoBehaviour
     private void Update()
     {
         var network = Plugin.Instance.Network;
-        if (!network.Online || !SceneTransitionManagerPatch.InLevelSelect)
+        if (!network.Online || !Scenes.InLevelSelect)
         {
             _ready = false;
             if (_open)

@@ -59,16 +59,10 @@ public class PasswordDialog : BaseDialog
     protected override void OnEnable()
     {
         base.OnEnable();
-        ++UIFramePatch.DisableGameUIInputCount;
         if (_input != null)
         {
             _input.text = "";
         }
     }
 
-    protected override void OnDisable()
-    {
-        base.OnDisable();
-        --UIFramePatch.DisableGameUIInputCount;
-    }
 }

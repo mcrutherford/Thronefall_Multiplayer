@@ -19,7 +19,7 @@ internal static class LockedTargetTags
         }
 
         Locked.Clear();
-        foreach (PlayerInteraction pawn in PawnCooldowns.All())
+        foreach (var pawn in Pawns.All())
         {
             AddLock(pawn.ManualAttack);
             AddLock(pawn.AutoAttack);

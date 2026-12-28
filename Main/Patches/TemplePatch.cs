@@ -27,7 +27,7 @@ internal static class TemplePatch
             return false;
         }
 
-        var pawn = ClosestPawn.NextLiving(ref _turn);
+        var pawn = Pawns.NextLiving(ref _turn);
         if (pawn == null)
         {
             return false;

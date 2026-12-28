@@ -56,7 +56,7 @@ internal static class PlacedAttackRiskTakerPatch
 
     private static Hp OwnerOf(Component attack)
     {
-        var pawn = Plugin.Instance.Network.Online ? ClosestPawn.To(attack.transform.position, true) : null;
+        var pawn = Plugin.Instance.Network.Online ? Pawns.Closest(attack.transform.position, true) : null;
         return pawn != null ? pawn.GetComponent<Hp>() : null;
     }
 

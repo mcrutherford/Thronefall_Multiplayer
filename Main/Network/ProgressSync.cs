@@ -19,12 +19,10 @@ public class ProgressSync : MonoBehaviour
     private static readonly SteamChannel Messages = new(RawChannel.Progress, "ProgressSync");
     private static (string group, string baseSave, string craaghelmSave, CSteamID from)? _pending;
 
-    private static bool IsHost => Plugin.Instance.Network.Online && Plugin.Instance.Network.Server;
-    private static bool IsClient => Plugin.Instance.Network.Online && !Plugin.Instance.Network.Server;
 
     public static void Push()
     {
-        if (!IsHost || PartnerProgress.ActiveKey == null)
+        if (!Plugin.Instance.Network.IsHost || PartnerProgress.ActiveKey == null)
         {
             return;
         }
@@ -55,7 +53,7 @@ public class ProgressSync : MonoBehaviour
         Messages.Receive(OnMessage);
 
         // Until this machine has switched to the same group its progress must not mix with theirs.
-        if (_pending.HasValue && SceneTransitionManagerPatch.InLevelSelect && PartnerProgress.ActiveKey != null &&
+        if (_pending.HasValue && Scenes.InLevelSelect && PartnerProgress.ActiveKey != null &&
             _pending.Value.group == PartnerProgress.Group)
         {
             var pending = _pending.Value;
@@ -73,7 +71,7 @@ public class ProgressSync : MonoBehaviour
         }
 
         _pending = (reader.ReadString(), reader.ReadString(), reader.ReadString(), sender);
-        if (IsClient && sender == Plugin.Instance.Network.Owner)
+        if (Plugin.Instance.Network.IsClient && sender == Plugin.Instance.Network.Owner)
         {
             // Also when it is the current group: the last message counts.
             PartnerProgress.SwitchTo(_pending.Value.group);
@@ -85,7 +83,7 @@ public class ProgressSync : MonoBehaviour
         var theirs = Score(baseSave, craaghelmSave);
         var manager = SaveLoadManager.instance;
         var ours = Score(Read(manager.BaseGameSaveName), Read(manager.CraaghelmSaveName));
-        if (IsClient && from == Plugin.Instance.Network.Owner)
+        if (Plugin.Instance.Network.IsClient && from == Plugin.Instance.Network.Owner)
         {
             if (theirs.CompareTo(ours) >= 0)
             {
@@ -101,7 +99,7 @@ public class ProgressSync : MonoBehaviour
                 }
             }
         }
-        else if (IsHost && theirs.CompareTo(ours) > 0)
+        else if (Plugin.Instance.Network.IsHost && theirs.CompareTo(ours) > 0)
         {
             Adopt(baseSave, craaghelmSave);
             Push();

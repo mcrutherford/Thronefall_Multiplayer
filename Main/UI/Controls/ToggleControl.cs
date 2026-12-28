@@ -21,42 +21,9 @@ public class ToggleControl : MonoBehaviour
         }
     }
 
-    public delegate void ToggleEvent();
-
-    public event ToggleEvent OnSelected;
-    public event ToggleEvent OnDeselected;
-    public event ToggleEvent OnEnter;
-    public event ToggleEvent OnExit;
-    public event ToggleEvent OnToggledOn;
-    public event ToggleEvent OnToggledOff;
-
     public Toggle Toggle { get; private set; }
     public TextMeshProUGUI Text { get; private set; }
     public bool Selected { get; private set; }
-
-    public Selectable NavLeft
-    {
-        get => Toggle.navigation.selectOnLeft;
-        set => Toggle.navigation = Toggle.navigation with { selectOnLeft = value };
-    }
-
-    public Selectable NavRight
-    {
-        get => Toggle.navigation.selectOnRight;
-        set => Toggle.navigation = Toggle.navigation with { selectOnRight = value };
-    }
-
-    public Selectable NavUp
-    {
-        get => Toggle.navigation.selectOnUp;
-        set => Toggle.navigation = Toggle.navigation with { selectOnUp = value };
-    }
-
-    public Selectable NavDown
-    {
-        get => Toggle.navigation.selectOnDown;
-        set => Toggle.navigation = Toggle.navigation with { selectOnDown = value };
-    }
 
     public int CheckmarkSize
     {
@@ -110,7 +77,6 @@ public class ToggleControl : MonoBehaviour
 
             _hovering = true;
             Apply(Selected ? HoverSelected : Hover);
-            OnEnter?.Invoke();
         });
         UIHelper.AddEvent(gameObject, EventTriggerType.PointerExit, (_) =>
         {
@@ -121,7 +87,6 @@ public class ToggleControl : MonoBehaviour
 
             _hovering = false;
             Apply(Selected ? NormalSelected : Normal);
-            OnExit?.Invoke();
         });
         UIHelper.AddEvent(gameObject, EventTriggerType.Select, (_) =>
         {
@@ -132,7 +97,6 @@ public class ToggleControl : MonoBehaviour
 
             Selected = true;
             Apply(_hovering ? HoverSelected : NormalSelected);
-            OnSelected?.Invoke();
         });
         UIHelper.AddEvent(gameObject, EventTriggerType.Deselect, (_) =>
         {
@@ -143,7 +107,6 @@ public class ToggleControl : MonoBehaviour
 
             Selected = false;
             Apply(_hovering ? Hover : Normal);
-            OnDeselected?.Invoke();
         });
         Toggle.onValueChanged.AddListener((value) =>
         {
@@ -153,7 +116,6 @@ public class ToggleControl : MonoBehaviour
             }
 
             _check.SetActive(value);
-            (value ? OnToggledOn : OnToggledOff)?.Invoke();
         });
     }
 

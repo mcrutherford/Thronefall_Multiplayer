@@ -15,12 +15,12 @@ public static class EquippableIsUnlockedPatch
         }
 
         var network = Plugin.Instance?.Network;
-        if (network == null || !network.Online || network.Server)
+        if (network == null || !network.IsClient)
         {
             return;
         }
 
-        if (!SceneTransitionManagerPatch.InLevelSelect)
+        if (!Scenes.InLevelSelect)
         {
             return;
         }

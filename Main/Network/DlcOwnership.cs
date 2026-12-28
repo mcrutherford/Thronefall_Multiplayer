@@ -39,12 +39,6 @@ public static class DlcOwnership
             || (manager != null && scene == manager.levelSelectSceneCraaghelm);
     }
 
-    public static bool IsLevelSelect(string scene)
-    {
-        var manager = SceneTransitionManager.instance;
-        return manager != null && (scene == manager.levelSelectScene || scene == manager.levelSelectSceneCraaghelm);
-    }
-
     public static List<string> MembersMissingCraaghelm(CSteamID lobby)
     {
         var missing = new List<string>();

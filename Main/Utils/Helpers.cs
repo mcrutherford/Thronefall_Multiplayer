@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ThronefallMP.Utils;
@@ -15,11 +16,6 @@ public static class Helpers
 
     public static Vector3 GetSpawnLocation(Vector3 position, int playerId)
     {
-        if (playerId == -1)
-        {
-            return position;
-        }
-
         var currentRadius = SpawnRadiusIncrement;
         var currentAngle = 0;
         var useOffset = false;
@@ -40,32 +36,47 @@ public static class Helpers
         return position + offset;
     }
 
+    public static bool SamePath(List<Vector3> a, List<Vector3> b)
+    {
+        if (a.Count != b.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < a.Count; ++i)
+        {
+            if ((a[i] - b[i]).sqrMagnitude > PositionEpsilonSqr)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public static string GetPath(Transform tr)
     {
         Transform parent = tr.parent;
         return parent == null ? tr.name : GetPath(parent) + "/" + tr.name;
     }
 
+    // Where something is in the level: sorts the same way on every machine.
+    public static string HierarchyKey(Transform transform)
+    {
+        var parts = new List<string>();
+        for (var t = transform; t != null; t = t.parent)
+        {
+            parts.Add(t.GetSiblingIndex().ToString("D5"));
+        }
+
+        parts.Add(transform.gameObject.scene.name);
+        parts.Reverse();
+        return string.Join("/", parts);
+    }
+
     public static bool UnityNullCheck(object a)
     {
         return a != null && (!(a is UnityEngine.Object o) || o != null);
-    }
-
-    public static PlayerInteraction FindClosest(PlayerInteraction[] players, Vector3 pos)
-    {
-        var distance = float.MaxValue;
-        PlayerInteraction closest = null;
-        foreach (var player in players)
-        {
-            var playerDistance = (player.transform.position - pos).sqrMagnitude;
-            if (playerDistance < distance)
-            {
-                distance = playerDistance;
-                closest = player;
-            }
-        }
-
-        return closest;
     }
 
     /// <summary>

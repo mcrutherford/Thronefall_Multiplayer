@@ -32,17 +32,6 @@ public static class PawnCooldowns
         }
     }
 
-    public static IEnumerable All()
-    {
-        foreach (var player in Plugin.Instance.PlayerManager.GetAllPlayers())
-        {
-            var pawn = player.Object != null ? player.Object.GetComponent<PlayerInteraction>() : null;
-            if (pawn != null)
-            {
-                yield return pawn;
-            }
-        }
-    }
 }
 
 // A finished Royal Forge research (and its save restore) runs once per machine, and vanilla then speeds up only the
@@ -59,7 +48,7 @@ internal static class RoyalForgeUpgradePatch
             return true;
         }
 
-        foreach (PlayerInteraction pawn in PawnCooldowns.All())
+        foreach (var pawn in Pawns.All())
         {
             PawnCooldowns.AutoAttack(pawn, _multi);
         }
@@ -76,7 +65,7 @@ internal static class RoyalForgeUpgradePatch
             return true;
         }
 
-        foreach (PlayerInteraction pawn in PawnCooldowns.All())
+        foreach (var pawn in Pawns.All())
         {
             PawnCooldowns.ManualAttack(pawn, _multi);
         }

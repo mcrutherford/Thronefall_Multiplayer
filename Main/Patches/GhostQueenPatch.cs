@@ -17,7 +17,7 @@ internal static class GhostQueenPatch
     private static bool Prefix(Spawn ___waveToSpawn, ref IEnumerator __result)
     {
         var network = Plugin.Instance.Network;
-        if (!network.Online || network.Server)
+        if (!network.IsClient)
         {
             return true;
         }
@@ -62,7 +62,7 @@ internal static class GhostQueenBoltPatch
             return _showing;
         }
 
-        var pawn = ClosestPawn.NextLiving(ref _turn);
+        var pawn = Pawns.NextLiving(ref _turn);
         if (pawn != null && PlayerMovement.instance != null)
         {
             // Keeps the game's random distance.

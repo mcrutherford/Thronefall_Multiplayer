@@ -50,8 +50,7 @@ internal static class BuildHandlers
     {
         Plugin.Log.LogInfoFiltered("PacketHandler", $"Local build of {packet.BuildingId} cancelled");
         BuildSlotPatch.CancelBuild(packet.BuildingId);
-        GlobalData.LocalBalanceDelta = 0;
-        GlobalData.LocalEnergyCoreDelta = 0;
+        GlobalData.ForgetSpending();
     }
 
     public static void ConfirmBuild(ConfirmBuildPacket packet)
@@ -64,8 +63,7 @@ internal static class BuildHandlers
         if (packet.PlayerID == Plugin.Instance.PlayerManager.LocalId)
         {
             Plugin.Log.LogInfoFiltered("PacketHandler", $"Local build of {packet.BuildingId}:{packet.Level}:{packet.Choice} confirmed");
-            GlobalData.LocalBalanceDelta = 0;
-            GlobalData.LocalEnergyCoreDelta = 0;
+            GlobalData.ForgetSpending();
         }
         else
         {

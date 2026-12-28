@@ -43,7 +43,7 @@ public static class UIFrameManagerPatch
 
         if (self.ActiveFrame == null)
         {
-            if (SceneTransitionManagerPatch.InLevelSelect)
+            if (Scenes.InLevelSelect)
             {
                 ShowCopyInvite(self);
             }
@@ -118,7 +118,7 @@ public static class UIFrameManagerPatch
         _disconnectButton.onApply.AddListener(() =>
         {
             Plugin.Instance.Network.Local();
-            SceneTransitionManagerPatch.Transition("_StartMenu", SceneTransitionManagerPatch.CurrentScene);
+            SceneTransitionManagerPatch.Transition(Scenes.StartMenu, Scenes.Current);
         });
 
         _disconnectButton.topNav = _resignButton;

@@ -9,8 +9,6 @@ namespace ThronefallMP.Patches;
 
 public static class SceneTransitionManagerPatch
 {
-    public static string CurrentScene;
-    public static bool InLevelSelect;
 
     private static bool _transitionHookEnabled = true;
 
@@ -105,51 +103,55 @@ public static class SceneTransitionManagerPatch
         if (SceneTransitionManager.instance.SceneTransitionIsRunning)
         {
             _queuedTransition = (to, from);
+            return;
         }
-        else
+
+        GoTo(to, from);
+    }
+
+    private static void GoTo(string to, string from)
+    {
+        WeaponQuestion.Close();
+        if (Scenes.InLevelSelect && to != Scenes.StartMenu && !Scenes.IsLevelSelect(to))
         {
-            WeaponQuestion.Close();
-            if (InLevelSelect && to != "_StartMenu" && !DlcOwnership.IsLevelSelect(to))
-            {
-                // Everyone returns to this level's place on the map, not only the player whose game started it.
-                SceneTransitionManager.instance.SetLastLevelEntered(to);
-            }
+            // Everyone returns to this level's place on the map, not only the player whose game started it.
+            SceneTransitionManager.instance.SetLastLevelEntered(to);
+        }
 
-            // Peers that did not press the button still show the After Match (Defeat/Victory) frame otherwise.
-            if (UIFrameManager.instance != null)
-            {
-                // An open loadout grid (the host pressed Start while ours was open) would revert the loadout just
-                // applied from the host's SyncLevelDataPacket when closed; lock it in first. CloseAllFrames then
-                // drops the frame stack without re-showing level select (its OnShow reloads the save's loadout).
-                UI.LoadoutFrames.LockInActiveGrid();
-                UIFrameManager.instance.CloseAllFrames();
-            }
+        // Peers that did not press the button still show the After Match (Defeat/Victory) frame otherwise.
+        if (UIFrameManager.instance != null)
+        {
+            // An open loadout grid (the host pressed Start while ours was open) would revert the loadout just
+            // applied from the host's SyncLevelDataPacket when closed; lock it in first. CloseAllFrames then
+            // drops the frame stack without re-showing level select (its OnShow reloads the save's loadout).
+            UI.LoadoutFrames.LockInActiveGrid();
+            UIFrameManager.instance.CloseAllFrames();
+        }
 
-            var gameplayScene = Traverse.Create(SceneTransitionManager.instance).Field<string>("comingFromGameplayScene");
-            gameplayScene.Value = from;
-            // TransitionFromNullToLevel remembers the active scene as the level select to return to, or the base one when
-            // the active scene is a level (a restart), so after a restarted Craaghelm level the end screen went to the
-            // base game's map. Keep the remembered one unless we are leaving a level select.
-            var levelSelect = Traverse.Create(SceneTransitionManager.instance).Field<string>("currentlevelSelectScene");
-            var remembered = levelSelect.Value;
-            _transitionHookEnabled = false;
-            try
-            {
-                SceneTransitionManager.instance.TransitionFromNullToLevel(to);
-            }
-            finally
-            {
-                _transitionHookEnabled = true;
-            }
+        var gameplayScene = Traverse.Create(SceneTransitionManager.instance).Field<string>("comingFromGameplayScene");
+        gameplayScene.Value = from;
+        // TransitionFromNullToLevel remembers the active scene as the level select to return to, or the base one when
+        // the active scene is a level (a restart), so after a restarted Craaghelm level the end screen went to the
+        // base game's map. Keep the remembered one unless we are leaving a level select.
+        var levelSelect = Traverse.Create(SceneTransitionManager.instance).Field<string>("currentlevelSelectScene");
+        var remembered = levelSelect.Value;
+        _transitionHookEnabled = false;
+        try
+        {
+            SceneTransitionManager.instance.TransitionFromNullToLevel(to);
+        }
+        finally
+        {
+            _transitionHookEnabled = true;
+        }
 
-            if (DlcOwnership.IsLevelSelect(to))
-            {
-                levelSelect.Value = to;
-            }
-            else if (!DlcOwnership.IsLevelSelect(SceneManager.GetActiveScene().name) && !string.IsNullOrEmpty(remembered))
-            {
-                levelSelect.Value = remembered;
-            }
+        if (Scenes.IsLevelSelect(to))
+        {
+            levelSelect.Value = to;
+        }
+        else if (!Scenes.IsLevelSelect(SceneManager.GetActiveScene().name) && !string.IsNullOrEmpty(remembered))
+        {
+            levelSelect.Value = remembered;
         }
     }
 
@@ -174,7 +176,7 @@ public static class SceneTransitionManagerPatch
         _queuedTransition = null;
         // Back on the title screen what was queued belongs to the level that was left. Online it is the way into a game that
         // was joined while the clouds were still opening: Local() has cleared everything older.
-        if ((CurrentScene != "_StartMenu" || Plugin.Instance.Network.Online) && (to != CurrentScene || to == from))
+        if ((Scenes.Current != Scenes.StartMenu || Plugin.Instance.Network.Online) && (to != Scenes.Current || to == from))
         {
             Transition(to, from);
         }
@@ -186,7 +188,7 @@ public static class SceneTransitionManagerPatch
 
     private static void TransitionToScene(On.SceneTransitionManager.orig_TransitionToScene original, SceneTransitionManager self, string scene)
     {
-        if (_transitionHookEnabled && scene != "_StartMenu" && Plugin.Instance.Network.Online)
+        if (_transitionHookEnabled && scene != Scenes.StartMenu && Plugin.Instance.Network.Online)
         {
             if (DlcOwnership.BlockTransition(scene))
             {
@@ -197,15 +199,15 @@ public static class SceneTransitionManagerPatch
             return;
         }
 
-        CurrentScene = scene;
-        InLevelSelect = DlcOwnership.IsLevelSelect(scene);
+        Scenes.Current = scene;
+        Scenes.InLevelSelect = Scenes.IsLevelSelect(scene);
         Plugin.Log.LogInfo($"Transitioning '{scene}'");
         // While another change is running the game ignores this one.
         if (!self.SceneTransitionIsRunning)
         {
             // Counts once the new scene is there. Restarting a level after leaving the session changes nothing.
-            _enteringOnline = (Plugin.Instance.Network.Online || LeftOnlineLevel) && !InLevelSelect && scene != "_StartMenu";
-            if (scene != "_StartMenu")
+            _enteringOnline = (Plugin.Instance.Network.Online || LeftOnlineLevel) && !Scenes.InLevelSelect && scene != Scenes.StartMenu;
+            if (scene != Scenes.StartMenu)
             {
                 PartnerProgress.SwitchNow();
             }
@@ -241,7 +243,7 @@ public static class SceneTransitionManagerPatch
         var packet = new RequestLevelPacket
         {
             To = scene,
-            From = CurrentScene,
+            From = Scenes.Current,
             // Continue or a new run, so that every machine loads the same.
             OverwriteSave = MatchSaveLoadHandler.OverwriteCurrentSave,
             PickWeapons = grid != null && grid.inMatch
@@ -291,7 +293,7 @@ public static class SceneTransitionManagerPatch
 
     private static void OnSceneChanged(Scene scene, LoadSceneMode mode)
     {
-        if (scene.name == CurrentScene)
+        if (scene.name == Scenes.Current)
         {
             _enteredOnline |= _enteringOnline;
             Plugin.Instance.StartCoroutine(LevelLoadQueue.ReadyAfterLoad());

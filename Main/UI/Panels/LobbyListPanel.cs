@@ -31,7 +31,6 @@ public partial class LobbyListPanel : BaseUI
     private CustomScrollRect _scrollRect;
     private GameObject _recentRow;
     private string _recentSignature;
-    private bool _muteSound;
 
     private List<LobbyItem> _lobbies = new();
     private Dictionary<CSteamID, LobbyItem> _idToLobbies = new();
@@ -45,16 +44,6 @@ public partial class LobbyListPanel : BaseUI
 
         _lobbyUpdated = new Callback<LobbyDataUpdate_t>(OnLobbyDataUpdated);
         _onLobbyMatchListCallResult = CallResult<LobbyMatchList_t>.Create(OnLobbiesRefreshed);
-    }
-
-    private void PlaySelectSound()
-    {
-        if (!_muteSound)
-        {
-            //ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.ButtonSelect);
-        }
-
-        _muteSound = false;
     }
 
     private void RefreshLobbies()
@@ -85,7 +74,6 @@ public partial class LobbyListPanel : BaseUI
         }
         else
         {
-            //SteamMatchmaking.AddRequestLobbyListStringFilter("name", "the value", ELobbyComparison.k_ELobbyComparisonEqualToOrGreaterThan);
             SteamMatchmaking.AddRequestLobbyListDistanceFilter(ELobbyDistanceFilter.k_ELobbyDistanceFilterWorldwide);
             if (!_showFull.Toggle.isOn)
             {

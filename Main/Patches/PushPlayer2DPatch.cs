@@ -7,7 +7,7 @@ namespace ThronefallMP.Patches;
 // every frame. In MP, pawns are destroyed/recreated on scene reloads (retries), and a PushPlayer2D
 // can be left holding a destroyed ptrans (or a stale tag-list player) — its Update then dereferences
 // ptrans.position with no guard and NRE-floods every frame. Skip the update when its references are
-// gone. (No On.PushPlayer2D hook in the runtime MMHOOK — Harmony patch.)
+// gone.
 [HarmonyPatch(typeof(PushPlayer2D), "Update")]
 public static class PushPlayer2DPatch
 {

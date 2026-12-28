@@ -110,9 +110,7 @@ public class PositionSync : BaseTargetSync
                 return;
             }
 
-            player.Player.Controller.enabled = false;
-            target.transform.position = Correct(target.transform.position, sync.Position);
-            player.Player.Controller.enabled = true;
+            player.Player.MoveTo(Correct(target.transform.position, sync.Position));
         }
         else
         {

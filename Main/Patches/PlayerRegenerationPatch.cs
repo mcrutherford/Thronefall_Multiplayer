@@ -33,7 +33,7 @@ internal static class PlayerRegenerationPatch
         }
 
         var multiplier = changed.PlayerHealthRegenerationMultiplyer / __state;
-        foreach (PlayerInteraction pawn in PawnCooldowns.All())
+        foreach (var pawn in Pawns.All())
         {
             if (pawn.TryGetComponent<PlayerUpgradeManager>(out var upgrades) && upgrades != changed)
             {

@@ -56,7 +56,7 @@ public static class CommandUnitsPatch
             return;
         }
 
-        if (SceneTransitionManagerPatch.InLevelSelect)
+        if (Scenes.InLevelSelect)
         {
             self.commandingIndicator.SetActive(false);
             return;
@@ -356,16 +356,8 @@ public static class CommandUnitsPatch
         unitBuffer.Value.Clear();
         unitBuffer.Value.AddRange(units);
 
-        var id = self.GetComponent<Identifier>();
-        var packet = new CommandPlacePacket { Player = id.Id };
-        foreach (var unit in units)
-        {
-            packet.Units.Add(new CommandPlacePacket.UnitData
-            {
-                Unit = new IdentifierData(unit.GetComponent<Identifier>()),
-                Home = unit.HomePosition
-            });
-        }
+        var packet = new CommandPlacePacket { Player = self.GetComponent<Identifier>().Id };
+        packet.Add(units);
 
         Plugin.Instance.Network.Send(packet, true);
     }
@@ -432,20 +424,8 @@ public static class CommandUnitsPatch
             return;
         }
 
-        var packet = new CommandHoldPositionPacket();
-        packet.Player = data.id;
-        var unitBuffer = Traverse.Create(self).Field<List<PathfindMovementPlayerunit>>("playerUnitsCommandingBuffer");
-        foreach (var unit in unitBuffer.Value)
-        {
-            packet.Units.Add(
-                new CommandHoldPositionPacket.UnitData
-                {
-                    Unit = new IdentifierData(unit.GetComponent<Identifier>()),
-                    Home = unit.HomePosition
-                }
-            );
-        }
-
+        var packet = new CommandHoldPositionPacket { Player = data.id };
+        packet.Add(Traverse.Create(self).Field<List<PathfindMovementPlayerunit>>("playerUnitsCommandingBuffer").Value);
         Plugin.Instance.Network.Send(packet, true);
     }
 

@@ -7,7 +7,8 @@ using UnityEngine.SceneManagement;
 namespace ThronefallMP.Network;
 
 // The waves of bosses belong to the bosses, not to the EnemySpawner's list, so they need numbers of their own. Every machine
-// makes the same list when it first needs it: sorted by where the boss is in the level, and by the place in its wave.
+// makes the same list when it first needs it: sorted by the names above the boss, by its place among those with the same
+// names, and by the place in its wave.
 public static class BossSpawnRegistry
 {
     // Keep the numbers of one boss's different waves apart.
@@ -54,13 +55,13 @@ public static class BossSpawnRegistry
         }
 
         DragonDeathSpawns.Clear();
-        var entries = new List<(string path, int index, Spawn spawn)>();
+        var entries = new List<(string path, string place, int index, Spawn spawn)>();
         foreach (var boss in All<Ghostqueen>())
         {
             var spawn = Traverse.Create(boss).Field<Spawn>("waveToSpawn").Value;
             if (spawn != null)
             {
-                entries.Add((Helpers.GetPath(boss.transform), 0, spawn));
+                entries.Add((Helpers.GetPath(boss.transform), Helpers.HierarchyKey(boss.transform), 0, spawn));
             }
         }
 
@@ -102,6 +103,7 @@ public static class BossSpawnRegistry
         entries.Sort((a, b) =>
         {
             var order = string.CompareOrdinal(a.path, b.path);
+            order = order != 0 ? order : string.CompareOrdinal(a.place, b.place);
             return order != 0 ? order : a.index.CompareTo(b.index);
         });
 
@@ -122,7 +124,7 @@ public static class BossSpawnRegistry
         {
             for (var i = 0; i < (wave?.spawns?.Count ?? 0); ++i)
             {
-                entries.Add((Helpers.GetPath(owner.transform), first + i, wave.spawns[i]));
+                entries.Add((Helpers.GetPath(owner.transform), Helpers.HierarchyKey(owner.transform), first + i, wave.spawns[i]));
             }
         }
     }

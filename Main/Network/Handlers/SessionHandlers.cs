@@ -20,7 +20,7 @@ internal static class SessionHandlers
         }
         else if (Plugin.Instance.Network.Authenticate(packet.Password))
         {
-            if (!SceneTransitionManagerPatch.InLevelSelect || SceneTransitionManager.instance.SceneTransitionIsRunning)
+            if (!Scenes.InLevelSelect || SceneTransitionManager.instance.SceneTransitionIsRunning)
             {
                 // Pawns only exist once the level select has loaded. The player asks again every two seconds.
                 return;
@@ -47,10 +47,10 @@ internal static class SessionHandlers
             PartnerProgress.Use(others);
             // Currently we only allow joining a lobby if we are in level select.
             var manager = SceneTransitionManager.instance;
-            if (SceneTransitionManagerPatch.InLevelSelect)
+            if (Scenes.InLevelSelect)
             {
                 // An invite accepted on the map: it reads beaten levels when it loads, and still shows our own.
-                SceneTransitionManagerPatch.Transition(SceneTransitionManagerPatch.CurrentScene, SceneTransitionManagerPatch.CurrentScene);
+                SceneTransitionManagerPatch.Transition(Scenes.Current, Scenes.Current);
             }
             else
             {
@@ -73,21 +73,16 @@ internal static class SessionHandlers
         }
 
         Plugin.Log.LogInfoFiltered("PacketHandler", "Received player list");
-        var steamId = SteamUser.GetSteamID();
         // Before any pawn is made: who is the local player decides what a pawn gets.
-        Plugin.Instance.PlayerManager.LocalId = packet.Players.FirstOrDefault(p => p.SteamId == steamId).Id;
+        Plugin.Instance.PlayerManager.LocalId = packet.Players.FirstOrDefault(p => p.SteamId == self).Id;
         foreach (var data in packet.Players)
         {
             var player = Plugin.Instance.PlayerManager.CreateOrGet(data.SteamId, data.Id);
             player.SpawnID = data.SpawnId;
-            if (player.Object == null && !Plugin.Instance.PlayerManager.InstantiatePlayer(player, data.Position))
+            if (player.Object != null || Plugin.Instance.PlayerManager.InstantiatePlayer(player, data.Position))
             {
-                continue;
+                player.MoveTo(data.Position);
             }
-
-            player.Controller.enabled = false;
-            player.Object.transform.position = data.Position;
-            player.Controller.enabled = true;
         }
     }
 

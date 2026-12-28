@@ -7,7 +7,7 @@ namespace ThronefallMP.Patches;
 // oldParent is captured in OnEnable from transform.parent — null for objects enabled at the scene
 // root (the mod's pawn spawns) and destroyed when the mod destroys the vanilla player. Vanilla's
 // Update derefs it unguarded, flooding NullReferenceExceptions every frame. Skip the update when
-// there is no parent to restore to. (No On.* hook for this type in the profile MMHOOK — Harmony.)
+// there is no parent to restore to.
 [HarmonyPatch(typeof(FreezePositionOnEnable), "Update")]
 public static class FreezePositionOnEnablePatch
 {

@@ -96,7 +96,7 @@ public partial class Network
     // On the way to the title screen the session is closed once more, which would end the new one as well.
     private static IEnumerator JoinInvited(CSteamID lobby, string friend)
     {
-        while (SceneTransitionManagerPatch.CurrentScene == "_StartMenu" && SceneTransitionManager.instance != null &&
+        while (Scenes.Current == Scenes.StartMenu && SceneTransitionManager.instance != null &&
                SceneTransitionManager.instance.SceneTransitionIsRunning)
         {
             yield return null;
@@ -210,7 +210,7 @@ public partial class Network
         }
 
         _nextLobbyCheck = Time.realtimeSinceStartup + LobbyCheckInterval;
-        if (AfterMatchSave.Pending || (Server && !SceneTransitionManagerPatch.InLevelSelect))
+        if (AfterMatchSave.Pending || (Server && !Scenes.InLevelSelect))
         {
             // The end screen still saves the group's progress. And a host's level needs nobody else; without a lobby it
             // ends on the way back to the level select.
@@ -233,7 +233,7 @@ public partial class Network
         _failedLobbyChecks = 0;
         Plugin.Log.LogWarning($"Network> no longer in lobby {Lobby.m_SteamID}, leaving the game");
         Local();
-        SceneTransitionManagerPatch.Transition("_StartMenu", SceneTransitionManagerPatch.CurrentScene);
+        SceneTransitionManagerPatch.Transition(Scenes.StartMenu, Scenes.Current);
         UIManager.CreateMessageDialog("Connection lost",
             "Steam lost the connection to the lobby.\nOpen Multiplayer to join or host again.");
     }

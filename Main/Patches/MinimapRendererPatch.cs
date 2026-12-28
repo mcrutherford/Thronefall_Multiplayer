@@ -33,7 +33,7 @@ internal static class MinimapRendererPatch
         try
         {
             ___matPlayer.color = PartnerMarkers.PartnerColor;
-            foreach (PlayerInteraction pawn in PawnCooldowns.All())
+            foreach (var pawn in Pawns.All())
             {
                 var other = pawn.GetComponent<PlayerMovement>();
                 if (other != null && other != own)

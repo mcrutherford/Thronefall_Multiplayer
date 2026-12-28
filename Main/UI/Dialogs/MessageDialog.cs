@@ -113,15 +113,4 @@ public class MessageDialog : BaseDialog
         Destroy(gameObject);
     }
 
-    protected override void OnEnable()
-    {
-        base.OnEnable();
-        ++UIFramePatch.DisableGameUIInputCount;
-    }
-
-    protected override void OnDisable()
-    {
-        base.OnDisable();
-        --UIFramePatch.DisableGameUIInputCount;
-    }
 }

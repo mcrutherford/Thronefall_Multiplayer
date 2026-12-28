@@ -39,14 +39,14 @@ public class LevelDataSync : BaseSync
 
     protected override bool ShouldUpdate =>
         Plugin.Instance.Network.Server &&
-        SceneTransitionManagerPatch.CurrentScene != "_StartMenu";
+        Scenes.Current != Scenes.StartMenu;
 
     protected override BasePacket CreateSyncPacket()
     {
         var packet = new SyncLevelDataPacket
         {
-            Level = SceneTransitionManagerPatch.CurrentScene,
-            FreshStart = _freshLevel != null && _freshLevel == SceneTransitionManagerPatch.CurrentScene,
+            Level = Scenes.Current,
+            FreshStart = _freshLevel != null && _freshLevel == Scenes.Current,
             EndlessSeed = EndlessWavesPatch.Seed
         };
         foreach (var player in Plugin.Instance.PlayerManager.GetAllPlayers())
@@ -96,7 +96,7 @@ public class LevelDataSync : BaseSync
             return;
         }
 
-        if (packet.From != SceneTransitionManagerPatch.CurrentScene)
+        if (packet.From != Scenes.Current)
         {
             Plugin.Instance.Network.SendSingle(CreateSyncPacket(), peer);
             return;
@@ -113,7 +113,7 @@ public class LevelDataSync : BaseSync
             return;
         }
 
-        if (DlcOwnership.IsLevelSelect(packet.To))
+        if (Scenes.IsLevelSelect(packet.To))
         {
             SceneTransitionManagerPatch.Transition(packet.To, packet.From);
             return;
@@ -240,7 +240,7 @@ public class LevelDataSync : BaseSync
 
         _activeRequest = null;
         var network = Plugin.Instance.Network;
-        if (network.Online && network.Server && SceneTransitionManagerPatch.CurrentScene == request.To &&
+        if (network.IsHost && Scenes.Current == request.To &&
             !SceneTransitionManager.instance.SceneTransitionIsRunning)
         {
             Restart(request);
@@ -250,7 +250,7 @@ public class LevelDataSync : BaseSync
     // A restart of a level that the host has left while the others picked their weapons.
     private static bool LeftBehind(LevelRequest request)
     {
-        return request != null && request.Restart && request.To != SceneTransitionManagerPatch.CurrentScene;
+        return request != null && request.Restart && request.To != Scenes.Current;
     }
 
     // After leaving the lobby nobody answers any more.
@@ -437,7 +437,7 @@ public class LevelDataSync : BaseSync
         // In the level select the players still choose. Player.Weapon is the last level's weapon there, and equipping it
         // took away the weapon just picked, each time somebody changed a perk. While the loadout popup is open its own
         // packets carry the perks too; an older set from here would undo the latest click.
-        var choosing = SceneTransitionManagerPatch.InLevelSelect && packet.Level == SceneTransitionManagerPatch.CurrentScene;
+        var choosing = Scenes.InLevelSelect && packet.Level == Scenes.Current;
         var pick = choosing ? Equip.LocalWeapon : Equipment.Invalid;
         var applyLoadout = !choosing || !LoadoutFrames.PopupOpen;
         if (applyLoadout)
@@ -468,7 +468,7 @@ public class LevelDataSync : BaseSync
         }
 
         // Where this machine is going counts: from its end screen to the map, while the host starts the same level again.
-        if (packet.Level != (SceneTransitionManagerPatch.PendingLevel ?? SceneTransitionManagerPatch.CurrentScene))
+        if (packet.Level != (SceneTransitionManagerPatch.PendingLevel ?? Scenes.Current))
         {
             if (packet.FreshStart)
             {
@@ -477,13 +477,13 @@ public class LevelDataSync : BaseSync
                 MatchSaveLoadHandler.OverwriteCurrentSave = true;
                 SaveSync.ForgetHostSave(packet.Level);
             }
-            else if (!DlcOwnership.IsLevelSelect(packet.Level))
+            else if (!Scenes.IsLevelSelect(packet.Level))
             {
                 // The host continues: a flag left set by an earlier fresh start that never reached a dawn save
                 // would make this client skip the host's save.
                 MatchSaveLoadHandler.OverwriteCurrentSave = false;
             }
-            SceneTransitionManagerPatch.Transition(packet.Level, SceneTransitionManagerPatch.CurrentScene);
+            SceneTransitionManagerPatch.Transition(packet.Level, Scenes.Current);
         }
     }
 

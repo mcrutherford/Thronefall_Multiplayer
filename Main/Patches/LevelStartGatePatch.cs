@@ -28,7 +28,7 @@ public static class LevelStartGatePatch
 
     private static bool MarkReady()
     {
-        if (!Plugin.Instance.Network.Online || !SceneTransitionManagerPatch.InLevelSelect)
+        if (!Plugin.Instance.Network.Online || !Scenes.InLevelSelect)
         {
             return false;
         }

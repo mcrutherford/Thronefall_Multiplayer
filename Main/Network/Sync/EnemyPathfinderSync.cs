@@ -32,7 +32,6 @@ public class EnemyPathfinderSync : BaseTargetSync
     protected override BasePacket CreateSyncPacket(IdentifierData id, GameObject target)
     {
         var pathfinder = target.GetComponent<PathfindMovementEnemy>();
-        // We should send nextPathPointIndex but not check it in the hash.
         var seekToTaggedObj = Traverse.Create(pathfinder).Field<TaggedObject>("seekToTaggedObj");
         var nextPathPointIndex = Traverse.Create(pathfinder).Field<int>("nextPathPointIndex");
         var path = Traverse.Create(pathfinder).Field<List<Vector3>>("path");
@@ -58,23 +57,8 @@ public class EnemyPathfinderSync : BaseTargetSync
         var a = (SyncEnemyPathfinderPacket)current;
         var b = (SyncEnemyPathfinderPacket)last;
 
-        if (a.Path.Count != b.Path.Count)
-        {
-            return false;
-        }
-
-        for (var i = 0; i < a.Path.Count; ++i)
-        {
-            // BUGFIX: was '< EpsilonSqr' (≈0), which flagged identical paths as changed and resent the whole
-            // path every frame (flooding the reliable channel). A point counts as changed when it DIFFERS.
-            if ((a.Path[i] - b.Path[i]).sqrMagnitude > Helpers.PositionEpsilonSqr)
-            {
-                return false;
-            }
-        }
-
-        return a.TargetObject.Type == b.TargetObject.Type
-               && a.TargetObject.Id == b.TargetObject.Id
+        return Helpers.SamePath(a.Path, b.Path)
+               && a.TargetObject.Equals(b.TargetObject)
                && a.Slowed == b.Slowed;
     }
 

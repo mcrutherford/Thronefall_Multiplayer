@@ -36,6 +36,8 @@ public partial class Network : MonoBehaviour
 
     public bool Server { get; private set; }
     public bool Online { get; private set; }
+    public bool IsHost => Online && Server;
+    public bool IsClient => Online && !Server;
     public CSteamID Owner { get; private set; }
     public CSteamID Lobby { get; private set; }
     public static CSteamID SteamId => SteamUser.GetSteamID();
@@ -98,10 +100,10 @@ public partial class Network : MonoBehaviour
         Plugin.Log.LogInfoFiltered("Network", $"Sending peer sync");
         Send(packet);
 
-        if (groupChanged && SceneTransitionManagerPatch.InLevelSelect)
+        if (groupChanged && Scenes.InLevelSelect)
         {
             // The overworld reads beaten levels when it loads, so reload it with the group's progress.
-            SceneTransitionManagerPatch.Transition(SceneTransitionManagerPatch.CurrentScene, SceneTransitionManagerPatch.CurrentScene);
+            SceneTransitionManagerPatch.Transition(Scenes.Current, Scenes.Current);
         }
 
         ProgressSync.Push();
@@ -124,13 +126,13 @@ public partial class Network : MonoBehaviour
 
         var manager = SceneTransitionManager.instance;
         if (!Online || !Server || !_peers.Contains(player) || DlcOwnership.OwnsCraaghelm(Lobby, player) ||
-            SceneTransitionManagerPatch.CurrentScene != manager.levelSelectSceneCraaghelm)
+            Scenes.Current != manager.levelSelectSceneCraaghelm)
         {
             yield break;
         }
 
         manager.SetLastLevelSelectEntered(manager.levelSelectScene);
-        SceneTransitionManagerPatch.Transition(manager.levelSelectScene, SceneTransitionManagerPatch.CurrentScene);
+        SceneTransitionManagerPatch.Transition(manager.levelSelectScene, Scenes.Current);
         UIManager.CreateMessageDialog("Craaghelm DLC required",
             $"{SteamFriends.GetFriendPersonaName(player)} does not have the Craaghelm DLC, so you go on together on the other map.");
     }
@@ -284,10 +286,10 @@ public partial class Network : MonoBehaviour
         player.SpawnID = 0;
         Owner = CSteamID.Nil;
         Plugin.Instance.PlayerManager.InstantiatePlayer(player, player.SpawnLocation);
-        if (SceneTransitionManagerPatch.LeftOnlineLevel && SceneTransitionManagerPatch.CurrentScene != "_StartMenu")
+        if (SceneTransitionManagerPatch.LeftOnlineLevel && Scenes.Current != Scenes.StartMenu)
         {
             // Going on alone in the group's level would not be saved anywhere.
-            SceneTransitionManagerPatch.Transition("_StartMenu", SceneTransitionManagerPatch.CurrentScene);
+            SceneTransitionManagerPatch.Transition(Scenes.StartMenu, Scenes.Current);
         }
     }
 
@@ -393,7 +395,7 @@ public partial class Network : MonoBehaviour
     private void OnSceneChanged(Scene scene, LoadSceneMode mode)
     {
         Plugin.Log.LogInfoFiltered("Network", $"Scene loaded '{scene.name}'");
-        if (scene.name == "_StartMenu")
+        if (scene.name == Scenes.StartMenu)
         {
             Plugin.Instance.PlayerManager.SetPrefab(null);
             Local();
@@ -468,6 +470,50 @@ public partial class Network : MonoBehaviour
         HandleMessage("Server", $"Player {SteamFriends.GetFriendPersonaName(id)} left");
     }
 
+    private void BecomeHost()
+    {
+        HandleMessage("Server", "You are hosting now");
+        Server = true;
+        AwaitingApproval = false;
+        DlcOwnership.Publish(Lobby);
+        // Being the only one left and ready would start the level right away.
+        LoadoutFrames.CloseAllPopupFrames();
+        LoadoutState.Reset();
+        // The other players connect again and get new ids. Entries of those who don't would block level starts.
+        foreach (var other in Plugin.Instance.PlayerManager.GetAllPlayers()
+                     .Where(p => p.Id != Plugin.Instance.PlayerManager.LocalId).ToArray())
+        {
+            Plugin.Instance.PlayerManager.Remove(other.Id);
+        }
+
+        // Every dawn the old host sent its match save; keep it so the run continues from the last dawn.
+        SaveSync.AdoptHostSaves();
+        UIManager.CreateMessageDialog("You are now the host",
+            (Scenes.InLevelSelect
+                ? "The host left.\n"
+                : "The host left. Pick the level and press Continue to go on from the last dawn.\n") +
+            "The old host can join again from Recent players in the Multiplayer menu.");
+        if (!Scenes.InLevelSelect)
+        {
+            // Mid-level state (enemies, units, pathing) only existed on the old host, and players can only
+            // join in level select.
+            if (DlcOwnership.MembersMissingCraaghelm(Lobby).Count > 0)
+            {
+                SceneTransitionManager.instance.SetLastLevelSelectEntered(SceneTransitionManager.instance.levelSelectScene);
+                SceneTransitionManager.instance.TransitionFromNullToLevelSelect();
+            }
+            else
+            {
+                // The level's own map. The last one entered is only known on the machine that went through the gate.
+                SceneTransitionManager.instance.TransitionToLevelSelect();
+            }
+        }
+        else
+        {
+            SteamMatchmaking.SetLobbyJoinable(Lobby, true);
+        }
+    }
+
     private void MigrateServer()
     {
         Owner = SteamMatchmaking.GetLobbyOwner(Lobby);
@@ -482,47 +528,7 @@ public partial class Network : MonoBehaviour
 
         if (Owner == SteamUser.GetSteamID())
         {
-            // We are now the host.
-            HandleMessage("Server", "You are hosting now");
-            Server = true;
-            AwaitingApproval = false;
-            DlcOwnership.Publish(Lobby);
-            // Being the only one left and ready would start the level right away.
-            LoadoutFrames.CloseAllPopupFrames();
-            LoadoutState.Reset();
-            // The other players connect again and get new ids. Entries of those who don't would block level starts.
-            foreach (var other in Plugin.Instance.PlayerManager.GetAllPlayers()
-                         .Where(p => p.Id != Plugin.Instance.PlayerManager.LocalId).ToArray())
-            {
-                Plugin.Instance.PlayerManager.Remove(other.Id);
-            }
-
-            // Every dawn the old host sent its match save; keep it so the run continues from the last dawn.
-            SaveSync.AdoptHostSaves();
-            UIManager.CreateMessageDialog("You are now the host",
-                (SceneTransitionManagerPatch.InLevelSelect
-                    ? "The host left.\n"
-                    : "The host left. Pick the level and press Continue to go on from the last dawn.\n") +
-                "The old host can join again from Recent players in the Multiplayer menu.");
-            if (!SceneTransitionManagerPatch.InLevelSelect)
-            {
-                // Mid-level state (enemies, units, pathing) only existed on the old host, and players can only
-                // join in level select.
-                if (DlcOwnership.MembersMissingCraaghelm(Lobby).Count > 0)
-                {
-                    SceneTransitionManager.instance.SetLastLevelSelectEntered(SceneTransitionManager.instance.levelSelectScene);
-                    SceneTransitionManager.instance.TransitionFromNullToLevelSelect();
-                }
-                else
-                {
-                    // The level's own map. The last one entered is only known on the machine that went through the gate.
-                    SceneTransitionManager.instance.TransitionToLevelSelect();
-                }
-            }
-            else
-            {
-                SteamMatchmaking.SetLobbyJoinable(Lobby, true);
-            }
+            BecomeHost();
         }
         else
         {

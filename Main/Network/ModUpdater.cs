@@ -107,7 +107,7 @@ public class ModUpdater : MonoBehaviour
         }
 
         var network = Plugin.Instance.Network;
-        if (network.Online && network.Server)
+        if (network.IsHost)
         {
             _requests.Receive(HandleRequest);
         }

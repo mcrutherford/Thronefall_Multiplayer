@@ -7,7 +7,6 @@ public class SyncHpPacket : BasePacket
     public const PacketId PacketID = PacketId.SyncHp;
 
     public IdentifierData Target;
-    //public float MaxHp; // Maybe sync this?
     public float Hp;
     public float MaxHp;
     public bool KnockedOut;

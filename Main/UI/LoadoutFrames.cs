@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using ThronefallMP.Network;
 using ThronefallMP.Patches;
@@ -108,16 +109,13 @@ public static class LoadoutFrames
         }
 
         var fields = Traverse.Create(helper);
-        foreach (var name in new[] { "weapons", "perks", "mutators" })
+        var element = fields.Field<List<TFUIEquippable>>("weapons").Value
+            .Concat(fields.Field<List<TFUIEquippable>>("perks").Value)
+            .Concat(fields.Field<List<TFUIEquippable>>("mutators").Value)
+            .FirstOrDefault(e => e.Data == selected);
+        if (element != null)
         {
-            foreach (var element in fields.Field<List<TFUIEquippable>>(name).Value)
-            {
-                if (element.Data == selected)
-                {
-                    frame.Select(element);
-                    return;
-                }
-            }
+            frame.Select(element);
         }
     }
 
@@ -206,7 +204,7 @@ public static class LoadoutFrames
     }
 
     public static bool PopupOpen =>
-        SceneTransitionManagerPatch.InLevelSelect &&
+        Scenes.InLevelSelect &&
         UIFrameManager.instance != null &&
         IsPopupFrame(UIFrameManager.instance.ActiveFrame);
 

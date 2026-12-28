@@ -67,7 +67,7 @@ public class WeaponDialog : BaseDialog
         }
 
         // Confirming without choosing keeps the weapon this player had.
-        var current = SceneTransitionManagerPatch.InLevelSelect
+        var current = Scenes.InLevelSelect
             ? Equip.LocalWeapon
             : Plugin.Instance.PlayerManager.LocalPlayer?.Weapon ?? Equipment.Invalid;
         _selectedEquipment = choices.Contains(current) ? current : choices[0];
@@ -266,9 +266,8 @@ public class WeaponDialog : BaseDialog
     protected override void OnEnable()
     {
         base.OnEnable();
-        ++UIFramePatch.DisableGameUIInputCount;
         // In a level the end screen may be underneath, and it saves the match's rewards only when it has finished.
-        if (UIFrameManager.instance != null && SceneTransitionManagerPatch.InLevelSelect)
+        if (UIFrameManager.instance != null && Scenes.InLevelSelect)
         {
             UIFrameManager.instance.CloseAllFrames();
         }
@@ -282,7 +281,6 @@ public class WeaponDialog : BaseDialog
     protected override void OnDisable()
     {
         base.OnDisable();
-        --UIFramePatch.DisableGameUIInputCount;
         if (LocalGamestate.Instance != null)
         {
             var frame = UIFrameManager.instance != null ? UIFrameManager.instance.ActiveFrame : null;

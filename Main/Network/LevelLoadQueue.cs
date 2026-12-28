@@ -36,7 +36,7 @@ public static class LevelLoadQueue
             return false;
         }
 
-        var level = pending ?? SceneTransitionManagerPatch.CurrentScene;
+        var level = pending ?? Scenes.Current;
         Plugin.Log.LogInfo($"LevelLoadQueue> {what} waits for '{level}' to load");
         Waiting.Add(new Entry { Level = level, Apply = apply });
         return true;
@@ -93,7 +93,7 @@ public static class LevelLoadQueue
 
     public static void Apply()
     {
-        var actions = Waiting.FindAll(w => w.Level == SceneTransitionManagerPatch.CurrentScene);
+        var actions = Waiting.FindAll(w => w.Level == Scenes.Current);
         Waiting.Clear();
         foreach (var entry in actions)
         {

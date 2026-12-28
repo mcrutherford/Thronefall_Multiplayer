@@ -14,7 +14,7 @@ internal static class FinalBossDragonPatch
     private static bool Prefix()
     {
         var network = Plugin.Instance.Network;
-        return !network.Online || network.Server;
+        return !network.IsClient;
     }
 
     // Places the stage 2 spawner where the host did and enables it, once. A no-op on the host, where vanilla

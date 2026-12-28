@@ -28,7 +28,7 @@ internal static class MatchHandlers
         }
 
         // Alone there may be no Steam to ask who we are.
-        if (Plugin.Instance.Network.Online && Plugin.Instance.Network.Server && sender != Network.SteamId)
+        if (Plugin.Instance.Network.IsHost && sender != Network.SteamId)
         {
             Plugin.Instance.Network.Send(packet);
         }
@@ -148,7 +148,6 @@ internal static class MatchHandlers
         EndMatch(LocalGamestate.State.AfterMatchDefeat, true);
     }
 
-    // The game decides a victory on each machine by its own count of the waves, which can be one behind on a client.
     public static void Victory(VictoryPacket _)
     {
         EndMatch(LocalGamestate.State.AfterMatchVictory, false);

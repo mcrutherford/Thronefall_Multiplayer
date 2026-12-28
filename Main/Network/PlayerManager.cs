@@ -43,6 +43,14 @@ public class PlayerManager
             }
         }
 
+        // The controller would carry it back.
+        public void MoveTo(Vector3 position)
+        {
+            Controller.enabled = false;
+            Object.transform.position = position;
+            Controller.enabled = true;
+        }
+
         public Vector3 SpawnLocation => SpawnPoint(Plugin.Instance.PlayerManager.SpawnLocation, SpawnID);
     }
 

@@ -290,7 +290,7 @@ public class PartnerMarkers : MonoBehaviour
         }
     }
 
-    private static bool SceneTransitionManagerInLevelSelect => Patches.SceneTransitionManagerPatch.InLevelSelect;
+    private static bool SceneTransitionManagerInLevelSelect => Scenes.InLevelSelect;
 
     private static RectTransform Box(string boxName, Transform parent, Vector2 position, Vector2 size)
     {

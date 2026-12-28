@@ -15,6 +15,12 @@ public static class GlobalData
     public static void Reset()
     {
         Internal = default;
+        ForgetSpending();
+    }
+
+    // The host has answered, or never will.
+    public static void ForgetSpending()
+    {
         LocalBalanceDelta = 0;
         LocalEnergyCoreDelta = 0;
     }

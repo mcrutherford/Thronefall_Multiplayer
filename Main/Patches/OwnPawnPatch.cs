@@ -54,12 +54,7 @@ internal static class SpannerReturnPatch
 {
     private static void Prefix(TaggedObject ___firedBy, out PlayerMovement __state)
     {
-        __state = PlayerMovement.instance;
-        var thrower = ___firedBy != null ? ___firedBy.GetComponentInParent<PlayerMovement>() : null;
-        if (thrower != null)
-        {
-            PlayerMovement.instance = thrower;
-        }
+        __state = Pawns.Pretend(Pawns.Of(___firedBy));
     }
 
     private static void Finalizer(PlayerMovement __state)

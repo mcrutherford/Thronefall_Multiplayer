@@ -13,7 +13,7 @@ internal static class LoadoutHandlers
 {
     public static void Open(LoadoutOpenPacket packet)
     {
-        if (!SceneTransitionManagerPatch.InLevelSelect || UIFrameManager.instance == null ||
+        if (!Scenes.InLevelSelect || UIFrameManager.instance == null ||
             SceneTransitionManager.instance.SceneTransitionIsRunning)
         {
             // Still loading: the LoadoutWatcher asks for the popup's state once the level select is up.
@@ -167,7 +167,7 @@ internal static class LoadoutHandlers
 
     public static void Selection(LoadoutSelectionPacket packet)
     {
-        if (PerkManager.instance == null || !SceneTransitionManagerPatch.InLevelSelect || !LoadoutFrames.PopupOpen)
+        if (PerkManager.instance == null || !Scenes.InLevelSelect || !LoadoutFrames.PopupOpen)
         {
             // Never rewrite the live perk set mid-level (a toggle relayed during the level-start race
             // would otherwise strip and re-add perks during gameplay). Likewise a machine whose popup
@@ -235,7 +235,7 @@ internal static class LoadoutHandlers
 
     public static void Close(LoadoutClosePacket _)
     {
-        if (!SceneTransitionManagerPatch.InLevelSelect || UIFrameManager.instance == null)
+        if (!Scenes.InLevelSelect || UIFrameManager.instance == null)
         {
             return;
         }

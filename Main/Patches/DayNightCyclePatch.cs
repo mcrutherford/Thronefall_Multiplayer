@@ -68,11 +68,7 @@ public static class DayNightCyclePatch
             TimedOut = timedOut
         }, true);
 
-        // Vanilla decides victory locally inside SwitchToDayCoroutine off the private, unsynced EnemySpawner
-        // wavenumber, so a peer whose wave count lags never transitions and its victory screen sticks. When this
-        // (the host) clears the final wave, broadcast victory authoritatively, like defeat's ResignPacket, so all
-        // peers transition together. MatchOver == wavenumber >= waves.Count-1 && !SpawningInProgress, so this only
-        // fires on the genuinely final day.
+        // Each machine decides a victory by its own count of the waves. One that is behind would never see the end screen.
         if (EnemySpawner.instance.MatchOver)
         {
             self.StartCoroutine(AnnounceVictory(self));
@@ -174,13 +170,9 @@ public static class DayNightCyclePatch
         num += TagManager.instance.freeCoins.Count;
         num += self.CoinCountToBeHarvested;
         levelDataForActiveScene.dayToDayNetworth.Add(num);
-        var players = Plugin.Instance.PlayerManager.GetAllPlayerData()
-            .Where(x => x != null)
-            .Select(x => x.GetComponent<PlayerInteraction>())
-            .ToArray();
         foreach (var coin in TagManager.instance.freeCoins)
         {
-            var closest = Helpers.FindClosest(players, coin.transform.position);
+            var closest = Pawns.Closest(coin.transform.position);
             if (coin.IsFree)
             {
                 coin.SetTarget(closest);
@@ -193,7 +185,7 @@ public static class DayNightCyclePatch
             {
                 if (core.IsFree)
                 {
-                    core.SetTarget(Helpers.FindClosest(players, core.transform.position));
+                    core.SetTarget(Pawns.Closest(core.transform.position));
                 }
             }
         }

@@ -189,15 +189,11 @@ public partial class LobbyListPanel
 
         _connect = UIHelper.CreateButton(buttons, "connect", "Connect");
         _connect.OnClick += ConnectToSelectedLobby;
-        _connect.OnExit += () => { _muteSound = false; };
-        _connect.OnSelected += PlaySelectSound;
         UIHelper.SetLayoutElement(_connect.gameObject, minWidth: 160, preferredWidth: 300);
         _connect.SetInteractable(false);
 
         _directConnect = UIHelper.CreateButton(buttons, "direct_connect", "Direct Connect");
         _directConnect.OnClick += DirectConnect;
-        _directConnect.OnExit += () => { _muteSound = false; };
-        _directConnect.OnSelected += PlaySelectSound;
         UIHelper.SetLayoutElement(_directConnect.gameObject, minWidth: 160, preferredWidth: 300);
 
         Host = UIHelper.CreateButton(buttons, "host", "Host");
@@ -206,14 +202,10 @@ public partial class LobbyListPanel
             UIManager.HostPanel.Enabled = true;
             ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.ButtonApply);
         };
-        Host.OnExit += () => { _muteSound = false; };
-        Host.OnSelected += PlaySelectSound;
         UIHelper.SetLayoutElement(Host.gameObject, minWidth: 100, preferredWidth: 300);
 
         _back = UIHelper.CreateButton(buttons, "back", "Back");
         _back.OnClick += OnBack;
-        _back.OnExit += () => { _muteSound = false; };
-        _back.OnSelected += PlaySelectSound;
         UIHelper.SetLayoutElement(_back.gameObject, minWidth: 100, preferredWidth: 300);
     }
 

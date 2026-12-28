@@ -1,6 +1,7 @@
 using System.Linq;
 using HarmonyLib;
 using ThronefallMP.Network.Packets.PlayerCommand;
+using ThronefallMP.Utils;
 using UnityEngine;
 
 namespace ThronefallMP.Patches;
@@ -111,7 +112,7 @@ internal static class PowerUpPatch
     private static ScheduledActivationInteractor[] All()
     {
         return Object.FindObjectsOfType<ScheduledActivationInteractor>(true)
-            .OrderBy(i => CutOpenPathPatch.HierarchyKey(i.transform), System.StringComparer.Ordinal)
+            .OrderBy(i => Helpers.HierarchyKey(i.transform), System.StringComparer.Ordinal)
             .ToArray();
     }
 }

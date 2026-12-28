@@ -25,9 +25,7 @@ public class SaveSync : MonoBehaviour
     // path -> what we last wrote there for the host.
     private static readonly Dictionary<string, string> Written = new();
 
-    private static bool IsClient => Plugin.Instance.Network.Online && !Plugin.Instance.Network.Server;
     private static string WeaponKey(CSteamID player) => $"mpWeapon_{player.m_SteamID}";
-    private static bool IsHost => Plugin.Instance.Network.Online && Plugin.Instance.Network.Server;
 
     private static string FullPath(string map) =>
         SaveServicesLocator.Instance.GetFullSavePath(Patches.MatchSavePathPatch.FilePrefix + map + ".json");
@@ -35,7 +33,7 @@ public class SaveSync : MonoBehaviour
     // fresh: the level is being started over, so clients must not load the existing save.
     public static void SendSave(string map, bool fresh = false)
     {
-        if (!IsHost || string.IsNullOrEmpty(map))
+        if (!Plugin.Instance.Network.IsHost || string.IsNullOrEmpty(map))
         {
             return;
         }
@@ -164,7 +162,7 @@ public class SaveSync : MonoBehaviour
 
     private void Update()
     {
-        if (!SteamManager.Initialized || !IsClient)
+        if (!SteamManager.Initialized || !Plugin.Instance.Network.IsClient)
         {
             return;
         }
@@ -227,9 +225,9 @@ public class SaveSync : MonoBehaviour
     {
         private static bool Prefix(string mapName)
         {
-            if (!IsClient || !HostSaves.TryGetValue(mapName, out var json))
+            if (!Plugin.Instance.Network.IsClient || !HostSaves.TryGetValue(mapName, out var json))
             {
-                if (IsClient)
+                if (Plugin.Instance.Network.IsClient)
                 {
                     Plugin.Log.LogWarning($"SaveSync> no host save received for {mapName}, using local file");
                 }
@@ -260,11 +258,11 @@ public class SaveSync : MonoBehaviour
         {
             __state = Equipment.Invalid;
             var weapon = "";
-            if (IsClient)
+            if (Plugin.Instance.Network.IsClient)
             {
                 __state = Equip.LocalWeapon;
             }
-            else if (IsHost && __instance.TryLoadValue(WeaponKey(SteamUser.GetSteamID()), ref weapon))
+            else if (Plugin.Instance.Network.IsHost && __instance.TryLoadValue(WeaponKey(SteamUser.GetSteamID()), ref weapon))
             {
                 __state = Equip.Convert(weapon);
             }
@@ -284,7 +282,7 @@ public class SaveSync : MonoBehaviour
     {
         private static void Prefix(LocalMatchSaveLoad __instance)
         {
-            if (!IsClient || LocalGamestate.SelectedGameMode == LocalGamestate.GameMode.EternalTrial)
+            if (!Plugin.Instance.Network.IsClient || LocalGamestate.SelectedGameMode == LocalGamestate.GameMode.EternalTrial)
             {
                 return;
             }
@@ -325,7 +323,7 @@ public class SaveSync : MonoBehaviour
         private static void Prefix()
         {
             var map = Traverse.Create(typeof(MatchSaveLoadHandler)).Field<string>("currentMap").Value;
-            if (IsClient && !string.IsNullOrEmpty(map) && HostSaves.TryGetValue(map, out var json) && json != null)
+            if (Plugin.Instance.Network.IsClient && !string.IsNullOrEmpty(map) && HostSaves.TryGetValue(map, out var json) && json != null)
             {
                 MatchSaveLoadHandler.TryLoadRun(map);
             }
@@ -338,12 +336,12 @@ public class SaveSync : MonoBehaviour
         private static bool Prefix()
         {
             // After leaving the session inside a level its run would go into the singleplayer file.
-            if (IsClient || Patches.SceneTransitionManagerPatch.LeftOnlineLevel)
+            if (Plugin.Instance.Network.IsClient || Patches.SceneTransitionManagerPatch.LeftOnlineLevel)
             {
                 return false;
             }
 
-            if (IsHost && MatchSaveLoadHandler.CurrentSave != null)
+            if (Plugin.Instance.Network.IsHost && MatchSaveLoadHandler.CurrentSave != null)
             {
                 foreach (var player in Plugin.Instance.PlayerManager.GetAllPlayers())
                 {
@@ -362,7 +360,7 @@ public class SaveSync : MonoBehaviour
         {
             // From a fresh start until its first dawn the game still holds the abandoned run, and saves that again at a
             // defeat. Sent to the clients, their Retry brought it back.
-            if (IsHost && !MatchSaveLoadHandler.OverwriteCurrentSave)
+            if (Plugin.Instance.Network.IsHost && !MatchSaveLoadHandler.OverwriteCurrentSave)
             {
                 SendSave(Traverse.Create(typeof(MatchSaveLoadHandler)).Field<string>("currentMap").Value);
             }

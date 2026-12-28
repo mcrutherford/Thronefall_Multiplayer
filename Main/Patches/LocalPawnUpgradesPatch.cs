@@ -35,7 +35,7 @@ internal static class PlayerWeaponUpgradesPatch
         _running = true;
         try
         {
-            foreach (PlayerInteraction pawn in PawnCooldowns.All())
+            foreach (var pawn in Pawns.All())
             {
                 PlayerInteraction.instance = pawn;
                 Traverse.Create(upgrade).Method("OnEnable").GetValue();
@@ -78,7 +78,7 @@ internal static class TargetLockUpgradesPatch
         }
 
         var weapons = new List<ManualAttack>();
-        foreach (PlayerInteraction pawn in PawnCooldowns.All())
+        foreach (var pawn in Pawns.All())
         {
             weapons.AddRange(pawn.GetComponentsInChildren<ManualAttack>(true));
         }
@@ -95,7 +95,7 @@ internal static class UpgradeCommanderPatch
 {
     private static void Prefix()
     {
-        foreach (PlayerInteraction pawn in PawnCooldowns.All())
+        foreach (var pawn in Pawns.All())
         {
             // Only does something on the host, which tells the others.
             var command = pawn.GetComponent<CommandUnits>();
@@ -107,7 +107,7 @@ internal static class UpgradeCommanderPatch
     // On a client the units are still in the lists until the host's message arrives.
     private static void Postfix()
     {
-        foreach (PlayerInteraction pawn in PawnCooldowns.All())
+        foreach (var pawn in Pawns.All())
         {
             var command = pawn.GetComponent<CommandUnits>();
             foreach (var unit in command.PlayerUnitsCommanding)

@@ -14,20 +14,26 @@ public static class HpPatch
         On.Hp.SetHpToMaxHp += SetHpToMaxHp;
     }
 
-    public static bool AllowHealthChangeOnClient;
+    // A client changes the health of what everybody has only on the host's word.
+    private static bool _allowed;
+
+    // Something that exists on this machine only looks after itself.
+    private static bool IsShared(Hp hp) => hp.TryGetComponent<Identifier>(out var id) && id.Type != IdentifierType.Invalid;
+
+    private static bool MayChange(Hp hp) => Plugin.Instance.Network.Server || _allowed || !IsShared(hp);
 
     // Restores the flag even when the action throws: left on, a client would apply damage by itself from then on.
     public static void WithHealthChangesAllowed(Action action)
     {
-        var before = AllowHealthChangeOnClient;
-        AllowHealthChangeOnClient = true;
+        var before = _allowed;
+        _allowed = true;
         try
         {
             action();
         }
         finally
         {
-            AllowHealthChangeOnClient = before;
+            _allowed = before;
         }
     }
 
@@ -39,9 +45,7 @@ public static class HpPatch
         bool causedByPlayer,
         bool invokeFeedbackEvents)
     {
-        // Only block damage to targets we can actually identify.
-        var identifier = self.GetComponent<Identifier>();
-        if (identifier == null || identifier.Type == IdentifierType.Invalid)
+        if (!IsShared(self))
         {
             return original(self, amount, damageComingFrom, causedByPlayer, invokeFeedbackEvents);
         }
@@ -54,12 +58,12 @@ public static class HpPatch
             {
                 Plugin.Instance.Network.Send(new DamageFeedbackPacket
                 {
-                    Target = new IdentifierData(identifier),
+                    Target = new IdentifierData(self.GetComponent<Identifier>()),
                     CausedByPlayer = causedByPlayer,
                 });
             }
         }
-        else if (!AllowHealthChangeOnClient)
+        else if (!_allowed)
         {
             // The game tells of a hit before it looks whether it does anything. Shields show it.
             self.OnHit?.Invoke(damageComingFrom);
@@ -69,14 +73,14 @@ public static class HpPatch
         {
             // Only this one. What it sets off, like the blast of an enemy that explodes when it dies, the host has already
             // taken off everybody's health: applied here again, players and walls died on this machine alone.
-            AllowHealthChangeOnClient = false;
+            _allowed = false;
             try
             {
                 return original(self, amount, damageComingFrom, causedByPlayer, invokeFeedbackEvents);
             }
             finally
             {
-                AllowHealthChangeOnClient = true;
+                _allowed = true;
             }
         }
 
@@ -85,14 +89,7 @@ public static class HpPatch
 
     private static void ScaleHp(On.Hp.orig_ScaleHp original, Hp self, float multiply)
     {
-        var identifier = self.GetComponent<Identifier>();
-        if (identifier == null || identifier.Type == IdentifierType.Invalid)
-        {
-            original(self, multiply);
-            return;
-        }
-
-        if (Plugin.Instance.Network.Server || AllowHealthChangeOnClient)
+        if (MayChange(self))
         {
             original(self, multiply);
         }
@@ -100,14 +97,7 @@ public static class HpPatch
 
     private static void Heal(On.Hp.orig_Heal original, Hp self, float amount)
     {
-        var identifier = self.GetComponent<Identifier>();
-        if (identifier == null || identifier.Type == IdentifierType.Invalid)
-        {
-            original(self, amount);
-            return;
-        }
-
-        if (Plugin.Instance.Network.Server || AllowHealthChangeOnClient)
+        if (MayChange(self))
         {
             original(self, amount);
         }
@@ -115,14 +105,7 @@ public static class HpPatch
 
     private static void SetHpToMaxHp(On.Hp.orig_SetHpToMaxHp original, Hp self)
     {
-        var identifier = self.GetComponent<Identifier>();
-        if (identifier == null || identifier.Type == IdentifierType.Invalid)
-        {
-            original(self);
-            return;
-        }
-
-        if (Plugin.Instance.Network.Server || AllowHealthChangeOnClient)
+        if (MayChange(self))
         {
             original(self);
         }

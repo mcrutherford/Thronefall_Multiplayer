@@ -1,3 +1,4 @@
+using ThronefallMP.Patches;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -119,5 +120,18 @@ public abstract class BaseDialog : BaseUI
             rectTransform.anchorMax = new Vector2(1.0f, top);
         }
         return buttons;
+    }
+
+    // The game's own menus get no input meanwhile.
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+        ++UIFramePatch.DisableGameUIInputCount;
+    }
+
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+        --UIFramePatch.DisableGameUIInputCount;
     }
 }

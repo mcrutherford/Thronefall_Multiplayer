@@ -245,22 +245,16 @@ public class HostPanel : BaseUI
     private int MaxPlayers(int fallback) =>
         Mathf.Clamp(int.TryParse(_maxPlayersField.text, out var players) ? players : fallback, MinPlayers, MostPlayers);
 
-    private bool CreateLobby(LobbyCreationRequest request)
+    private void CreateLobby(LobbyCreationRequest request)
     {
         if (_currentRequest.HasValue)
         {
-            return false;
+            return;
         }
 
         _window.SetActive(false);
         _currentRequest = request;
-        if (request.Password == string.Empty)
-        {
-            request.Password = null;
-        }
-
         _onLobbyCreatedCallResult.Set(SteamMatchmaking.CreateLobby(request.Type, request.MaxPlayers));
-        return true;
     }
 
     private void OnLobbyCreated(LobbyCreated_t created, bool ioFailure)
@@ -292,7 +286,6 @@ public class HostPanel : BaseUI
             return;
         }
 
-        Debug.Assert(_currentRequest != null, nameof(_currentRequest) + " != null");
         var id = new CSteamID(created.m_ulSteamIDLobby);
         var password = _currentRequest.Value.Password;
         var hasPassword = string.IsNullOrEmpty(password) ? "no" : "yes";
@@ -306,8 +299,8 @@ public class HostPanel : BaseUI
         Plugin.Log.LogInfo($"Join link (copied to clipboard): {joinLink}");
         // The game goes to the map that was open last, which can be Craaghelm's.
         var started = false;
-        Plugin.CallbackOnLoad(SceneTransitionManager.instance.levelSelectScene, false, StartHosting);
-        Plugin.CallbackOnLoad(SceneTransitionManager.instance.levelSelectSceneCraaghelm, false, StartHosting);
+        Plugin.CallbackOnLoad(SceneTransitionManager.instance.levelSelectScene, StartHosting);
+        Plugin.CallbackOnLoad(SceneTransitionManager.instance.levelSelectSceneCraaghelm, StartHosting);
 
         Enabled = false;
         UIManager.LobbyListPanel.Close();

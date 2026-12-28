@@ -13,14 +13,10 @@ internal static class PlayerHandlers
     public static void Teleport(TeleportPlayerPacket packet)
     {
         var player = Plugin.Instance.PlayerManager.Get(packet.PlayerId);
-        if (player?.Object == null)
+        if (player?.Object != null)
         {
-            return;
+            player.MoveTo(packet.Position);
         }
-
-        player.Controller.enabled = false;
-        player.Object.transform.position = packet.Position;
-        player.Controller.enabled = true;
     }
 
     public static void Outfit(OutfitPacket packet)

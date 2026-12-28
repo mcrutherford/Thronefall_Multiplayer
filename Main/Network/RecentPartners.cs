@@ -74,7 +74,7 @@ public class RecentPartners : MonoBehaviour
             RecordLobbyMembers(network.Lobby);
         }
 
-        if (network.Online && network.Server && network.Lobby != _lastHostedLobby)
+        if (network.IsHost && network.Lobby != _lastHostedLobby)
         {
             _lastHostedLobby = network.Lobby;
             foreach (var partner in _partners)
@@ -160,7 +160,7 @@ public class RecentPartners : MonoBehaviour
         var network = Plugin.Instance.Network;
         if (text == AskMagic)
         {
-            if (network.Online && network.Server)
+            if (network.IsHost)
             {
                 SendHost(sender);
             }

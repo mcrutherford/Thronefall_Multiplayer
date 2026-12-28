@@ -172,11 +172,23 @@ public static class BuildSlotPatch
         Plugin.Log.LogInfo($"Built '{building.name}' ({id}) to level {building.Level} for player {playerId}");
 
         var interactor = building.buildingInteractor;
-        if (playerId == Plugin.Instance.PlayerManager.LocalId && OpenPurchases.Release(building))
+        CloseInteraction(building, playerId == Plugin.Instance.PlayerManager.LocalId);
+
+        // Vanilla refreshes the upgrade cue (dashed outline) only on focus changes, dusk/dawn and the builder's own
+        // BuildComplete. On the peer that did not build, a building upgraded to its last level kept its cue all day.
+        interactor.UpdateInteractionState();
+    }
+
+    // Our player may be paying or choosing here.
+    private static void CloseInteraction(BuildSlot building, bool ours)
+    {
+        var interactor = building.buildingInteractor;
+        if (ours && OpenPurchases.Release(building))
         {
-            // Our own choice, and nothing waits for it any more.
+            return;
         }
-        else if (interactor.IsWaitingForChoice)
+
+        if (interactor.IsWaitingForChoice)
         {
             // It has been built already.
             Plugin.Log.LogInfo("Cancel choice");
@@ -185,7 +197,7 @@ public static class BuildSlotPatch
         }
         else if (Traverse.Create(interactor).Field<bool>("focussed").Value)
         {
-            if (playerId == Plugin.Instance.PlayerManager.LocalId)
+            if (ours)
             {
                 Traverse.Create(interactor).Method("BuildComplete").GetValue();
             }
@@ -194,10 +206,6 @@ public static class BuildSlotPatch
                 ShowNextPrice(interactor);
             }
         }
-
-        // Vanilla refreshes the upgrade cue (dashed outline) only on focus changes, dusk/dawn and the builder's own
-        // BuildComplete. On the peer that did not build, a building upgraded to its last level kept its cue all day.
-        interactor.UpdateInteractionState();
     }
 
     // Somebody else has built where our player stands. A new press is needed: holding on bought the next level with the

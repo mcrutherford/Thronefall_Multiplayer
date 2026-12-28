@@ -58,22 +58,8 @@ public class AllyPathfinderSync : BaseTargetSync
         var a = (SyncAllyPathfinderPacket)current;
         var b = (SyncAllyPathfinderPacket)last;
 
-        if (a.Path.Count != b.Path.Count)
-        {
-            return false;
-        }
-
-        for (var i = 0; i < a.Path.Count; ++i)
-        {
-            // BUGFIX: was '< EpsilonSqr' (≈0), which flagged identical paths as changed and resent the whole
-            // path every frame (flooding the reliable channel). A point counts as changed when it DIFFERS.
-            if ((a.Path[i] - b.Path[i]).sqrMagnitude > Helpers.PositionEpsilonSqr)
-            {
-                return false;
-            }
-        }
-
-        return a.TargetObject.Equals(b.TargetObject)
+        return Helpers.SamePath(a.Path, b.Path)
+               && a.TargetObject.Equals(b.TargetObject)
                && a.FollowingPlayer == b.FollowingPlayer
                // Everywhere the player it follows is its home, which moves all the time.
                && (a.FollowingPlayer || (a.HomePosition - b.HomePosition).sqrMagnitude < Helpers.PositionEpsilonSqr)

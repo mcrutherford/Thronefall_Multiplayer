@@ -14,7 +14,7 @@ public sealed class LevelLoadQueueTests : IDisposable
 
     public LevelLoadQueueTests()
     {
-        SceneTransitionManagerPatch.CurrentScene = "Nordfels";
+        Scenes.Current = "Nordfels";
         LevelLoadQueue.Forget();
         LevelLoadQueue.LevelLoading();
     }
@@ -90,7 +90,7 @@ public sealed class LevelLoadQueueTests : IDisposable
     public void AMessageForAnotherLevelIsDropped()
     {
         Receive("castle");
-        SceneTransitionManagerPatch.CurrentScene = "Frostsee";
+        Scenes.Current = "Frostsee";
 
         LevelLoadQueue.LevelReady();
 

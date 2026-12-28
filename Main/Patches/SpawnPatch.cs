@@ -134,7 +134,7 @@ internal static class BossWaveCount
 
     private static void Postfix(Spawn __instance)
     {
-        if (Plugin.Instance.Network.Online && !Plugin.Instance.Network.Server &&
+        if (Plugin.Instance.Network.IsClient &&
             Waves.TryGetValue(__instance, out var wave) && Time.time - wave.StartedAt < SameWave)
         {
             Apply(__instance, wave.Count);

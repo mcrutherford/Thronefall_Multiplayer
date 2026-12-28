@@ -82,7 +82,7 @@ public static class PartnerProgress
 
     public static void Update()
     {
-        if (_nextGroup == null || !Plugin.Instance.Network.Online || !Patches.SceneTransitionManagerPatch.InLevelSelect ||
+        if (_nextGroup == null || !Plugin.Instance.Network.Online || !Scenes.InLevelSelect ||
             SceneTransitionManager.instance == null || SceneTransitionManager.instance.SceneTransitionIsRunning)
         {
             return;
@@ -92,7 +92,7 @@ public static class PartnerProgress
         {
             // The overworld reads beaten levels when it loads.
             Patches.SceneTransitionManagerPatch.Transition(
-                Patches.SceneTransitionManagerPatch.CurrentScene, Patches.SceneTransitionManagerPatch.CurrentScene);
+                Scenes.Current, Scenes.Current);
         }
     }
 
@@ -118,8 +118,8 @@ public static class PartnerProgress
         {
             _soloBase = traverse.Field<string>("saveFileName").Value;
             _soloCraaghelm = traverse.Field<string>("saveFileNameCraaghelm").Value;
-            Backup(_soloBase);
-            Backup(_soloCraaghelm);
+            KeepOriginal(_soloBase);
+            KeepOriginal(_soloCraaghelm);
         }
 
         var profileBase = $"mp_{key}_{_soloBase}";
@@ -128,7 +128,7 @@ public static class PartnerProgress
         traverse.Field("saveFileNameCraaghelm").SetValue($"mp_{key}_{_soloCraaghelm}");
         ActiveKey = key;
         _others = ids;
-        BackUp(key, profileBase, $"mp_{key}_{_soloCraaghelm}", _soloBase, _soloCraaghelm);
+        BackUpBeforeSession(key, profileBase, $"mp_{key}_{_soloCraaghelm}", _soloBase, _soloCraaghelm);
         SaveSync.GroupChanged();
         Reload(manager);
 
@@ -219,7 +219,7 @@ public static class PartnerProgress
         }
     }
 
-    private static void BackUp(string key, params string[] names)
+    private static void BackUpBeforeSession(string key, params string[] names)
     {
         try
         {
@@ -239,7 +239,8 @@ public static class PartnerProgress
         }
     }
 
-    private static void Backup(string name)
+    // Once, before the mod touches it for the first time.
+    private static void KeepOriginal(string name)
     {
         try
         {

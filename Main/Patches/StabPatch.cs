@@ -10,7 +10,7 @@ internal static class StabPatch
     private static bool Prefix(StabMA __instance)
     {
         var network = Plugin.Instance.Network;
-        if (!network.Online || network.Server)
+        if (!network.IsClient)
         {
             return true;
         }

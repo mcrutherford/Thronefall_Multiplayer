@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using ThronefallMP.Network.Packets.PlayerCommand;
+using ThronefallMP.Utils;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -111,20 +112,8 @@ internal static class CutOpenPathPatch
     private static List<CutOpenPathInteractor> All()
     {
         return Object.FindObjectsOfType<CutOpenPathInteractor>(true)
-            .OrderBy(i => HierarchyKey(i.transform), System.StringComparer.Ordinal)
+            .OrderBy(i => Helpers.HierarchyKey(i.transform), System.StringComparer.Ordinal)
             .ToList();
     }
 
-    internal static string HierarchyKey(Transform transform)
-    {
-        var parts = new List<string>();
-        for (var t = transform; t != null; t = t.parent)
-        {
-            parts.Add(t.GetSiblingIndex().ToString("D5"));
-        }
-
-        parts.Add(transform.gameObject.scene.name);
-        parts.Reverse();
-        return string.Join("/", parts);
-    }
 }

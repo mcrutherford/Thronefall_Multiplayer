@@ -108,9 +108,8 @@ namespace ThronefallMP
             }
         }
 
-        public delegate void LoadCallback();
+        private static readonly Dictionary<string, List<Action>> LoadCallbacks = new();
 
-        private static Dictionary<string, List<(bool waitForTransition, LoadCallback callback)>> _loadCallbacks = new();
         private void OnSceneChanged(Scene scene, LoadSceneMode mode)
         {
             if (scene.name == "_UI")
@@ -118,48 +117,23 @@ namespace ThronefallMP
                 OnUIInitialized();
             }
 
-            if (_loadCallbacks.TryGetValue(scene.name, out var callbacks))
+            if (LoadCallbacks.TryGetValue(scene.name, out var callbacks))
             {
-                foreach (var data in callbacks)
-                {
-                    if (data.waitForTransition)
-                    {
-                        CallbackOnFinishTransition(data.callback);
-                    }
-                    else
-                    {
-                        data.callback();
-                    }
-                }
-
+                callbacks.ForEach(callback => callback());
                 callbacks.Clear();
             }
         }
 
-        public static void CallbackOnLoad(string scene, bool waitForTransition, LoadCallback callback)
+        // Once, the next time this scene is loaded.
+        public static void CallbackOnLoad(string scene, Action callback)
         {
-            if (!_loadCallbacks.TryGetValue(scene, out var callbacks))
+            if (!LoadCallbacks.TryGetValue(scene, out var callbacks))
             {
-                callbacks = new List<(bool waitForTransition, LoadCallback callback)>();
-                _loadCallbacks[scene] = callbacks;
+                callbacks = new List<Action>();
+                LoadCallbacks[scene] = callbacks;
             }
 
-            callbacks.Add((waitForTransition, callback));
-        }
-
-        private static void CallbackOnFinishTransition(LoadCallback callback)
-        {
-            Instance.StartCoroutine(WaitForTransition(callback));
-        }
-
-        private static IEnumerator WaitForTransition(LoadCallback callback)
-        {
-            while (SceneTransitionManager.instance.SceneTransitionIsRunning)
-            {
-                yield return null;
-            }
-
-            callback?.Invoke();
+            callbacks.Add(callback);
         }
 
         private void SetSteamNetworkConfigValues()

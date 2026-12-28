@@ -5,58 +5,13 @@ using UnityEngine;
 
 namespace ThronefallMP.Patches;
 
-// Effects that ask where "the player" is, which is this machine's own pawn. Units and enemies are the host's, so only
-// the host's player counted.
-internal static class ClosestPawn
-{
-    public static PlayerInteraction To(Vector3 position, bool living = false)
-    {
-        PlayerInteraction closest = null;
-        var best = float.MaxValue;
-        foreach (PlayerInteraction pawn in PawnCooldowns.All())
-        {
-            if (living && pawn.TryGetComponent<Hp>(out var hp) && hp.KnockedOut)
-            {
-                continue;
-            }
-
-            var distance = (pawn.transform.position - position).sqrMagnitude;
-            if (distance < best)
-            {
-                best = distance;
-                closest = pawn;
-            }
-        }
-
-        return closest;
-    }
-
-    // One after the other, for things that are aimed at "the player" and keep their number that way.
-    public static PlayerInteraction NextLiving(ref int turn)
-    {
-        var pawns = PawnCooldowns.All().Cast<PlayerInteraction>().ToList();
-        var living = pawns.Where(p => p.TryGetComponent<Hp>(out var hp) && !hp.KnockedOut).ToList();
-        if (living.Count > 0)
-        {
-            pawns = living;
-        }
-
-        return pawns.Count > 0 ? pawns[turn++ % pawns.Count] : null;
-    }
-}
-
 // Lead by Example: units close to the player deal more damage.
 [HarmonyPatch(typeof(PerkDamageModifyInPlayerRange), "UpdateDamageMultuplier")]
 internal static class LeadByExamplePatch
 {
     private static void Prefix(PerkDamageModifyInPlayerRange __instance, out PlayerMovement __state)
     {
-        __state = PlayerMovement.instance;
-        var closest = Plugin.Instance.Network.Online ? ClosestPawn.To(__instance.transform.position) : null;
-        if (closest != null)
-        {
-            PlayerMovement.instance = closest.GetComponent<PlayerMovement>();
-        }
+        __state = Pawns.Pretend(Plugin.Instance.Network.Online ? Pawns.Of(Pawns.Closest(__instance.transform.position)) : null);
     }
 
     private static void Finalizer(PlayerMovement __state)
@@ -80,7 +35,7 @@ internal static class MothGodPatch
             return;
         }
 
-        foreach (PlayerInteraction pawn in PawnCooldowns.All())
+        foreach (var pawn in Pawns.All())
         {
             if (!pawn.TryGetComponent<Hp>(out var hp) || hp.KnockedOut)
             {
@@ -112,7 +67,7 @@ internal static class CrystalDragonHunt
     private static PlayerInteraction Prey()
     {
         var castle = CastleCenter.instance;
-        return Plugin.Instance.Network.Online && castle != null ? ClosestPawn.To(castle.transform.position, true) : null;
+        return Plugin.Instance.Network.Online && castle != null ? Pawns.Closest(castle.transform.position, true) : null;
     }
 
     // It takes the player closest to itself, alive or not. That one could lead it around for as long as the other player
@@ -141,13 +96,9 @@ internal static class CrystalDragonHunt
     {
         private static void Prefix(CrystalDragonPhasing __instance, bool ___onPlayerHunt, out PlayerMovement __state)
         {
-            __state = PlayerMovement.instance;
             var prey = Prey();
-            if (prey != null)
-            {
-                PlayerMovement.instance = prey.GetComponent<PlayerMovement>();
-            }
-            else if (___onPlayerHunt && Plugin.Instance.Network.Online && Plugin.Instance.Network.Server)
+            __state = Pawns.Pretend(Pawns.Of(prey));
+            if (prey == null && ___onPlayerHunt && Plugin.Instance.Network.IsHost)
             {
                 // Nobody is left. It only noticed when the host's player fell.
                 Traverse.Create(__instance).Method("OnPlayerKilled").GetValue();
@@ -167,14 +118,7 @@ internal static class BeamSlowPatch
 {
     private static void Prefix(TaggedObject ___targetTaggedObject, out PlayerMovement __state)
     {
-        __state = PlayerMovement.instance;
-        var target = Plugin.Instance.Network.Online && ___targetTaggedObject != null
-            ? ___targetTaggedObject.GetComponentInParent<PlayerMovement>()
-            : null;
-        if (target != null)
-        {
-            PlayerMovement.instance = target;
-        }
+        __state = Pawns.Pretend(Plugin.Instance.Network.Online ? Pawns.Of(___targetTaggedObject) : null);
     }
 
     private static void Finalizer(PlayerMovement __state)

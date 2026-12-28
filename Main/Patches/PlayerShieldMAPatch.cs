@@ -22,12 +22,7 @@ internal static class PlayerShieldMAPatch
 
     private static void Prefix(PlayerShieldMA __instance, out PlayerMovement __state)
     {
-        __state = PlayerMovement.instance;
-        var caster = __instance.GetComponentInParent<PlayerMovement>();
-        if (caster != null)
-        {
-            PlayerMovement.instance = caster;
-        }
+        __state = Pawns.Pretend(Pawns.Of(__instance));
     }
 
     private static void Finalizer(PlayerMovement __state)
