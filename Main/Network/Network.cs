@@ -608,6 +608,7 @@ public class Network : MonoBehaviour
         { LoadoutWeaponPacket.PacketID, typeof(LoadoutWeaponPacket) },
         { LoadoutClosePacket.PacketID, typeof(LoadoutClosePacket) },
         { LoadoutReadyPacket.PacketID, typeof(LoadoutReadyPacket) },
+        { OutfitPacket.PacketID, typeof(OutfitPacket) },
         { LoadoutStateRequestPacket.PacketID, typeof(LoadoutStateRequestPacket) },
         { HostUnlocksPacket.PacketID, typeof(HostUnlocksPacket) },
         { CombinedPacket.PacketID, typeof(CombinedPacket) },

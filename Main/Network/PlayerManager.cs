@@ -2,6 +2,7 @@
 using System.Linq;
 using Steamworks;
 using ThronefallMP.Components;
+using ThronefallMP.Network.Packets.Game;
 using ThronefallMP.Utils;
 using TMPro;
 using UnityEngine;
@@ -29,6 +30,7 @@ public class PlayerManager
         public readonly PlayerNetworkData.Shared Shared = new();
         public CharacterController Controller;
         public Equipment Weapon = Equipment.LongBow;
+        public OutfitPacket Outfit;
 
         public uint Ping
         {

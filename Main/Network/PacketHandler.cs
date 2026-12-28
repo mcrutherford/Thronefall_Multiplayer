@@ -67,6 +67,7 @@ public enum PacketId
     DeathSpawn,
     TogglePath,
     LoadoutReady,
+    Outfit,
 }
 
 public static class PacketHandler
@@ -85,6 +86,7 @@ public static class PacketHandler
         { LoadoutWeaponPacket.PacketID, HandleLoadoutWeapon },
         { LoadoutClosePacket.PacketID, HandleLoadoutClose },
         { LoadoutReadyPacket.PacketID, HandleLoadoutReady },
+        { OutfitPacket.PacketID, HandleOutfit },
         { LoadoutStateRequestPacket.PacketID, HandleLoadoutStateRequest },
         { HostUnlocksPacket.PacketID, HandleHostUnlocks },
         { DamageFeedbackPacket.PacketID, HandleDamageFeedback },
@@ -528,6 +530,17 @@ public static class PacketHandler
         }
 
         LoadoutState.WeaponPicks[packet.PlayerId] = packet.Weapon;
+    }
+
+    private static void HandleOutfit(SteamNetworkingIdentity sender, BasePacket ipacket)
+    {
+        var packet = (OutfitPacket)ipacket;
+        var player = Plugin.Instance.PlayerManager.Get(packet.PlayerId);
+        if (player != null)
+        {
+            // OutfitSync puts it on.
+            player.Outfit = packet;
+        }
     }
 
     private static void HandleLoadoutReady(SteamNetworkingIdentity sender, BasePacket ipacket)

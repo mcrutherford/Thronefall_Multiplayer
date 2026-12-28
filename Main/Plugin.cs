@@ -57,6 +57,7 @@ namespace ThronefallMP
             gameObject.AddComponent<Network.GitHubUpdater>();
             gameObject.AddComponent<Network.ProgressSync>();
             gameObject.AddComponent<Components.LoadoutWatcher>();
+            gameObject.AddComponent<Components.OutfitSync>();
             PlayerManager = new Network.PlayerManager();
             CheatHandler = new CheatHandler();
             Logger.LogInfo($"Plugin {PluginInfo.PLUGIN_GUID} is loaded!");
