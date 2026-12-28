@@ -165,7 +165,7 @@ public class EnemySpawnerPatch
         // Vanilla pacing gate: hold back wave processing while too many enemies are alive.
         if (numberOfEnemiesOnTheMap.Value < Traverse.Create(self).Field<int>("pauseSpawningAtEnemyCount").Value)
         {
-	        if (Plugin.Instance.Network.Server)
+	        if (Plugin.Instance.Network.Server && !SceneTransitionManagerPatch.LeavingLevel)
 	        {
 		        for (var i = 0; i < self.waves[self.Wavenumber].spawns.Count; i++)
 		        {

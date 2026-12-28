@@ -485,6 +485,12 @@ public class LevelDataSync : BaseSync
             }
         }
         
+        if (DlcOwnership.RequiresCraaghelm(packet.Level) && !DlcOwnership.LocalOwnsCraaghelm)
+        {
+            // The host comes back to the other map for us.
+            return;
+        }
+
         if (packet.Level != SceneTransitionManagerPatch.CurrentScene)
         {
             if (packet.FreshStart)
@@ -575,6 +581,12 @@ public class LevelDataSync : BaseSync
                 // Mirror the presser's fresh-vs-continue choice so every peer's save-load pass agrees
                 // (vanilla only ever set it on the machine that clicked the button).
                 MatchSaveLoadHandler.OverwriteCurrentSave = ((RestartLevelPacket)packet).OverwriteSave;
+                if (((RestartLevelPacket)packet).OverwriteSave && !Plugin.Instance.Network.Server)
+                {
+                    // A Retry before the first dawn would otherwise bring the abandoned run back.
+                    SaveSync.ForgetHostSave(SceneTransitionManagerPatch.CurrentScene);
+                }
+
                 EndlessWavesPatch.Seed = ((RestartLevelPacket)packet).EndlessSeed;
                 SceneTransitionManagerPatch.Transition(
                     SceneTransitionManagerPatch.CurrentScene,

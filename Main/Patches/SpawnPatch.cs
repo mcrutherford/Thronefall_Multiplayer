@@ -80,6 +80,11 @@ internal static class SpawnPatch
             return;
         }
 
+        if (SceneTransitionManagerPatch.LeavingLevel)
+        {
+            return;
+        }
+
         var waitBeforeNextSpawn = Traverse.Create(self).Field<float>("waitBeforeNextSpawn");
         waitBeforeNextSpawn.Value -= Time.deltaTime;
         if (waitBeforeNextSpawn.Value > 0f)

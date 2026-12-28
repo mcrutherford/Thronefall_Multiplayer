@@ -137,15 +137,22 @@ public static class PacketHandler
     {
         var packet = (PeerListPacket)ipacket;
 
+        var self = SteamUser.GetSteamID();
+        // The host may go on with the progress of a group that somebody has left.
+        var others = (packet.Group.Count > 0 ? packet.Group : packet.Players.Select(p => p.SteamId))
+            .Where(id => id != self).ToList();
         if (AwaitingConnectionApproval)
         {
-            var self = SteamUser.GetSteamID();
-            PartnerProgress.Use(packet.Players.Select(p => p.SteamId).Where(id => id != self));
+            PartnerProgress.Use(others);
             // Currently we only allow joining a lobby if we are in level select.
             SceneTransitionManager.instance.TransitionFromNullToLevelSelect();
             UIManager.LobbyListPanel.CloseConnectingDialog();
             UIManager.CloseAllPanels();
             AwaitingConnectionApproval = false;
+        }
+        else
+        {
+            PartnerProgress.SwitchWhenPossible(others);
         }
         
         Plugin.Log.LogInfoFiltered("PacketHandler", "Received player list");

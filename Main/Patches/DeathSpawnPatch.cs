@@ -28,7 +28,7 @@ internal static class DeathSpawnPatch
             return true;
         }
 
-        if (network.Server && prefab != null)
+        if (network.Server && prefab != null && !SceneTransitionManagerPatch.LeavingLevel)
         {
             network.Send(new DeathSpawnPacket
             {

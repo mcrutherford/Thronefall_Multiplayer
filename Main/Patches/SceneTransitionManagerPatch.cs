@@ -32,7 +32,9 @@ public static class SceneTransitionManagerPatch
     // A transition started by another player cut that short, so only the player who pressed Continue kept the win.
     private static bool _afterMatchSaved = true;
     private static (string to, string from)? _deferredUntilSaved;
-    private const float AfterMatchSaveTimeout = 30f;
+    // From then on unlocks are accepted for a player who left the end screen open.
+    private const float AcceptUnlocksAfter = 45f;
+    private const float AfterMatchSaveTimeout = 90f;
 
     public static bool WaitingForAfterMatchSave =>
         !_afterMatchSaved && LocalGamestate.Instance != null &&
@@ -44,7 +46,17 @@ public static class SceneTransitionManagerPatch
         while (WaitingForAfterMatchSave && waited < AfterMatchSaveTimeout)
         {
             waited += Time.unscaledDeltaTime;
+            if (waited > AcceptUnlocksAfter)
+            {
+                AcceptUnlock();
+            }
+
             yield return null;
+        }
+
+        if (WaitingForAfterMatchSave)
+        {
+            SaveBeatenLevel();
         }
 
         var deferred = _deferredUntilSaved;
@@ -56,6 +68,57 @@ public static class SceneTransitionManagerPatch
         }
     }
 
+    // The end screen stops at every unlock until it is accepted, and goes on by itself otherwise.
+    public static void AcceptUnlock()
+    {
+        var frames = UIFrameManager.instance;
+        if (frames != null && frames.ActiveFrame != null &&
+            frames.ActiveFrame == Traverse.Create(frames).Field<UIFrame>("levelUpRewardFrame").Value)
+        {
+            frames.CloseActiveFrame();
+        }
+    }
+
+    // The last resort: what the game saves at the end of the end screen. Missing XP comes from the other players' copy.
+    private static void SaveBeatenLevel()
+    {
+        if (LocalGamestate.SelectedGameMode != LocalGamestate.GameMode.Classic)
+        {
+            return;
+        }
+
+        try
+        {
+            var level = SceneTransitionManager.instance.ComingFromGameplayScene;
+            Plugin.Log.LogInfo($"The end screen of '{level}' was left open, saving the result without it");
+            LevelProgressManager.instance.GetLevelDataForScene(level).SaveScoreAndStatsToBestIfBest(true);
+            SaveLoadManager.instance.SaveGame();
+        }
+        catch (System.Exception e)
+        {
+            Plugin.Log.LogError($"Could not save the result: {e}");
+        }
+    }
+
+    // The level was entered online and the session has ended since, for example by Disconnect. Nothing of it may be
+    // saved any more: the files are the singleplayer ones again.
+    private static bool _enteredOnline;
+    private static bool _enteringOnline;
+    public static bool LeftOnlineLevel => _enteredOnline && !Plugin.Instance.Network.Online;
+
+    // The host's level goes on behind the clouds. What still happens in it must not reach the clients' next one.
+    public static bool LeavingLevel => PendingLevel != null ||
+        (SceneTransitionManager.instance != null && SceneTransitionManager.instance.SceneTransitionIsRunning);
+
+    [HarmonyPatch(typeof(SaveLoadManager), nameof(SaveLoadManager.SaveGame))]
+    private static class LeftLevelPatch
+    {
+        private static bool Prefix()
+        {
+            return !LeftOnlineLevel;
+        }
+    }
+
     [HarmonyPatch(typeof(LocalGamestate), nameof(LocalGamestate.SetState))]
     private static class SetStatePatch
     {
@@ -63,7 +126,9 @@ public static class SceneTransitionManagerPatch
         {
             if (__instance.CurrentState is LocalGamestate.State.AfterMatchVictory or LocalGamestate.State.AfterMatchDefeat)
             {
-                _afterMatchSaved = false;
+                // The screen between two Eternal Trials stages saves nothing.
+                _afterMatchSaved = __instance.CurrentState == LocalGamestate.State.AfterMatchVictory &&
+                                   LocalGamestate.SelectedGameMode == LocalGamestate.GameMode.EternalTrial;
             }
         }
     }
@@ -104,10 +169,11 @@ public static class SceneTransitionManagerPatch
 
     public static void Transition(string to, string from)
     {
-        if (WaitingForAfterMatchSave)
+        if (WaitingForAfterMatchSave && !LeftOnlineLevel)
         {
             if (_deferredUntilSaved == null)
             {
+                Plugin.Instance.Network.SendServerMessage("The host is still on the end screen.");
                 Plugin.Log.LogInfo($"Waiting for the end screen to save before going to '{to}'");
                 Plugin.Instance.StartCoroutine(TransitionAfterMatchSave());
             }
@@ -168,6 +234,9 @@ public static class SceneTransitionManagerPatch
             yield return animation.Current;
         }
 
+        // Only now is the old level gone for certain.
+        _enteredOnline = _enteringOnline;
+
         // The host changed level again while this one was still loading here (it loads faster than we do).
         if (!_queuedTransition.HasValue)
         {
@@ -223,7 +292,13 @@ public static class SceneTransitionManagerPatch
             {
                 Plugin.Instance.Network.Send(packet);
             }
-            UIFrameManager.instance.CloseAllFrames();
+
+            if (!WaitingForAfterMatchSave)
+            {
+                // Closing it would stop the end screen before it has saved.
+                UIFrameManager.instance.CloseAllFrames();
+            }
+
             return;
         }
         
@@ -233,6 +308,13 @@ public static class SceneTransitionManagerPatch
         // While another change is running the game ignores this one.
         if (!self.SceneTransitionIsRunning)
         {
+            // Counts once the new scene is there. Restarting a level after leaving the session changes nothing.
+            _enteringOnline = (Plugin.Instance.Network.Online || LeftOnlineLevel) && !InLevelSelect && scene != "_StartMenu";
+            if (scene != "_StartMenu")
+            {
+                PartnerProgress.SwitchNow();
+            }
+
             LevelLoadQueue.LevelLoading();
         }
 
@@ -271,6 +353,7 @@ public static class SceneTransitionManagerPatch
     {
         if (scene.name == CurrentScene)
         {
+            _enteredOnline |= _enteringOnline;
             Plugin.Instance.StartCoroutine(LevelLoadQueue.ReadyAfterLoad());
         }
 

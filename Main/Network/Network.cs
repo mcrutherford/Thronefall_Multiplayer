@@ -215,7 +215,9 @@ public class Network : MonoBehaviour
         var username = SteamFriends.GetFriendPersonaName(id);
         HandleMessage("Server", $"{username} joined");
         
+        var groupChanged = PartnerProgress.UseForSession(_peers.Where(p => p != SteamUser.GetSteamID()));
         var packet = new PeerListPacket();
+        packet.Group.AddRange(PartnerProgress.Members);
         Plugin.Log.LogInfoFiltered("Network", $"Building peer sync");
         foreach (var data in Plugin.Instance.PlayerManager.GetAllPlayers())
         {
@@ -233,14 +235,14 @@ public class Network : MonoBehaviour
         Plugin.Log.LogInfoFiltered("Network", $"Sending peer sync");
         Send(packet);
 
-        var others = _peers.Where(p => p != SteamUser.GetSteamID());
-        if (PartnerProgress.Use(others) && SceneTransitionManagerPatch.InLevelSelect)
+        if (groupChanged && SceneTransitionManagerPatch.InLevelSelect)
         {
             // The overworld reads beaten levels when it loads, so reload it with the group's progress.
             SceneTransitionManagerPatch.Transition(SceneTransitionManagerPatch.CurrentScene, SceneTransitionManagerPatch.CurrentScene);
         }
 
         ProgressSync.Push();
+        StartCoroutine(LeaveCraaghelmWithout(id));
 
         var unlocks = PacketHandler.BuildHostUnlocksPacket();
         if (unlocks.Unlocks.Count > 0 || unlocks.CraaghelmUnlocks.Count > 0)
@@ -249,6 +251,27 @@ public class Network : MonoBehaviour
             sid.SetSteamID(id);
             SendSingle(unlocks, sid);
         }
+    }
+
+    // Hosting can start on Craaghelm's map. Somebody without the DLC cannot follow there.
+    private IEnumerator LeaveCraaghelmWithout(CSteamID player)
+    {
+        for (var waited = 0f; waited < 5f && !DlcOwnership.HasPublished(Lobby, player); waited += Time.unscaledDeltaTime)
+        {
+            yield return null;
+        }
+
+        var manager = SceneTransitionManager.instance;
+        if (!Online || !Server || !_peers.Contains(player) || DlcOwnership.OwnsCraaghelm(Lobby, player) ||
+            SceneTransitionManagerPatch.CurrentScene != manager.levelSelectSceneCraaghelm)
+        {
+            yield break;
+        }
+
+        manager.SetLastLevelSelectEntered(manager.levelSelectScene);
+        SceneTransitionManagerPatch.Transition(manager.levelSelectScene, SceneTransitionManagerPatch.CurrentScene);
+        UIManager.CreateMessageDialog("Craaghelm DLC required",
+            $"{SteamFriends.GetFriendPersonaName(player)} does not have the Craaghelm DLC, so you go on together on the other map.");
     }
 
     public void KickPeer(CSteamID id, DisconnectPacket.Reason reason)
@@ -478,6 +501,11 @@ public class Network : MonoBehaviour
         player.SpawnID = 0;
         Owner = CSteamID.Nil;
         Plugin.Instance.PlayerManager.InstantiatePlayer(player, player.SpawnLocation);
+        if (SceneTransitionManagerPatch.LeftOnlineLevel && SceneTransitionManagerPatch.CurrentScene != "_StartMenu")
+        {
+            // Going on alone in the group's level would not be saved anywhere.
+            SceneTransitionManagerPatch.Transition("_StartMenu", SceneTransitionManagerPatch.CurrentScene);
+        }
     }
 
     public void Host(CSteamID lobby, string password)
@@ -533,8 +561,22 @@ public class Network : MonoBehaviour
             
         var id = new SteamNetworkingIdentity();
         id.SetSteamID(Owner);
+        var waited = 0f;
         while (PacketHandler.AwaitingConnectionApproval)
         {
+            if (SceneTransitionManagerPatch.WaitingForAfterMatchSave && waited < 60f)
+            {
+                // Being let in ends the end screen, which has not saved the match yet.
+                waited += Time.unscaledDeltaTime;
+                if (waited > 10f)
+                {
+                    SceneTransitionManagerPatch.AcceptUnlock();
+                }
+
+                yield return null;
+                continue;
+            }
+
             SendSingle(approvalPacket, id);
             // Realtime: an invite can be accepted from a paused singleplayer game.
             yield return new WaitForSecondsRealtime(2f);
@@ -807,10 +849,7 @@ public class Network : MonoBehaviour
             UIManager.LobbyListPanel.CloseConnectingDialog();
             Plugin.Log.LogInfoFiltered("Network", "IO error encountered");
             Local();
-            UIManager.CreateMessageDialog("Could not join",
-                entered.m_EChatRoomEnterResponse == (uint)EChatRoomEnterResponse.k_EChatRoomEnterResponseFull
-                    ? "The game is full."
-                    : "The game no longer exists, or the host is inside a level.\nPlayers can only join while the host is on the map.");
+            UIManager.CreateMessageDialog("Could not join", "Steam did not answer. Please try again.");
             return;
         }
         
@@ -819,7 +858,10 @@ public class Network : MonoBehaviour
             UIManager.LobbyListPanel.CloseConnectingDialog();
             Plugin.Log.LogInfoFiltered("Network", $"Failed to join lobby with code {entered.m_EChatRoomEnterResponse}");
             Local();
-            UIManager.CreateMessageDialog("Could not join", "Steam did not answer. Please try again.");
+            UIManager.CreateMessageDialog("Could not join",
+                entered.m_EChatRoomEnterResponse == (uint)EChatRoomEnterResponse.k_EChatRoomEnterResponseFull
+                    ? "The game is full."
+                    : "The game no longer exists, or the host is inside a level.\nPlayers can only join while the host is on the map.");
             return;
         }
 
@@ -970,6 +1012,11 @@ public class Network : MonoBehaviour
             {
                 // Mid-level state (enemies, units, pathing) only existed on the old host, and players can only
                 // join in level select.
+                if (DlcOwnership.MembersMissingCraaghelm(Lobby).Count > 0)
+                {
+                    SceneTransitionManager.instance.SetLastLevelSelectEntered(SceneTransitionManager.instance.levelSelectScene);
+                }
+
                 SceneTransitionManager.instance.TransitionFromNullToLevelSelect();
             }
             else

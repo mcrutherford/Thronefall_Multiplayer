@@ -16,11 +16,15 @@ namespace ThronefallMP.Network;
 public class SaveSync : MonoBehaviour
 {
     private const int Channel = 93;
-    private const string Magic = "TFMPSAVE1";
+    private const string Magic = "TFMPSAVE2";
     private const int MaxSize = 500 * 1024;
 
     // map -> host's save json, or null when the host has no save for that map.
     private static readonly Dictionary<string, string> HostSaves = new();
+    // map -> a save that arrived before this machine had switched to its group.
+    private static readonly Dictionary<string, (string group, string json)> Early = new();
+    // path -> what we last wrote there for the host.
+    private static readonly Dictionary<string, string> Written = new();
     private readonly IntPtr[] _messages = new IntPtr[8];
 
     private static bool IsClient => Plugin.Instance.Network.Online && !Plugin.Instance.Network.Server;
@@ -52,7 +56,7 @@ public class SaveSync : MonoBehaviour
             return;
         }
 
-        var data = Encoding.UTF8.GetBytes($"{Magic}\n{map}\n{(json == null ? 0 : 1)}\n{json}");
+        var data = Encoding.UTF8.GetBytes($"{Magic}\n{map}\n{(json == null ? 0 : 1)}\n{PartnerProgress.Group}\n{json}");
         if (data.Length > MaxSize)
         {
             Plugin.Log.LogWarning($"SaveSync> save for {map} too large ({data.Length} bytes), not sent");
@@ -85,14 +89,17 @@ public class SaveSync : MonoBehaviour
         if (SaveServicesLocator.Instance.Exists(path))
         {
             var ours = SaveServicesLocator.Instance.ReadAllText(path);
-            if (!ours.Contains("\"runComplete\":true") && WaveOf(ours) > WaveOf(json))
+            // Not the host's own older run, which it has started over.
+            var own = !Written.TryGetValue(path, out var written) || written != ours;
+            if (own && !ours.Contains("\"runComplete\":true") && WaveOf(ours) > WaveOf(json))
             {
-                Plugin.Log.LogWarning($"SaveSync> our {map} is at night {WaveOf(ours) + 1}, the host's at {WaveOf(json) + 1}; ours is kept as {path}.further");
-                SaveServicesLocator.Instance.WriteAllText(path + ".further", ours);
+                Plugin.Log.LogWarning($"SaveSync> our {map} is at night {WaveOf(ours) + 1}, the host's at {WaveOf(json) + 1}; ours is kept as {path}.night{WaveOf(ours) + 1}");
+                SaveServicesLocator.Instance.WriteAllText($"{path}.night{WaveOf(ours) + 1}", ours);
             }
         }
 
         SaveServicesLocator.Instance.WriteAllText(path, json);
+        Written[path] = json;
     }
 
     private static int WaveOf(string json)
@@ -105,6 +112,36 @@ public class SaveSync : MonoBehaviour
     public static void ForgetHostSaves()
     {
         HostSaves.Clear();
+        Early.Clear();
+    }
+
+    public static void GroupChanged()
+    {
+        HostSaves.Clear();
+        foreach (var save in Early)
+        {
+            if (save.Value.group != PartnerProgress.Group)
+            {
+                continue;
+            }
+
+            HostSaves[save.Key] = save.Value.json;
+            if (save.Value.json == null)
+            {
+                continue;
+            }
+
+            try
+            {
+                WriteHostSave(save.Key, save.Value.json);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError($"SaveSync> could not keep {save.Key}: {e.Message}");
+            }
+        }
+
+        Early.Clear();
     }
 
     // Called when this client becomes the host: the last match saves received from the old host become ours.
@@ -151,10 +188,18 @@ public class SaveSync : MonoBehaviour
 
                 var data = new byte[message.m_cbSize];
                 Marshal.Copy(message.m_pData, data, 0, data.Length);
-                var parts = Encoding.UTF8.GetString(data).Split(new[] { '\n' }, 4);
-                if (parts.Length == 4 && parts[0] == Magic)
+                var parts = Encoding.UTF8.GetString(data).Split(new[] { '\n' }, 5);
+                if (parts.Length == 5 && parts[0] == Magic && parts[3] != PartnerProgress.Group &&
+                    PartnerProgress.Group != "" && parts[3] != "")
                 {
-                    var json = parts[2] == "1" ? parts[3] : null;
+                    // Somebody joined and this machine has not switched to the new group's files yet.
+                    Plugin.Log.LogInfo($"SaveSync> {parts[1]} is another group's, keeping it until we have switched");
+                    Early[parts[1]] = (parts[3], parts[2] == "1" ? parts[4] : null);
+                    PartnerProgress.SwitchTo(parts[3]);
+                }
+                else if (parts.Length == 5 && parts[0] == Magic)
+                {
+                    var json = parts[2] == "1" ? parts[4] : null;
                     var changed = !HostSaves.TryGetValue(parts[1], out var known) || known != json;
                     HostSaves[parts[1]] = json;
                     Plugin.Log.LogInfo($"SaveSync> received {parts[1]} ({(json != null ? "save" : "no save")})");
@@ -303,12 +348,15 @@ public class SaveSync : MonoBehaviour
     {
         private static bool Prefix()
         {
-            return !IsClient;
+            // After leaving the session inside a level its run would go into the singleplayer file.
+            return !IsClient && !Patches.SceneTransitionManagerPatch.LeftOnlineLevel;
         }
 
         private static void Postfix()
         {
-            if (IsHost)
+            // From a fresh start until its first dawn the game still holds the abandoned run, and saves that again at a
+            // defeat. Sent to the clients, their Retry brought it back.
+            if (IsHost && !MatchSaveLoadHandler.OverwriteCurrentSave)
             {
                 SendSave(Traverse.Create(typeof(MatchSaveLoadHandler)).Field<string>("currentMap").Value);
             }

@@ -16,10 +16,10 @@ namespace ThronefallMP.Network;
 public class ProgressSync : MonoBehaviour
 {
     private const int Channel = 94;
-    private const string Magic = "TFMPPROG1";
+    private const string Magic = "TFMPPROG2";
 
     private readonly IntPtr[] _messages = new IntPtr[4];
-    private static (string baseSave, string craaghelmSave, CSteamID from)? _pending;
+    private static (string group, string baseSave, string craaghelmSave, CSteamID from)? _pending;
 
     private static bool IsHost => Plugin.Instance.Network.Online && Plugin.Instance.Network.Server;
     private static bool IsClient => Plugin.Instance.Network.Online && !Plugin.Instance.Network.Server;
@@ -52,6 +52,7 @@ public class ProgressSync : MonoBehaviour
 
     private void Update()
     {
+        PartnerProgress.Update();
         if (!SteamManager.Initialized || !Plugin.Instance.Network.Online)
         {
             _pending = null;
@@ -69,7 +70,12 @@ public class ProgressSync : MonoBehaviour
                 using var reader = new BinaryReader(new MemoryStream(data));
                 if (reader.ReadString() == Magic)
                 {
-                    _pending = (reader.ReadString(), reader.ReadString(), message.m_identityPeer.GetSteamID());
+                    _pending = (reader.ReadString(), reader.ReadString(), reader.ReadString(), message.m_identityPeer.GetSteamID());
+                    if (IsClient && _pending.Value.from == Plugin.Instance.Network.Owner)
+                    {
+                        // Also when it is the current group: the last message counts.
+                        PartnerProgress.SwitchTo(_pending.Value.group);
+                    }
                 }
             }
             catch (Exception e)
@@ -82,7 +88,9 @@ public class ProgressSync : MonoBehaviour
             }
         }
 
-        if (_pending.HasValue && SceneTransitionManagerPatch.InLevelSelect && PartnerProgress.ActiveKey != null)
+        // Until this machine has switched to the same group its progress must not mix with theirs.
+        if (_pending.HasValue && SceneTransitionManagerPatch.InLevelSelect && PartnerProgress.ActiveKey != null &&
+            _pending.Value.group == PartnerProgress.Group)
         {
             var pending = _pending.Value;
             _pending = null;
@@ -248,6 +256,7 @@ public class ProgressSync : MonoBehaviour
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
         writer.Write(Magic);
+        writer.Write(PartnerProgress.Group);
         writer.Write(Read(manager.BaseGameSaveName));
         writer.Write(Read(manager.CraaghelmSaveName));
         writer.Flush();

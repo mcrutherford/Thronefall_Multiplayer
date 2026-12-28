@@ -21,6 +21,12 @@ public static class DlcOwnership
         }
     }
 
+    public static bool HasPublished(CSteamID lobby, CSteamID member) =>
+        !string.IsNullOrEmpty(SteamMatchmaking.GetLobbyMemberData(lobby, member, Key));
+
+    public static bool OwnsCraaghelm(CSteamID lobby, CSteamID member) =>
+        SteamMatchmaking.GetLobbyMemberData(lobby, member, Key) == "1";
+
     public static bool RequiresCraaghelm(string scene)
     {
         if (string.IsNullOrEmpty(scene))

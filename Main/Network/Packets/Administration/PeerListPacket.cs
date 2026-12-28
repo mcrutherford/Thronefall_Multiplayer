@@ -24,6 +24,8 @@ public class PeerListPacket : BasePacket
     }
 
     public List<PlayerData> Players = new();
+    // Whose progress and runs the session uses; can include players who have left. Empty when the host uses its own.
+    public List<CSteamID> Group = new();
     
     public override void Send(Buffer writer)
     {
@@ -34,6 +36,12 @@ public class PeerListPacket : BasePacket
             writer.Write(data.SteamId);
             writer.Write(data.SpawnId);
             writer.Write(data.Position);
+        }
+
+        writer.Write(Group.Count);
+        foreach (var member in Group)
+        {
+            writer.Write(member);
         }
     }
 
@@ -50,6 +58,13 @@ public class PeerListPacket : BasePacket
                 SpawnId = reader.ReadByte(),
                 Position = reader.ReadVector3()
             });
+        }
+
+        Group.Clear();
+        var members = reader.ReadInt32();
+        for (var i = 0; i < members; ++i)
+        {
+            Group.Add(reader.ReadSteamID());
         }
     }
 }

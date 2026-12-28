@@ -21,6 +21,17 @@ public static class PartnerProgress
 
     public static string ActiveKey { get; private set; }
 
+    private static List<ulong> _others = new();
+    private static List<CSteamID> _nextGroup;
+
+    // Everybody the active progress belongs to, this player included.
+    public static IEnumerable<CSteamID> Members => ActiveKey == null
+        ? Enumerable.Empty<CSteamID>()
+        : _others.Select(id => new CSteamID(id)).Append(SteamUser.GetSteamID());
+
+    // The same text on each of their machines, unlike ActiveKey, which leaves out the own player.
+    public static string Group => string.Join("_", Members.Select(m => m.m_SteamID).OrderBy(id => id));
+
     public static void Bind(ConfigFile config)
     {
         _enabled = config.Bind("Progress", "SeparateProgressPerPartner", true,
@@ -28,10 +39,68 @@ public static class PartnerProgress
             "Each group starts from zero. Your singleplayer save is not touched.");
     }
 
+    // For the host. When somebody leaves, or the host changes, the rest goes on with the progress and the runs they had
+    // together, instead of switching to those of the smaller group.
+    public static bool UseForSession(IEnumerable<CSteamID> others)
+    {
+        var present = others.Where(o => o.m_SteamID != 0).ToList();
+        return (ActiveKey == null || !present.All(o => _others.Contains(o.m_SteamID))) && Use(present);
+    }
+
+    // For a client that was here before somebody joined. Its end screen may still be saving for the old group.
+    public static void SwitchWhenPossible(IEnumerable<CSteamID> others)
+    {
+        _nextGroup = others.ToList();
+    }
+
+    // The host's messages say whose progress it uses.
+    public static void SwitchTo(string group)
+    {
+        var ids = group.Split('_').Select(id => ulong.TryParse(id, out var number) ? number : 0).ToList();
+        if (ids.Remove(SteamUser.GetSteamID().m_SteamID))
+        {
+            SwitchWhenPossible(ids.Select(id => new CSteamID(id)));
+        }
+    }
+
+    // On the way to another scene, which then loads with the right progress.
+    public static void SwitchNow()
+    {
+        if (_nextGroup == null || !Plugin.Instance.Network.Online)
+        {
+            return;
+        }
+
+        // The loadout for the level has been set already.
+        var equipped = new List<Equippable>(PerkManager.instance.CurrentlyEquipped);
+        if (Use(_nextGroup))
+        {
+            PerkManager.instance.CurrentlyEquipped.Clear();
+            PerkManager.instance.CurrentlyEquipped.AddRange(equipped);
+        }
+    }
+
+    public static void Update()
+    {
+        if (_nextGroup == null || !Plugin.Instance.Network.Online || !Patches.SceneTransitionManagerPatch.InLevelSelect ||
+            SceneTransitionManager.instance == null || SceneTransitionManager.instance.SceneTransitionIsRunning)
+        {
+            return;
+        }
+
+        if (Use(_nextGroup))
+        {
+            // The overworld reads beaten levels when it loads.
+            Patches.SceneTransitionManagerPatch.Transition(
+                Patches.SceneTransitionManagerPatch.CurrentScene, Patches.SceneTransitionManagerPatch.CurrentScene);
+        }
+    }
+
     // Returns true when the active profile changed.
     public static bool Use(IEnumerable<CSteamID> others)
     {
         var ids = others.Select(o => o.m_SteamID).Where(id => id != 0).Distinct().OrderBy(id => id).ToList();
+        _nextGroup = null;
         if (_enabled == null || !_enabled.Value || ids.Count == 0)
         {
             return false;
@@ -58,6 +127,8 @@ public static class PartnerProgress
         traverse.Field("saveFileName").SetValue(profileBase);
         traverse.Field("saveFileNameCraaghelm").SetValue($"mp_{key}_{_soloCraaghelm}");
         ActiveKey = key;
+        _others = ids;
+        SaveSync.GroupChanged();
         Reload(manager);
 
         var names = string.Join(", ", ids.Select(id => SteamFriends.GetFriendPersonaName(new CSteamID(id))));
@@ -74,6 +145,7 @@ public static class PartnerProgress
 
     public static void Restore()
     {
+        _nextGroup = null;
         var manager = SaveLoadManager.instance;
         if (ActiveKey == null || manager == null)
         {
@@ -85,6 +157,7 @@ public static class PartnerProgress
         traverse.Field("saveFileNameCraaghelm").SetValue(_soloCraaghelm);
         Plugin.Log.LogInfo($"Progress> back to singleplayer progress (was {ActiveKey})");
         ActiveKey = null;
+        _others = new List<ulong>();
         Reload(manager);
     }
 
