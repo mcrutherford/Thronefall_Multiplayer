@@ -222,6 +222,11 @@ public static class PacketHandler
             }
             
             Traverse.Create(DayNightCycle.Instance).Field<float>("currentNightLength").Value = packet.NightLength;
+            if (EnemySpawner.instance != null)
+            {
+                Traverse.Create(EnemySpawner.instance).Field<float>("lastSpawnPeriodDuration").Value = packet.SpawnPeriod;
+            }
+
             var switchToDayCoroutine = Traverse.Create(DayNightCycle.Instance).Method("SwitchToDayCoroutine");
             DayNightCycle.Instance.StartCoroutine(switchToDayCoroutine.GetValue<IEnumerator>());
         }

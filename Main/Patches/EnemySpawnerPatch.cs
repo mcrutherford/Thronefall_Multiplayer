@@ -47,7 +47,7 @@ public class EnemySpawnerPatch
 	    var balance = GlobalData.Internal.Balance + pendingCoins;
 	    MatchSaveLoadHandler.SaveValue(guid, "mpSharedBalance", balance);
 	    MatchSaveLoadHandler.SaveValue(guid, "mpSharedEnergyCores", GlobalData.Internal.EnergyCores + pendingCores);
-	    Plugin.Log.LogInfo($"[GoldDiag] saved mpSharedBalance={balance} (pending coins {pendingCoins}) wave={self.Wavenumber}");
+	    Plugin.Log.LogInfo($"[GoldDiag] saved mpSharedBalance={balance} (pending coins {pendingCoins}) wave={self.Wavenumber} score={(ScoreManager.Instance != null ? ScoreManager.Instance.CurrentScore : 0)}");
     }
 
     private static void OnLoad(On.EnemySpawner.orig_OnLoad original, EnemySpawner self, string guid)

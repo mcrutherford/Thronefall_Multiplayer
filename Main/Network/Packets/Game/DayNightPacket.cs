@@ -8,6 +8,8 @@ public class DayNightPacket : BasePacket
 
     public DayNightCycle.Timestate Timestate;
     public float NightLength;
+    // How long enemies kept arriving; the time bonus of the night's score, and with it the XP, counts from there.
+    public float SpawnPeriod;
     // The night's time limit ran out: the enemies still alive stay on the map instead of being removed.
     public bool TimedOut;
 
@@ -20,6 +22,7 @@ public class DayNightPacket : BasePacket
         if (Timestate == DayNightCycle.Timestate.Day)
         {
             writer.Write(NightLength);
+            writer.Write(SpawnPeriod);
             writer.Write(TimedOut);
         }
     }
@@ -30,6 +33,7 @@ public class DayNightPacket : BasePacket
         if (Timestate == DayNightCycle.Timestate.Day)
         {
             NightLength = reader.ReadFloat();
+            SpawnPeriod = reader.ReadFloat();
             TimedOut = reader.ReadBoolean();
         }
     }

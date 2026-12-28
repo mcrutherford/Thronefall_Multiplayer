@@ -56,6 +56,7 @@ public static class DayNightCyclePatch
         {
             Timestate = DayNightCycle.Timestate.Day,
             NightLength = currentNightLength.Value,
+            SpawnPeriod = EnemySpawner.instance.LastSpawnPeriodDuration,
             TimedOut = !shouldSwitchToDay
         }, true);
 
