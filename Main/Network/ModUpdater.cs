@@ -218,15 +218,44 @@ public class ModUpdater : MonoBehaviour
 
         Plugin.Log.LogInfo($"Updater> installed {version}");
         var dialog = UIManager.CreateMessageDialog("Updated",
-            $"Installed Multiplayer v{version}.\nThe game restarts to use it.",
-            "Restart game",
+            $"Installed Multiplayer v{version}.\n" +
+            (UnderWine ? "Start the game again to use it." : "The game restarts to use it."),
+            UnderWine ? "Quit game" : "Restart game",
             onClick: Restart);
         dialog.BackPressesButton = false;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr GetModuleHandle(string module);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Ansi)]
+    private static extern IntPtr GetProcAddress(IntPtr module, string function);
+
+    // Linux and the Steam Deck (Proton), which have no PowerShell to start the game again with.
+    private static bool UnderWine
+    {
+        get
+        {
+            try
+            {
+                return GetProcAddress(GetModuleHandle("ntdll.dll"), "wine_get_version") != IntPtr.Zero;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
     }
 
     // Steam ignores a launch while the game is still running, so a hidden helper waits for this process to exit.
     private static void Restart()
     {
+        if (UnderWine)
+        {
+            Application.Quit();
+            return;
+        }
+
         try
         {
             var pid = System.Diagnostics.Process.GetCurrentProcess().Id;

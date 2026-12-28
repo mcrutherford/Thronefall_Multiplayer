@@ -3,6 +3,7 @@ using System.Collections;
 using System.Linq;
 using System.Security.Cryptography;
 using BepInEx.Configuration;
+using Newtonsoft.Json.Linq;
 using ThronefallMP.UI;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -15,19 +16,25 @@ public class GitHubUpdater : MonoBehaviour
     private const string LatestReleaseUrl = "https://api.github.com/repos/mcrutherford/Thronefall_Multiplayer/releases/latest";
     private const string DllAssetName = "com.badwolf.thronefall_mp.dll";
 
-    [Serializable]
-    private class Release
+    public class Asset
     {
-        public string tag_name;
-        public Asset[] assets;
+        public string Version;
+        public string Url;
+        public string Digest;
     }
 
-    [Serializable]
-    private class Asset
+    // Unity's JsonUtility knows the classes of the game's own assemblies only. It left out the list of files without a
+    // word, so every release looked as if there was nothing to download.
+    public static Asset Parse(string json)
     {
-        public string name;
-        public string browser_download_url;
-        public string digest;
+        var release = JObject.Parse(json);
+        var file = release["assets"]?.FirstOrDefault(a => (string)a["name"] == DllAssetName);
+        return new Asset
+        {
+            Version = ((string)release["tag_name"])?.TrimStart('v'),
+            Url = (string)file?["browser_download_url"],
+            Digest = (string)file?["digest"]
+        };
     }
 
     private ConfigEntry<bool> _enabled;
@@ -54,10 +61,10 @@ public class GitHubUpdater : MonoBehaviour
             yield break;
         }
 
-        Release release;
+        Asset asset;
         try
         {
-            release = JsonUtility.FromJson<Release>(request.downloadHandler.text);
+            asset = Parse(request.downloadHandler.text);
         }
         catch (Exception e)
         {
@@ -65,12 +72,17 @@ public class GitHubUpdater : MonoBehaviour
             yield break;
         }
 
-        var latest = release?.tag_name?.TrimStart('v');
-        var asset = release?.assets?.FirstOrDefault(a => a.name == DllAssetName);
-        if (latest == null || asset == null || !Version.TryParse(latest, out var latestVersion)
-            || !Version.TryParse(PluginInfo.PLUGIN_VERSION, out var currentVersion) || latestVersion <= currentVersion)
+        var latest = asset.Version;
+        if (!Version.TryParse(latest, out var latestVersion) ||
+            !Version.TryParse(PluginInfo.PLUGIN_VERSION, out var currentVersion) || latestVersion <= currentVersion)
         {
             Plugin.Log.LogInfo($"GitHub> up to date (latest {latest ?? "unknown"})");
+            yield break;
+        }
+
+        if (string.IsNullOrEmpty(asset.Url))
+        {
+            Plugin.Log.LogWarning($"GitHub> v{latest} has no {DllAssetName}");
             yield break;
         }
 
@@ -89,7 +101,7 @@ public class GitHubUpdater : MonoBehaviour
 
     private IEnumerator Download(Asset asset, string version)
     {
-        using var request = UnityWebRequest.Get(asset.browser_download_url);
+        using var request = UnityWebRequest.Get(asset.Url);
         request.SetRequestHeader("User-Agent", "ThronefallMultiplayer");
         yield return request.SendWebRequest();
         if (request.result != UnityWebRequest.Result.Success)
@@ -105,11 +117,11 @@ public class GitHubUpdater : MonoBehaviour
             yield break;
         }
 
-        if (!string.IsNullOrEmpty(asset.digest) && asset.digest.StartsWith("sha256:"))
+        if (!string.IsNullOrEmpty(asset.Digest) && asset.Digest.StartsWith("sha256:"))
         {
             using var sha = SHA256.Create();
             var hash = BitConverter.ToString(sha.ComputeHash(dll)).Replace("-", "").ToLowerInvariant();
-            if (hash != asset.digest.Substring("sha256:".Length).ToLowerInvariant())
+            if (hash != asset.Digest.Substring("sha256:".Length).ToLowerInvariant())
             {
                 Fail("The downloaded file does not match the release checksum.");
                 yield break;
