@@ -18,6 +18,8 @@ public class BossSpawnPacket : BasePacket
     public int Coins;
     public bool Elite;
     public float DifficultyMulti;
+    // Which one of this Spawn it is.
+    public byte Number;
 
     public override PacketId TypeID => PacketID;
     public override Channel Channel => Channel.Game;
@@ -34,6 +36,7 @@ public class BossSpawnPacket : BasePacket
         writer.Write(Coins);
         writer.Write(Elite);
         writer.Write(DifficultyMulti);
+        writer.Write(Number);
     }
 
     public override void Receive(Buffer reader)
@@ -44,5 +47,6 @@ public class BossSpawnPacket : BasePacket
         Coins = reader.ReadInt32();
         Elite = reader.ReadBoolean();
         DifficultyMulti = reader.ReadFloat();
+        Number = reader.ReadByte();
     }
 }

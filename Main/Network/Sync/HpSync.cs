@@ -94,6 +94,24 @@ public class HpSync : BaseTargetSync
         HpPatch.WithHealthChangesAllowed(() => Apply(hp, sync));
     }
 
+    // This machine counts the time until a hero gets up as well. What it does then is still missing.
+    private static void HostWasFirst(AutoRevive revival)
+    {
+        var state = Traverse.Create(revival);
+        if (DayNightCycle.Instance != null && DayNightCycle.Instance.CurrentTimestate == DayNightCycle.Timestate.Night)
+        {
+            // The Ring of Resurrection's quick revival is used up.
+            state.Field<bool>("quickReviveAvailable").Value = false;
+            if (state.Field<bool>("explosiveRevivalActive").Value)
+            {
+                state.Field<Weapon>("explosiveRevivalWeapon").Value.Attack(revival.transform.position, null, Vector3.zero, null);
+            }
+        }
+
+        // The sound.
+        revival.onReviveTrigger.Invoke();
+    }
+
     private static void Apply(Hp hp, SyncHpPacket sync)
     {
         var difference = sync.Hp - hp.HpValue;
@@ -109,11 +127,9 @@ public class HpSync : BaseTargetSync
             else if (hp.KnockedOut && !sync.KnockedOut)
             {
                 hp.Revive(true, sync.Hp / hp.maxHp);
-                if (hp.TryGetComponent<AutoRevive>(out var revival) && DayNightCycle.Instance != null &&
-                    DayNightCycle.Instance.CurrentTimestate == DayNightCycle.Timestate.Night)
+                if (hp.TryGetComponent<AutoRevive>(out var revival))
                 {
-                    // The Ring of Resurrection's quick revival is used up, also when the host was first to notice.
-                    Traverse.Create(revival).Field<bool>("quickReviveAvailable").Value = false;
+                    HostWasFirst(revival);
                 }
 
                 if (sync.Target.Type == IdentifierType.Ally)

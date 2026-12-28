@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using ThronefallMP.Network;
 using ThronefallMP.Network.Packets.Game;
@@ -63,10 +64,7 @@ internal static class SpawnPatch
             UpdateOnHost(__instance, (ushort)spawnRef, difficultyMulti);
         }
 
-        // Clients keep no local bookkeeping at all; HandleBossSpawn advances spawnedUnits and
-        // finished from the authoritative packets. A client's own Spawn.Reset can briefly zero
-        // that bookkeeping when its boss starts the wave later than the host's did, but the
-        // count converges again on the next authoritative spawn burst.
+        // Clients count what the host sends, see BossWaveCount.
         return false;
     }
 
@@ -115,9 +113,51 @@ internal static class SpawnPatch
             Position = position,
             Coins = coins,
             Elite = self.eliteEnemies,
-            DifficultyMulti = difficultyMulti
+            DifficultyMulti = difficultyMulti,
+            Number = (byte)spawnedUnits.Value
         };
 
         Plugin.Instance.Network.Send(packet, true);
+    }
+}
+
+// How many of a boss's wave have appeared. On a client the boss starts its wave by its own clock, often after the first ones
+// have arrived, and starting it sets the count to zero. The wave then never ended there: Eismoloch went on calling, and the
+// Scrapper's later waves came without their dust.
+[HarmonyPatch(typeof(Spawn), nameof(Spawn.Reset))]
+internal static class BossWaveCount
+{
+    private const float SameWave = 1f;
+
+    private static readonly ConditionalWeakTable<Spawn, Last> Counted = new();
+
+    private class Last
+    {
+        public int Count;
+        public float At;
+    }
+
+    public static void Set(Spawn spawn, int count)
+    {
+        var last = Counted.GetOrCreateValue(spawn);
+        last.Count = count;
+        last.At = Time.time;
+        Apply(spawn, count);
+    }
+
+    private static void Apply(Spawn spawn, int count)
+    {
+        var state = Traverse.Create(spawn);
+        state.Field<int>("spawnedUnits").Value = count;
+        state.Field<bool>("finished").Value = count >= spawn.count;
+    }
+
+    private static void Postfix(Spawn __instance)
+    {
+        if (Plugin.Instance.Network.Online && !Plugin.Instance.Network.Server &&
+            Counted.TryGetValue(__instance, out var last) && Time.time - last.At < SameWave)
+        {
+            Apply(__instance, last.Count);
+        }
     }
 }

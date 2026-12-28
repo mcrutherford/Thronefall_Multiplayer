@@ -72,6 +72,8 @@ public class PlayerNetworkData : MonoBehaviour
 
     // Local variables
     public bool PlayerScepterInteractLast { get; set; }
+    // Set while a Barrage lasts, see BarrageSpeedPatch.
+    public (float speed, float sprintSpeed)? SpeedBeforeBarrage { get; set; }
     // When another player's ability was last used here.
     public float AbilityUsedAt { get; set; } = float.MinValue;
     public bool CallNightLast { get; set; }

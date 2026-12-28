@@ -31,6 +31,7 @@ Playing
 - A new building does not close around a player who stands in it.
 - An ability that is ready on your screen is always used, once. The host could ignore it, or use it twice.
 - The enemies set free when a big one dies, and the damage it does, are the same for everybody. So are the holes moles dig.
+- A king coming back to life is heard by everybody, and a unit that was thrown back is no longer shown as following you.
 - A player's king and units no longer walk on by themselves while that player's computer is still loading.
 - A summoning circle bought after nightfall no longer keeps the night from ending.
 - The gallop toggle works for every player, and the host pushing the ball in the bowling challenge does damage again.
@@ -53,7 +54,9 @@ Craaghelm
 - The Royal Forge keeps its research. It could be bought again and again, and was gone after a reload.
 - The archers that jump off an Oliphaunt can be seen and hit by everybody, and Bootleggers heal visibly.
 - The Lava Golem and the Crystal Dragon change at the same time for everybody, and the dragon hunts every player. The
-  Corrupt King appears at the same place.
+  Corrupt King appears at the same place. An angry Crystal Dragon no longer follows a knocked-out player around.
+- Dwarven Tech no longer weakens the Royal Spanner a bit more with every use, and a Barrage no longer takes the speed of
+  Dwarven Nobility away (both together only; the game does the same alone).
 - Coins of a building that is replaced come back as coins instead of energy cores, and the cores cannot go below zero.
 - Light Spear, Pickaxe and Falchion heal by your own bonuses, and the Royal Spanner's wrench flies back to its owner.
 

@@ -35,7 +35,8 @@ public static class PathFinderMovementEnemyPatch
     {
         if (Plugin.Instance.Network.Server)
         {
-            return original(self);
+            var position = original(self);
+            return CrystalDragonHunt.Redirect(self) ?? position;
         }
 
         return Traverse.Create(self).Field<Vector3>("seekToTargetPos").Value;

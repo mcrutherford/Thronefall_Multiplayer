@@ -105,26 +105,59 @@ internal static class MothGodPatch
     }
 }
 
-// The angry Crystal Dragon hunts a player who is close to the castle, and only looked at the host's.
-[HarmonyPatch(typeof(CrystalDragonPhasing), "UpdateAngerPhase")]
-internal static class DragonHuntPatch
+// The angry Crystal Dragon hunts a player who is close to the castle, and goes for the castle once that one is gone.
+internal static class CrystalDragonHunt
 {
-    private static void Prefix(out PlayerMovement __state)
+    // The living player closest to the castle.
+    private static PlayerInteraction Prey()
     {
-        __state = PlayerMovement.instance;
         var castle = CastleCenter.instance;
-        var closest = Plugin.Instance.Network.Online && castle != null
-            ? ClosestPawn.To(castle.transform.position, true)
-            : null;
-        if (closest != null)
-        {
-            PlayerMovement.instance = closest.GetComponent<PlayerMovement>();
-        }
+        return Plugin.Instance.Network.Online && castle != null ? ClosestPawn.To(castle.transform.position, true) : null;
     }
 
-    private static void Finalizer(PlayerMovement __state)
+    // It takes the player closest to itself, alive or not. That one could lead it around for as long as the other player
+    // stood near the castle.
+    public static Vector3? Redirect(PathfindMovementEnemy enemy)
     {
-        PlayerMovement.instance = __state;
+        var target = enemy.SeekToTargetObj;
+        if (target == null || !target.Tags.Contains(TagManager.ETag.Player) || !enemy.TryGetComponent<CrystalDragonPhasing>(out _))
+        {
+            return null;
+        }
+
+        var prey = Prey();
+        if (prey == null || !prey.TryGetComponent<TaggedObject>(out var tagged))
+        {
+            return null;
+        }
+
+        Traverse.Create(enemy).Field<TaggedObject>("seekToTaggedObj").Value = tagged;
+        return prey.transform.position;
+    }
+
+    // The game asks for this machine's player only.
+    [HarmonyPatch(typeof(CrystalDragonPhasing), "UpdateAngerPhase")]
+    private static class AngerPatch
+    {
+        private static void Prefix(CrystalDragonPhasing __instance, bool ___onPlayerHunt, out PlayerMovement __state)
+        {
+            __state = PlayerMovement.instance;
+            var prey = Prey();
+            if (prey != null)
+            {
+                PlayerMovement.instance = prey.GetComponent<PlayerMovement>();
+            }
+            else if (___onPlayerHunt && Plugin.Instance.Network.Online && Plugin.Instance.Network.Server)
+            {
+                // Nobody is left. It only noticed when the host's player fell.
+                Traverse.Create(__instance).Method("OnPlayerKilled").GetValue();
+            }
+        }
+
+        private static void Finalizer(PlayerMovement __state)
+        {
+            PlayerMovement.instance = __state;
+        }
     }
 }
 

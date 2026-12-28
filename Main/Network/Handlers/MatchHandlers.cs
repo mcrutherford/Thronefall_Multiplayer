@@ -109,8 +109,8 @@ internal static class MatchHandlers
             FinalBossDragonPatch.ActivateStage2(stage2, packet.Position);
         }
 
-        // Also counts it for the Spawn, so the boss's waves come to an end here too.
         EnemySpawnerPatch.SpawnEnemy(spawn, packet.DifficultyMulti, packet.Position, packet.Id, packet.Coins, packet.Elite);
+        BossWaveCount.Set(spawn, packet.Number + 1);
     }
 
     public static void DeathSpawn(DeathSpawnPacket packet)

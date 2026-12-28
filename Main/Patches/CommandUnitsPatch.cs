@@ -86,7 +86,7 @@ public static class CommandUnitsPatch
             unit.HomePosition = self.transform.position;
             // Knocked-out units otherwise stayed in the list and counted as taken by this player after respawning.
             var unitHp = unit.GetComponent<Hp>();
-            if (!unit.enabled || (unitHp != null && unitHp.KnockedOut))
+            if (!unit.enabled || (unitHp != null && unitHp.KnockedOut) || DroppedByHost(unit))
             {
                 units.Value.RemoveAt(i);
                 self.OnUnitRemove(unit);
@@ -106,6 +106,33 @@ public static class CommandUnitsPatch
         data.SelectAllMeleeLast = data.SharedData.SelectAllMelee;
         data.SelectAllRangedLast = data.SharedData.SelectAllRanged;
         data.SelectAllHeroesLast = data.SharedData.SelectAllHeroes;
+    }
+
+    private static readonly Dictionary<PathfindMovementPlayerunit, float> NotLedSince = new();
+
+    // The host drops a unit that an enemy throws back and says nothing, only the unit's own state tells. That arrives apart
+    // from the message that a unit is led now, so a moment has to pass.
+    private static bool DroppedByHost(PathfindMovementPlayerunit unit)
+    {
+        if (Plugin.Instance.Network.Server || unit.FollowingPlayer)
+        {
+            NotLedSince.Remove(unit);
+            return false;
+        }
+
+        if (!NotLedSince.TryGetValue(unit, out var since))
+        {
+            NotLedSince[unit] = Time.time;
+            return false;
+        }
+
+        if (Time.time - since < 1f)
+        {
+            return false;
+        }
+
+        NotLedSince.Remove(unit);
+        return true;
     }
 
     private static bool GroupKeyPressed(PlayerNetworkData data)
@@ -181,7 +208,8 @@ public static class CommandUnitsPatch
 
             var unit = taggedObject.GetComponent<PathfindMovementPlayerunit>();
             var identifier = taggedObject.GetComponent<Identifier>();
-            if (unit == null || identifier == null || IsCommandedByAnyPlayer(unit))
+            // One that cannot move, like a Berserker in the air, would be dropped again right away.
+            if (unit == null || identifier == null || !unit.enabled || IsCommandedByAnyPlayer(unit))
             {
                 continue;
             }
