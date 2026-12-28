@@ -13,6 +13,32 @@ ThronefallMultiplayerContinued 1.2.2), stopped working with Thronefall v2.13. It
 Bemno's fork (1.2.6 to 1.3.9) was developed with the help of Claude (Anthropic), an AI assistant, which wrote much of
 the code and documentation under human direction and in-game testing.
 
+## 1.3.9.10: partner marker, night call, backups
+
+All players need this version.
+
+New:
+
+- A crown at the edge of the screen shows where another player is, with an arrow and their health. While they are knocked
+  out it shows how long until they are back. The night map shows them too, in blue. Switch the crown off with
+  `PartnerMarker` under `[UI]` in the config file.
+- When another player calls the night you hear it and see who it is. The horn at nightfall is no longer cut off.
+- Before each session the group's progress and runs, and your singleplayer progress, are copied to
+  `BepInEx/config/ThronefallMP backups`. The last 10 copies are kept; to keep one for good, move it somewhere else. To go
+  back, copy the files of a folder into the game's save folder while the game is closed.
+- "Friend is hosting" has a Join button.
+- Less work for each message and each frame, and a much shorter log.
+
+Fixed:
+
+- Totend: the host's game could freeze when the dragon died while a lost final night was being left.
+- Units that followed a player who quits or loses the connection fight again, and enemies stop chasing the empty spot.
+- Retry or Start Over waits for the host's end screen. The other player used to start alone and saw a ruined castle.
+- Starting the same level again while another player is still on the end screen no longer leaves them on the map.
+- A player who was still connecting when the host quit is told so, instead of standing on the map without a character.
+- A build that waits for a level to load is not repeated on top of a newer save.
+- Eternal Trials cannot be opened in multiplayer. They are not supported, and losing there ended your own run.
+
 ## 1.3.9.9: the rest of the known bugs
 
 All players need this version.
