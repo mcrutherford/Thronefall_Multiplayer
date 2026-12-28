@@ -4,7 +4,7 @@ using ThronefallMP.Network;
 using ThronefallMP.UI.Controls;
 using ThronefallMP.UI.Dialogs;
 using UnityEngine;
-using Image = UnityEngine.UI.Image;
+using UnityEngine.UI;
 
 namespace ThronefallMP.UI.Panels;
 
@@ -14,6 +14,8 @@ public partial class LobbyListPanel : BaseUI
     private readonly CallResult<LobbyMatchList_t> _onLobbyMatchListCallResult;
     
     public override string Name => "Lobby List Panel";
+    public override bool Interactive => true;
+    public override Selectable DefaultSelection => Host.Button;
 
     public ButtonControl Host { get; private set; }
 
@@ -106,17 +108,12 @@ public partial class LobbyListPanel : BaseUI
     {
         if (_currentlySelectedLobby != null)
         {
-            var image = _currentlySelectedLobby.LobbyGameObject.GetComponent<Image>();
-            image.color = UIManager.TransparentBackgroundColor;
+            _currentlySelectedLobby.Chosen = false;
         }
             
         _currentlySelectedLobby = item;
-        var image2 = _currentlySelectedLobby.LobbyGameObject.GetComponent<Image>();
-        image2.color = UIManager.SelectedTransparentBackgroundColor;
-
+        _currentlySelectedLobby.Chosen = true;
         _connect.SetInteractable(true);
-        _directConnect.Button.navigation = _directConnect.Button.navigation with { selectOnLeft = _connect.Button };
-        _back.Button.navigation = _back.Button.navigation with { selectOnRight = _connect.Button };
     }
 
     private void ClearLobbyEntries()
@@ -132,8 +129,6 @@ public partial class LobbyListPanel : BaseUI
         _currentlySelectedLobby = null;
         
         _connect.SetInteractable(false);
-        _directConnect.NavLeft = _back.Button;
-        _back.NavRight = _directConnect.Button;
     }
     
     private static void RequestPartnerLobbies()
@@ -149,7 +144,6 @@ public partial class LobbyListPanel : BaseUI
         Plugin.Instance.Partners.AskAll();
         Enabled = true;
         RefreshLobbies();
-        Host.Button.Select();
         _recentSignature = null;
         RefreshRecent();
     }
@@ -219,24 +213,51 @@ public partial class LobbyListPanel : BaseUI
         Enabled = false;
     }
 
-    private void Back()
+    public override void OnBack()
     {
         Close();
         UIManager.TitleScreen.SetActive(true);
         ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.ButtonApply);
     }
 
+    // Rows that are scrolled out of view lie across the controls below the list; navigate as if all of them were stacked
+    // above it.
+    public override Rect NavigationRect(Selectable selectable, Rect rect)
+    {
+        if (!selectable.TryGetComponent<LobbyItem>(out var item))
+        {
+            return rect;
+        }
+
+        var bottom = MenuNavigator.LocalRect((RectTransform)_scrollRect.transform).yMin;
+        var fromBottom = _lobbies.Count - _lobbies.IndexOf(item);
+        return new Rect(rect.x, bottom + fromBottom * 100f, rect.width, 50f);
+    }
+
+    public override void OnSelectionMoved(Selectable selected)
+    {
+        if (!selected.TryGetComponent<LobbyItem>(out _))
+        {
+            return;
+        }
+
+        var view = MenuNavigator.LocalRect((RectTransform)_scrollRect.transform);
+        var row = MenuNavigator.LocalRect((RectTransform)selected.transform);
+        if (row.yMax > view.yMax)
+        {
+            _scrollRect.content.anchoredPosition -= new Vector2(0, row.yMax - view.yMax);
+        }
+        else if (row.yMin < view.yMin)
+        {
+            _scrollRect.content.anchoredPosition += new Vector2(0, view.yMin - row.yMin);
+        }
+    }
+
     private const float UpdateCooldown = 2.0f;
     private float _timer;
     public void Update()
     {
-        if (!UIManager.HostPanel.Enabled && !UIManager.ExitHandled && Input.GetKeyDown(KeyCode.Escape))
-        {
-            UIManager.ExitHandled = true;
-            Back();
-        }
-
-        if (!UIManager.HostPanel.Enabled && _activeConnectionDialog == null && Input.GetKeyDown(KeyCode.V)
+        if (ReferenceEquals(UIManager.TopScreen, this) && Input.GetKeyDown(KeyCode.V)
             && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)))
         {
             DirectConnect();
@@ -294,7 +315,7 @@ public partial class LobbyListPanel : BaseUI
         }
 
         RequestPartnerLobbies();
-        _scrollRect.verticalNormalizedPosition = 0.0f;
+        _scrollRect.verticalNormalizedPosition = 1.0f;
     }
 
     private void OnLobbyDataUpdated(LobbyDataUpdate_t data)
@@ -337,8 +358,6 @@ public partial class LobbyListPanel : BaseUI
             {
                 _currentlySelectedLobby = null;
                 _connect.SetInteractable(false);
-                _directConnect.NavLeft = _back.Button;
-                _back.NavRight = _directConnect.Button;
             }
             
             Destroy(lobby.gameObject);

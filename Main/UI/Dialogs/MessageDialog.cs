@@ -2,6 +2,7 @@
 using ThronefallMP.UI.Controls;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ThronefallMP.UI.Dialogs;
@@ -9,10 +10,18 @@ namespace ThronefallMP.UI.Dialogs;
 public class MessageDialog : BaseUI
 {
     public override string Name => "Message Dialog";
+    public override bool Interactive => true;
+    public override Selectable DefaultSelection => _button.Button;
+    // It can pop up while the player is pressing buttons.
+    public override float InputDelay => 0.4f;
 
     public delegate void ClickDelegate();
 
     public ClickDelegate OnClick;
+    public ClickDelegate OnSecondClick;
+
+    // Whether B or Esc presses the only button. Not for a button that does more than close the dialog.
+    public bool BackPressesButton { get; set; } = true;
     
     public bool FadeScreen
     {
@@ -38,7 +47,7 @@ public class MessageDialog : BaseUI
         set => _button.Text.text = value;
     }
 
-    // A second button that only closes the dialog; hidden unless given a text.
+    // A second button to decline with; hidden unless given a text.
     public string SecondButtonText
     {
         set
@@ -169,32 +178,50 @@ public class MessageDialog : BaseUI
         }
         
         _button = UIHelper.CreateButton(buttons, "button", "Close");
-        UIHelper.SetLayoutElement(_button.gameObject, minWidth: 100);
+        UIHelper.SetLayoutElement(_button.gameObject, minWidth: 100, minHeight: 48);
         _button.OnClick += () =>
         {
+            ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.ButtonApply);
             OnClick?.Invoke();
             Destroy(gameObject);
         };
 
         _secondButton = UIHelper.CreateButton(buttons, "second_button", "Cancel");
-        UIHelper.SetLayoutElement(_secondButton.gameObject, minWidth: 100);
-        _secondButton.OnClick += () => Destroy(gameObject);
+        UIHelper.SetLayoutElement(_secondButton.gameObject, minWidth: 100, minHeight: 48);
+        _secondButton.OnClick += Decline;
         _secondButton.gameObject.SetActive(false);
         
         LayoutRebuilder.ForceRebuildLayoutImmediate(panelBorders.GetComponent<RectTransform>());
     }
 
-    public void OnEnable()
+    public override void OnBack()
     {
-        ++UIFramePatch.DisableGameUIInputCount;
-        if (_button != null)
+        if (_secondButton.gameObject.activeSelf)
         {
-            _button.Button.Select();
+            Decline();
+        }
+        else if (BackPressesButton)
+        {
+            ExecuteEvents.Execute(_button.gameObject, new BaseEventData(EventSystem.current), ExecuteEvents.submitHandler);
         }
     }
 
-    public void OnDisable()
+    private void Decline()
     {
+        ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.ButtonApply);
+        OnSecondClick?.Invoke();
+        Destroy(gameObject);
+    }
+
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+        ++UIFramePatch.DisableGameUIInputCount;
+    }
+
+    protected override void OnDisable()
+    {
+        base.OnDisable();
         --UIFramePatch.DisableGameUIInputCount;
     }
 }

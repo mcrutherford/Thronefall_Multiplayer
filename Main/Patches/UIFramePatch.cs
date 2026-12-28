@@ -1,4 +1,6 @@
-﻿namespace ThronefallMP.Patches;
+﻿using ThronefallMP.UI;
+
+namespace ThronefallMP.Patches;
 
 public class UIFramePatch
 {
@@ -12,7 +14,7 @@ public class UIFramePatch
 
     private static void HandleButtonNavigation(On.UIFrame.orig_HandleButtonNavigation original, UIFrame self)
     {
-        if (DisableGameUIInputCount == 0)
+        if (DisableGameUIInputCount == 0 && !MenuNavigator.BlocksGameMenus)
         {
             original(self);
         }
@@ -20,7 +22,7 @@ public class UIFramePatch
 
     private static void HandleMouseNavigation(On.UIFrame.orig_HandleMouseNavigation original, UIFrame self)
     {
-        if (DisableGameUIInputCount == 0)
+        if (DisableGameUIInputCount == 0 && !MenuNavigator.BlocksGameMenus)
         {
             original(self);
         }

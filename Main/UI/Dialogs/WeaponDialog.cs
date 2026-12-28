@@ -17,6 +17,10 @@ namespace ThronefallMP.UI.Dialogs;
 public class WeaponDialog : BaseUI
 {
     public override string Name => "Weapon Dialog";
+    public override bool Interactive => true;
+    public override Selectable DefaultSelection => _icons.TryGetValue(_selectedEquipment, out var icon) ? icon : _button.Button;
+    // It opens in the middle of a level, whenever the other player starts over.
+    public override float InputDelay => 0.4f;
 
     public string ButtonText
     {
@@ -30,6 +34,8 @@ public class WeaponDialog : BaseUI
     private TextMeshProUGUI _title;
     private GameObject _background;
     private ButtonControl _button;
+    private TextMeshProUGUI _weaponName;
+    private readonly Dictionary<Equipment, Selectable> _icons = new();
     private Equipment _selectedEquipment;
     
     public override void ConstructPanelContent()
@@ -64,8 +70,8 @@ public class WeaponDialog : BaseUI
             );
             // TODO: Change this to fit content automatically.
             var rectTransform = panelBorders.GetComponent<RectTransform>();
-            rectTransform.anchorMin = new Vector2(0.35f, 0.35f);
-            rectTransform.anchorMax = new Vector2(0.65f, 0.6f);
+            rectTransform.anchorMin = new Vector2(0.28f, 0.32f);
+            rectTransform.anchorMax = new Vector2(0.72f, 0.64f);
         }
         
         var panel = UIHelper.CreateUIObject("panel", panelBorders);
@@ -133,11 +139,20 @@ public class WeaponDialog : BaseUI
             );
         }
 
+        var nameContainer = UIHelper.CreateUIObject("nameContainer", panel);
+        {
+            UIHelper.SetLayoutElement(nameContainer, ignoreLayout: true);
+            var rectTransform = nameContainer.GetComponent<RectTransform>();
+            rectTransform.anchorMin = new Vector2(0.0f, 0.26f);
+            rectTransform.anchorMax = new Vector2(1.0f, 0.38f);
+        }
+
+        _weaponName = UIHelper.CreateText(nameContainer, "weapon_name", "");
+
         var choices = SelectableWeapons();
-        var icons = new List<Selectable>();
         foreach (var choice in choices)
         {
-            icons.Add(AddWeaponIcon(weapons, choice).GetComponent<Selectable>());
+            _icons[choice] = AddWeaponIcon(weapons, choice).GetComponent<Selectable>();
         }
 
         // Confirming without choosing keeps the weapon this player had.
@@ -164,33 +179,20 @@ public class WeaponDialog : BaseUI
             );
             UIHelper.SetLayoutElement(buttons, ignoreLayout: true);
             var rectTransform = buttons.GetComponent<RectTransform>();
-            rectTransform.anchorMin = new Vector2(0.0f, 0.1f);
-            rectTransform.anchorMax = new Vector2(1.0f, 0.3f);
+            rectTransform.anchorMin = new Vector2(0.0f, 0.06f);
+            rectTransform.anchorMax = new Vector2(1.0f, 0.24f);
         }
         
         _button = UIHelper.CreateButton(buttons, "button", "Confirm");
-        UIHelper.SetLayoutElement(_button.gameObject, minWidth: 140);
+        UIHelper.SetLayoutElement(_button.gameObject, minWidth: 140, minHeight: 48);
         _button.OnClick += () =>
         {
+            ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.ButtonApply);
             // Before answering: the answer can start the level at once.
             Destroy(gameObject);
             LevelDataSync.AnswerWeaponRequest(_selectedEquipment);
         };
 
-        for (var i = 0; i < icons.Count; ++i)
-        {
-            icons[i].navigation = new Navigation
-            {
-                mode = Navigation.Mode.Explicit,
-                selectOnLeft = icons[(i + icons.Count - 1) % icons.Count],
-                selectOnRight = icons[(i + 1) % icons.Count],
-                selectOnDown = _button.Button
-            };
-        }
-        _button.NavUp = icons[icons.Count - 1];
-        
-        _button.Button.Select();
-        
         LayoutRebuilder.ForceRebuildLayoutImmediate(panelBorders.GetComponent<RectTransform>());
     }
 
@@ -286,6 +288,8 @@ public class WeaponDialog : BaseUI
                 _selectedEquipment = equipment;
                 ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.ButtonApply);
                 OnWeaponChanged?.Invoke();
+                // Pressing again confirms.
+                _button.Button.Select();
             });
 
             UIHelper.AddEvent(frame, EventTriggerType.PointerEnter, (_) => Highlight());
@@ -295,12 +299,14 @@ public class WeaponDialog : BaseUI
 
             void Highlight()
             {
+                _weaponName.text = DisplayName(equipment);
                 image.OutlineColor = outlineSelected;
                 tweeen.Tween(new Vector3(1.2f, 1.2f, 1.2f), 0.1f, 0.03f);
             }
 
             void Unhighlight()
             {
+                _weaponName.text = DisplayName(_selectedEquipment);
                 image.OutlineColor = _selectedEquipment == equipment
                     ? outlineSelected
                     : outlineNormal;
@@ -329,6 +335,7 @@ public class WeaponDialog : BaseUI
         {
             var iconImage = icon.GetComponent<Image>();
             var image = frame.GetComponent<MPImageBasic>();
+            _weaponName.text = DisplayName(_selectedEquipment);
             image.color = _selectedEquipment == equipment
                 ? selected
                 : normal;
@@ -348,19 +355,29 @@ public class WeaponDialog : BaseUI
         return frame;
     }
 
-    public void OnEnable()
+    // There is no way out of choosing, but B goes back from the button to the weapons.
+    public override void OnBack()
     {
+        if (_icons.TryGetValue(_selectedEquipment, out var icon))
+        {
+            icon.Select();
+        }
+    }
+
+    private static string DisplayName(Equipment equipment)
+    {
+        var equippable = Equip.Convert(equipment);
+        return equippable != null ? TextTranslator.Translate(equippable.LOCIDENTIFIER_NAME) : "";
+    }
+
+    protected override void OnEnable()
+    {
+        base.OnEnable();
         ++UIFramePatch.DisableGameUIInputCount;
         // In a level the end screen may be underneath, and it saves the match's rewards only when it has finished.
         if (UIFrameManager.instance != null && SceneTransitionManagerPatch.InLevelSelect)
         {
             UIFrameManager.instance.CloseAllFrames();
-        }
-
-        if (_button != null)
-        {
-            // A controller moves from the selected element; without one it could not use the dialog.
-            _button.Button.Select();
         }
 
         if (LocalGamestate.Instance != null)
@@ -369,8 +386,9 @@ public class WeaponDialog : BaseUI
         }
     }
 
-    public void OnDisable()
+    protected override void OnDisable()
     {
+        base.OnDisable();
         --UIFramePatch.DisableGameUIInputCount;
         if (LocalGamestate.Instance != null)
         {

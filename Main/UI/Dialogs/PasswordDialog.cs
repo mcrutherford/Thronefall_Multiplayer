@@ -10,6 +10,8 @@ namespace ThronefallMP.UI.Dialogs;
 public class PasswordDialog : BaseUI
 {
     public override string Name => "Password Dialog";
+    public override bool Interactive => true;
+    public override Selectable DefaultSelection => _input;
 
     public bool FadeScreen
     {
@@ -134,26 +136,35 @@ public class PasswordDialog : BaseUI
         }
         
         var connect = UIHelper.CreateButton(buttons, "connect", "Connect");
-        UIHelper.SetLayoutElement(connect.gameObject, minWidth: 120);
-        connect.OnClick += () =>
-        {
-            Destroy(gameObject);
-            OnConfirm?.Invoke(_input.text);
-        };
+        UIHelper.SetLayoutElement(connect.gameObject, minWidth: 120, minHeight: 48);
+        connect.OnClick += Accept;
+        // Enter after typing the password.
+        _input.onSubmit.AddListener(_ => Accept());
         
         var cancel = UIHelper.CreateButton(buttons, "cancel", "Cancel");
-        UIHelper.SetLayoutElement(cancel.gameObject, minWidth: 120);
-        cancel.OnClick += () =>
-        {
-            Destroy(gameObject);
-            OnCancel?.Invoke();
-        };
+        UIHelper.SetLayoutElement(cancel.gameObject, minWidth: 120, minHeight: 48);
+        cancel.OnClick += OnBack;
         
         LayoutRebuilder.ForceRebuildLayoutImmediate(panelBorders.GetComponent<RectTransform>());
     }
 
-    public void OnEnable()
+    private void Accept()
     {
+        ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.ButtonApply);
+        Destroy(gameObject);
+        OnConfirm?.Invoke(_input.text);
+    }
+
+    public override void OnBack()
+    {
+        ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.ButtonApply);
+        Destroy(gameObject);
+        OnCancel?.Invoke();
+    }
+
+    protected override void OnEnable()
+    {
+        base.OnEnable();
         ++UIFramePatch.DisableGameUIInputCount;
         if (_input != null)
         {
@@ -161,8 +172,9 @@ public class PasswordDialog : BaseUI
         }
     }
 
-    public void OnDisable()
+    protected override void OnDisable()
     {
+        base.OnDisable();
         --UIFramePatch.DisableGameUIInputCount;
     }
 }

@@ -71,6 +71,13 @@ public class ButtonControl : MonoBehaviour
         }
 
         Button.interactable = value;
+        if (!value)
+        {
+            // Its events are ignored from here on, so it would not notice losing these.
+            _hovering = false;
+            Selected = false;
+        }
+
         Apply(value ? Normal : Noninteractive);
     }
     
@@ -157,6 +164,16 @@ public class ButtonControl : MonoBehaviour
         _lerpSize = Math.Min(_lerpSize + Time.deltaTime / SizeChangeTime, 1.0f);
         // UnityEngine.UIElements.Experimental.Lerp became inaccessible; its Interpolate is a plain linear lerp.
         Text.fontSize = Mathf.Lerp(_startSize, _endSize, _lerpSize);
+    }
+
+    // The controller took over while the pointer was resting here.
+    public void ClearHover()
+    {
+        if (_hovering && Button.interactable)
+        {
+            _hovering = false;
+            Apply(Selected ? NormalSelected : Normal);
+        }
     }
 
     public void Reset()

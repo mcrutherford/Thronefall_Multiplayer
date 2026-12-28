@@ -214,6 +214,8 @@ public static class UIHelper
             transform.anchorMin = new Vector2(0, 0);
             transform.anchorMax = new Vector2(1, 1);
             inputField.onFocusSelectAll = false;
+            // Moving onto a field with a controller only highlights it; a press or a click starts typing.
+            inputField.shouldActivateOnSelect = false;
 
             return inputField;
         }

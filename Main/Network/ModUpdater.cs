@@ -76,11 +76,13 @@ public class ModUpdater : MonoBehaviour
         }
 
         UIManager.LobbyListPanel.CloseConnectingDialog();
-        UIManager.CreateMessageDialog("Update available",
+        var dialog = UIManager.CreateMessageDialog("Update available",
             $"{hostName} runs Multiplayer v{shownVersion}, you run v{PluginInfo.PLUGIN_VERSION}.\n" +
             "Download the host's version?",
             "Update",
             onClick: () => RequestDll(lobby, owner));
+        dialog.SecondButtonText = "Cancel";
+        dialog.OnSecondClick += () => Leave(lobby);
         return true;
     }
 
@@ -215,10 +217,11 @@ public class ModUpdater : MonoBehaviour
         File.Move(temp, DllPath);
 
         Plugin.Log.LogInfo($"Updater> installed {version}");
-        UIManager.CreateMessageDialog("Updated",
+        var dialog = UIManager.CreateMessageDialog("Updated",
             $"Installed Multiplayer v{version}.\nThe game restarts to use it.",
             "Restart game",
             onClick: Restart);
+        dialog.BackPressesButton = false;
     }
 
     // Steam ignores a launch while the game is still running, so a hidden helper waits for this process to exit.
@@ -259,6 +262,12 @@ public class ModUpdater : MonoBehaviour
             SteamMatchmaking.LeaveLobby(lobby);
         }
         UIManager.LobbyListPanel.CloseConnectingDialog();
+        // Joining from inside a game has already left that one.
+        var network = Plugin.Instance.Network;
+        if (network.Online && !network.Lobby.IsValid())
+        {
+            network.Local();
+        }
     }
 
     private static bool IsLobbyMember(CSteamID lobby, CSteamID id)

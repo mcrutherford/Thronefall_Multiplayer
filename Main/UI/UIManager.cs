@@ -19,8 +19,6 @@ public static class UIManager
     public static ChatPanel ChatPanel { get; private set; }
     public static GameStatusPanel GameStatusPanel { get; private set; }
 
-    public static bool ExitHandled = false;
-    
     public static readonly Color DarkBackgroundColor = new(0.06f, 0.06f, 0.06f, 1.0f);
     public static readonly Color BackgroundColor = new(0.11f, 0.11f, 0.11f, 1.0f);
     public static readonly Color TransparentBackgroundColor = new(0.0f, 0.0f, 0.0f, 0.3f);
@@ -29,6 +27,9 @@ public static class UIManager
     public static readonly Color ButtonTextColor = new(0.97f, 0.88f, 0.75f, 1.0f);
     public static readonly Color NoninteractiveButtonTextColor = new(0.3f, 0.3f, 0.4f, 1.0f);
     public static readonly Color ButtonHoverTextColor = new(0.0f, 0.41f, 0.11f);
+    public static readonly Color SelectionFrameColor = new(1.0f, 0.88f, 0.71f, 1.0f);
+    public static readonly Color ChosenRowColor = new(0.106f, 0.322f, 0.584f, 0.6f);
+    public static readonly Color HoveredRowColor = new(0.35f, 0.35f, 0.35f, 0.4f);
     public static readonly Color ExitButtonColor = new(0.176f, 0.165f, 0.149f);
     public static TMP_FontAsset DefaultFont;
 
@@ -36,6 +37,31 @@ public static class UIManager
     private static GameObject _canvas;
     private static GameObject _container;
     
+    public static RectTransform Root => _container != null ? (RectTransform)_container.transform : null;
+
+    // The screen the player is operating: the one drawn on top, which is the last one in the hierarchy.
+    public static BaseUI TopScreen
+    {
+        get
+        {
+            if (_container == null)
+            {
+                return null;
+            }
+
+            for (var i = _container.transform.childCount - 1; i >= 0; --i)
+            {
+                var child = _container.transform.GetChild(i);
+                if (child.gameObject.activeInHierarchy && child.TryGetComponent<BaseUI>(out var screen) && screen.Interactive)
+                {
+                    return screen;
+                }
+            }
+
+            return null;
+        }
+    }
+
     private static ThronefallUIElement FindMenuButton(Transform root, string name)
     {
         foreach (var element in root.GetComponentsInChildren<ThronefallUIElement>(true))

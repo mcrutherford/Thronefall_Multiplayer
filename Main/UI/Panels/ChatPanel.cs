@@ -30,6 +30,8 @@ public class ChatPanel : BaseUI
     
     public override string Name => "Chat Panel";
 
+    public bool Typing => _chatBoxContainer.activeSelf;
+
     private GameObject _container;
     private GameObject _chatBoxContainer;
     private TMP_InputField _chatBox;

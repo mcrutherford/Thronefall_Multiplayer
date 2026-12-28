@@ -1,6 +1,7 @@
 ﻿using System;
 using HarmonyLib;
 using Rewired;
+using ThronefallMP.UI;
 using ThronefallMP.Utils;
 using UnityEngine;
 
@@ -90,6 +91,8 @@ public class PlayerNetworkData : MonoBehaviour
         }
 
         var frozen = LocalGamestate.Instance.PlayerFrozen;
+        // Walking and commanding go on behind a message; the buttons that operate it belong to it.
+        var menu = MenuNavigator.BlocksWorldButtons;
         var input = ReInput.players.GetPlayer(0);
         SharedData.MoveHorizontal = frozen ? 0f : input.GetAxis("Move Horizontal");
         SharedData.MoveVertical = frozen ? 0f : input.GetAxis("Move Vertical");
@@ -103,8 +106,8 @@ public class PlayerNetworkData : MonoBehaviour
 
         SharedData.SprintToggleButton = !frozen && input.GetButton("Sprint Toggle");
         SharedData.SprintButton = !frozen && input.GetButton("Sprint");
-        SharedData.InteractButton = !frozen && input.GetButton("Interact");
-        SharedData.CallNightButton = !frozen && input.GetButton("Call Night");
+        SharedData.InteractButton = !frozen && !menu && input.GetButton("Interact");
+        SharedData.CallNightButton = !frozen && !menu && input.GetButton("Call Night");
         SharedData.CallNightFill = frozen ? 0f : Traverse.Create(NightCall.instance).Field<float>("currentFill").Value;
         if (!frozen && input.GetButtonDown("Command Units Toggle"))
         {
@@ -117,13 +120,13 @@ public class PlayerNetworkData : MonoBehaviour
             CommandUnitsToggledOn = false;
         }
 
-        SharedData.SmartCommandButton = !frozen && input.GetButton("Smart Command Units");
+        SharedData.SmartCommandButton = !frozen && !menu && input.GetButton("Smart Command Units");
         SharedData.CommandUnitsButton = !frozen && (commandButton || SharedData.SmartCommandButton || CommandUnitsToggledOn);
         // Group-select hotkeys (1/2/3/4). Held state rather than GetButtonDown: the input sync sends
         // state changes, and the receiving side edge-detects via the *Last fields.
-        SharedData.SelectAllArmy = !frozen && input.GetButton("Select All Army");
-        SharedData.SelectAllMelee = !frozen && input.GetButton("Select All Melee");
-        SharedData.SelectAllRanged = !frozen && input.GetButton("Select All Ranged");
-        SharedData.SelectAllHeroes = !frozen && input.GetButton("Select All Heroes");
+        SharedData.SelectAllArmy = !frozen && !menu && input.GetButton("Select All Army");
+        SharedData.SelectAllMelee = !frozen && !menu && input.GetButton("Select All Melee");
+        SharedData.SelectAllRanged = !frozen && !menu && input.GetButton("Select All Ranged");
+        SharedData.SelectAllHeroes = !frozen && !menu && input.GetButton("Select All Heroes");
     }
 }

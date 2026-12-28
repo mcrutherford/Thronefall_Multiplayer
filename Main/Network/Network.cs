@@ -48,6 +48,8 @@ public class Network : MonoBehaviour
     [UsedImplicitly] private Callback<SteamNetworkingMessagesSessionFailed_t> _sessionFailed;
     
     private CallResult<LobbyEnter_t> _lobbyEnterResult;
+    // The lobby Steam was asked to join and has not answered for yet.
+    private CSteamID _joining = CSteamID.Nil;
 
     private readonly HashSet<CSteamID> _pendingPeers = new();
     private readonly HashSet<CSteamID> _peers = new();
@@ -398,6 +400,7 @@ public class Network : MonoBehaviour
         }
 
         _password = null;
+        _joining = CSteamID.Nil;
         _lastOrderedPackages.Clear();
     }
     
@@ -444,6 +447,7 @@ public class Network : MonoBehaviour
     {
         CloseLobby();
         _password = password;
+        _joining = lobby;
         _lobbyEnterResult.Set(SteamMatchmaking.JoinLobby(lobby));
     }
 
@@ -726,6 +730,19 @@ public class Network : MonoBehaviour
 
     private void OnLobbyEntered(LobbyEnter_t entered, bool ioFailure)
     {
+        if (_joining == CSteamID.Nil)
+        {
+            // Cancelled while Steam was still working on it.
+            if (!ioFailure && entered.m_EChatRoomEnterResponse == (uint)EChatRoomEnterResponse.k_EChatRoomEnterResponseSuccess)
+            {
+                Plugin.Log.LogInfoFiltered("Network", $"Leaving lobby {entered.m_ulSteamIDLobby}, joining it was cancelled");
+                SteamMatchmaking.LeaveLobby(new CSteamID(entered.m_ulSteamIDLobby));
+            }
+
+            return;
+        }
+
+        _joining = CSteamID.Nil;
         if (ioFailure)
         {
             UIManager.LobbyListPanel.CloseConnectingDialog();

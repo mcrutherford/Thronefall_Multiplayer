@@ -159,6 +159,16 @@ public class ToggleControl : MonoBehaviour
         });
     }
 
+    // The controller took over while the pointer was resting here.
+    public void ClearHover()
+    {
+        if (_hovering && Toggle.interactable)
+        {
+            _hovering = false;
+            Apply(Selected ? NormalSelected : Normal);
+        }
+    }
+
     private void OnDisable()
     {
         _hovering = false;

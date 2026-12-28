@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using BepInEx.Configuration;
 using HarmonyLib;
 using Rewired;
+using ThronefallMP.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -30,7 +31,7 @@ public static class ModKeybinds
     // A letter bound here must not fire while it is being typed into the chat or a lobby field, nor while a game menu
     // is open: the key may also be a menu key there (E applies), and the menus own the keyboard and player freeze.
     public static bool Pressed(ConfigEntry<KeyCode> bind) =>
-        !Listening && Input.GetKeyDown(bind.Value) && !TextInputFocused() && !MenuOpen();
+        !Listening && Input.GetKeyDown(bind.Value) && !TextInputFocused() && !MenuOpen() && !MenuNavigator.BlocksGameMenus;
 
     private static bool MenuOpen() => UIFrameManager.instance != null && UIFrameManager.instance.ActiveFrame != null;
 

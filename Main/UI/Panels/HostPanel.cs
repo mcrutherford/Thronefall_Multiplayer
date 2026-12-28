@@ -3,6 +3,7 @@ using ThronefallMP.Patches;
 using ThronefallMP.UI.Controls;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Debug = System.Diagnostics.Debug;
 
@@ -11,6 +12,8 @@ namespace ThronefallMP.UI.Panels;
 public class HostPanel : BaseUI
 {
     public override string Name => "Host Panel";
+    public override bool Interactive => true;
+    public override Selectable DefaultSelection => Host.Button;
 
     private struct LobbyCreationRequest
     {
@@ -24,9 +27,13 @@ public class HostPanel : BaseUI
     public ButtonControl Host { get; private set; }
     
     private const int LabelWidth = 140;
+    private const int MinPlayers = 2;
+    // The field takes two digits.
+    private const int MostPlayers = 99;
     private readonly CallResult<LobbyCreated_t> _onLobbyCreatedCallResult;
     private LobbyCreationRequest? _currentRequest;
     private GameObject _window;
+    private TMP_InputField _maxPlayersField;
 
     public HostPanel()
     {
@@ -109,7 +116,8 @@ public class HostPanel : BaseUI
         var passwordField = UIHelper.CreateInputField(panel, "password", "Password", savedPassword.Value, LabelWidth, 24);
         passwordField.contentType = TMP_InputField.ContentType.Password;
         var maxPlayersField = UIHelper.CreateInputField(panel, "max_players", "Players", savedMaxPlayers.Value.ToString(), LabelWidth, 2);
-        maxPlayersField.contentType = TMP_InputField.ContentType.DecimalNumber;
+        maxPlayersField.contentType = TMP_InputField.ContentType.IntegerNumber;
+        _maxPlayersField = maxPlayersField;
         var friendsOnlyToggle = CreateToggle(panel, "friends_only", "Friends Only", savedFriendsOnly.Value);
         var enableCheatsToggle = CreateToggle(panel, "cheats_enabled", "Enable Cheats", savedCheats.Value);
         
@@ -135,23 +143,22 @@ public class HostPanel : BaseUI
         }
 
         Host = UIHelper.CreateButton(buttons, "host", "Host");
-        UIHelper.SetLayoutElement(Host.gameObject, minWidth: 100);
+        UIHelper.SetLayoutElement(Host.gameObject, minWidth: 100, minHeight: 48);
         Host.OnClick += () =>
         {
             Plugin.Log.LogInfo($"Creating {(friendsOnlyToggle.Toggle.isOn ? "friends only" : "public")} lobby");
             savedName.Value = nameField.text == $"{placeholder}'s Game" ? "" : nameField.text;
             savedPassword.Value = passwordField.text;
-            if (int.TryParse(maxPlayersField.text, out var maxPlayers))
-            {
-                savedMaxPlayers.Value = maxPlayers;
-            }
+            var maxPlayers = MaxPlayers(savedMaxPlayers.Value);
+            maxPlayersField.text = maxPlayers.ToString();
+            savedMaxPlayers.Value = maxPlayers;
             savedFriendsOnly.Value = friendsOnlyToggle.Toggle.isOn;
             savedCheats.Value = enableCheatsToggle.Toggle.isOn;
             config.Save();
             CreateLobby(new LobbyCreationRequest
             {
                 Name = nameField.text,
-                MaxPlayers = int.Parse(maxPlayersField.text),
+                MaxPlayers = maxPlayers,
                 Password = passwordField.text,
                 CheatsEnabled = enableCheatsToggle.Toggle.isOn,
                 Type = friendsOnlyToggle.Toggle.isOn ? ELobbyType.k_ELobbyTypeFriendsOnly : ELobbyType.k_ELobbyTypePublic
@@ -160,28 +167,9 @@ public class HostPanel : BaseUI
         };
         
         var back = UIHelper.CreateButton(buttons, "back", "Back");
-        UIHelper.SetLayoutElement(back.gameObject, minWidth: 100);
-        back.OnClick += () =>
-        {
-            Enabled = false;
-            UIManager.LobbyListPanel.Host.Button.Select();
-            ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.ButtonApply);
-        };
+        UIHelper.SetLayoutElement(back.gameObject, minWidth: 100, minHeight: 48);
+        back.OnClick += OnBack;
 
-        nameField.navigation = nameField.navigation with { selectOnDown = passwordField, selectOnUp = Host.Button };
-        passwordField.navigation = passwordField.navigation with { selectOnDown = maxPlayersField, selectOnUp = nameField };
-        maxPlayersField.navigation = maxPlayersField.navigation with { selectOnDown = friendsOnlyToggle.Toggle, selectOnUp = passwordField };
-        friendsOnlyToggle.NavUp = maxPlayersField;
-        friendsOnlyToggle.NavDown = Host.Button;
-        Host.NavUp = friendsOnlyToggle.Toggle;
-        Host.NavDown = nameField;
-        Host.NavLeft = back.Button;
-        Host.NavRight = back.Button;
-        back.NavUp = friendsOnlyToggle.Toggle;
-        back.NavDown = nameField;
-        back.NavLeft = Host.Button;
-        back.NavRight = Host.Button;
-        
         LayoutRebuilder.ForceRebuildLayoutImmediate(_window.GetComponent<RectTransform>());
     }
 
@@ -227,17 +215,35 @@ public class HostPanel : BaseUI
         return toggle;
     }
 
-    public void Update()
+    public override void OnBack()
     {
-        if (UIManager.ExitHandled || !Input.GetKeyDown(KeyCode.Escape))
+        if (!_window.activeSelf)
         {
+            // Steam is still creating the lobby, which is then left again.
+            _currentRequest = null;
+            _window.SetActive(true);
             return;
         }
-        
+
         Enabled = false;
-        UIManager.ExitHandled = true;
         ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.ButtonApply);
     }
+
+    // Left and right change the number of players without typing.
+    public override bool OnMove(Selectable selected, MoveDirection direction)
+    {
+        if (selected != _maxPlayersField || direction is not (MoveDirection.Left or MoveDirection.Right))
+        {
+            return false;
+        }
+
+        var players = MaxPlayers(MinPlayers) + (direction == MoveDirection.Right ? 1 : -1);
+        _maxPlayersField.text = Mathf.Clamp(players, MinPlayers, MostPlayers).ToString();
+        return true;
+    }
+
+    private int MaxPlayers(int fallback) =>
+        Mathf.Clamp(int.TryParse(_maxPlayersField.text, out var players) ? players : fallback, MinPlayers, MostPlayers);
     
     private bool CreateLobby(LobbyCreationRequest request)
     {
@@ -259,9 +265,20 @@ public class HostPanel : BaseUI
 
     private void OnLobbyCreated(LobbyCreated_t created, bool ioFailure)
     {
+        if (!_currentRequest.HasValue)
+        {
+            if (!ioFailure && created.m_eResult == EResult.k_EResultOK)
+            {
+                SteamMatchmaking.LeaveLobby(new CSteamID(created.m_ulSteamIDLobby));
+            }
+
+            return;
+        }
+
         _window.SetActive(true);
         if (ioFailure)
         {
+            _currentRequest = null;
             UIManager.CreateMessageDialog("Error creating lobby",
                 $"Lobby creation failed with io error'");
             return;
@@ -269,6 +286,7 @@ public class HostPanel : BaseUI
         
         if (created.m_eResult != EResult.k_EResultOK)
         {
+            _currentRequest = null;
             UIManager.CreateMessageDialog("Error creating lobby",
                 $"Lobby creation failed with error '{created.m_eResult}'");
             return;

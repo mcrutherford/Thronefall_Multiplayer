@@ -190,20 +190,7 @@ public partial class LobbyListPanel
         UIHelper.SetLayoutElement(buttons, minHeight: 80, flexibleHeight: 0);
 
         _connect = UIHelper.CreateButton(buttons, "connect", "Connect");
-        _connect.OnClick += () =>
-        {
-            if (_currentlySelectedLobby.LobbyInfo.HasPassword)
-            {
-                UIManager.CreatePasswordDialog(
-                    ConnectToLobby,
-                    () => {}
-                );
-            }
-            else
-            {
-                ConnectToLobby(null);
-            }
-        };
+        _connect.OnClick += ConnectToSelectedLobby;
         _connect.OnExit += () => { _muteSound = false; };
         _connect.OnSelected += PlaySelectSound;
         UIHelper.SetLayoutElement(_connect.gameObject, minWidth: 160, preferredWidth: 300);
@@ -219,7 +206,6 @@ public partial class LobbyListPanel
         Host.OnClick += () =>
         {
             UIManager.HostPanel.Enabled = true;
-            UIManager.HostPanel.Host.Button.Select();
             ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.ButtonApply);
         };
         Host.OnExit += () => { _muteSound = false; };
@@ -227,25 +213,24 @@ public partial class LobbyListPanel
         UIHelper.SetLayoutElement(Host.gameObject, minWidth: 100, preferredWidth: 300);
 
         _back = UIHelper.CreateButton(buttons, "back", "Back");
-        _back.OnClick += Back;
+        _back.OnClick += OnBack;
         _back.OnExit += () => { _muteSound = false; };
         _back.OnSelected += PlaySelectSound;
         UIHelper.SetLayoutElement(_back.gameObject, minWidth: 100, preferredWidth: 300);
-
-        // Navigation
-        _connect.NavLeft = _back.Button;
-        _connect.NavRight = _directConnect.Button;
-        _directConnect.NavLeft = _back.Button;
-        _directConnect.NavRight = Host.Button;
-        Host.NavLeft = _directConnect.Button;
-        Host.NavRight = _back.Button;
-        _back.NavLeft = Host.Button;
-        _back.NavRight = _directConnect.Button;
     }
 
-    private void ConnectToLobby(string password)
+    private void ConnectToSelectedLobby()
     {
-        ConnectToLobby(_currentlySelectedLobby.LobbyInfo.Id, _currentlySelectedLobby.LobbyInfo.Name, password);
+        // The list can refresh, and forget the selected lobby, while the password is being typed.
+        var info = _currentlySelectedLobby.LobbyInfo;
+        if (info.HasPassword)
+        {
+            UIManager.CreatePasswordDialog(password => ConnectToLobby(info.Id, info.Name, password), () => {});
+        }
+        else
+        {
+            ConnectToLobby(info.Id, info.Name, null);
+        }
     }
 
     private void DirectConnect()
@@ -361,6 +346,16 @@ public partial class LobbyListPanel
         lobbyItem.LobbyInfo = info;
         lobbyItem.PlayerCount = text;
         lobbyItem.OnClick += () => SelectLobby(lobbyItem);
+        // Choosing a lobby with the controller joins it, without the trip down to the Connect button.
+        lobbyItem.OnSubmitted += () =>
+        {
+            SelectLobby(lobbyItem);
+            ConnectToSelectedLobby();
+        };
+        var selectable = lobby.AddComponent<Selectable>();
+        selectable.transition = Selectable.Transition.None;
+        // Not None: a press would then deselect the previous row without selecting this one.
+        selectable.navigation = new Navigation { mode = Navigation.Mode.Explicit };
 
         _lobbies.Add(lobbyItem);
         if (!_idToLobbies.ContainsKey(info.Id))

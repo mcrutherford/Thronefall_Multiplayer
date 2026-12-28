@@ -3,6 +3,7 @@ using Rewired;
 using ThronefallMP.Components;
 using ThronefallMP.Network.Packets.Game;
 using ThronefallMP.Network.Packets.PlayerCommand;
+using ThronefallMP.UI;
 using UnityEngine;
 
 namespace ThronefallMP.Patches;
@@ -68,17 +69,30 @@ public static class PlayerInteractionPatch
         TreasuryUIPatch.OverrideFocus = self.FocussedInteractor is BuildingInteractor;
     }
 
+    private static bool _pressIsForGame = true;
+
     private static void RunInteraction(On.PlayerInteraction.orig_RunInteraction original, PlayerInteraction self)
     {
         var data = self.GetComponent<PlayerNetworkData>();
-        if (data == null || !data.IsLocal || LocalGamestate.Instance.PlayerFrozen)
+        if (data == null || !data.IsLocal)
         {
             return;
         }
 
         var input = Traverse.Create(self).Field<Player>("input");
-        var focussedInteractor = Traverse.Create(self).Field<InteractorBase>("focussedInteractor");
         if (input.Value.GetButtonDown("Interact"))
+        {
+            // A press on one of the mod's screens is not one on the building behind it, however long it is held.
+            _pressIsForGame = !MenuNavigator.BlocksWorldButtons;
+        }
+
+        if (LocalGamestate.Instance.PlayerFrozen)
+        {
+            return;
+        }
+
+        var focussedInteractor = Traverse.Create(self).Field<InteractorBase>("focussedInteractor");
+        if (input.Value.GetButtonDown("Interact") && _pressIsForGame)
         {
             if (focussedInteractor.Value != null)
             {
@@ -91,7 +105,7 @@ public static class PlayerInteractionPatch
             }
         }
 
-        if (focussedInteractor.Value != null)
+        if (focussedInteractor.Value != null && _pressIsForGame)
         {
             if (input.Value.GetButton("Interact"))
             {

@@ -1,5 +1,6 @@
 ﻿using HarmonyLib;
 using I2.Loc;
+using ThronefallMP.UI;
 using ThronefallMP.Utils;
 using TMPro;
 using UnityEngine;
@@ -19,11 +20,26 @@ public static class UIFrameManagerPatch
     public static void Apply()
     {
         On.UIFrameManager.OpenMenu += OpenMenu;
+        On.UIFrameManager.Cancel += Cancel;
         On.UIFrameManager.ProcessFrameChange += ProcessFrameChange;
+    }
+
+    // B, Esc and Start belong to the mod's screen while one is open, not to the game's menu underneath.
+    private static void Cancel(On.UIFrameManager.orig_Cancel original, UIFrameManager self)
+    {
+        if (!MenuNavigator.BlocksGameMenus)
+        {
+            original(self);
+        }
     }
 
     private static void OpenMenu(On.UIFrameManager.orig_OpenMenu original, UIFrameManager self)
     {
+        if (MenuNavigator.BlocksGameMenus)
+        {
+            return;
+        }
+
         if (self.ActiveFrame == null && SceneTransitionManagerPatch.InLevelSelect)
         {
             if (_copyInviteButton == null)
