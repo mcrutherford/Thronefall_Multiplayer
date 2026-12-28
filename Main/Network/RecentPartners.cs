@@ -208,7 +208,7 @@ public class RecentPartners : MonoBehaviour
 
         Plugin.Log.LogInfo($"Partners> {partner.Name} hosts lobby {lobbyId}");
         SteamMatchmaking.RequestLobbyData(lobby);
-        if (_announcedLobbies.Add(lobbyId) && UIManager.TitleScreen != null && UIManager.TitleScreen.activeInHierarchy)
+        if (UIManager.TitleScreen != null && UIManager.TitleScreen.activeInHierarchy && _announcedLobbies.Add(lobbyId))
         {
             CloseHostingDialog();
             _hostingDialog = UIManager.CreateMessageDialog("Friend is hosting", $"{partner.Name} is hosting a game.", "Join",

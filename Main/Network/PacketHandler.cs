@@ -172,14 +172,10 @@ public static class PacketHandler
         
         Plugin.Log.LogInfoFiltered("PacketHandler", "Received player list");
         var steamId = SteamUser.GetSteamID();
-        Plugin.Instance.PlayerManager.LocalId = 0;
+        // Before any pawn is made: who is the local player decides what a pawn gets.
+        Plugin.Instance.PlayerManager.LocalId = packet.Players.FirstOrDefault(p => p.SteamId == steamId).Id;
         foreach (var data in packet.Players)
         {
-            if (data.SteamId == steamId)
-            {
-                Plugin.Instance.PlayerManager.LocalId = data.Id;
-            }
-            
             var player = Plugin.Instance.PlayerManager.CreateOrGet(data.SteamId, data.Id);
             player.SpawnID = data.SpawnId;
             if (player.Object == null && !Plugin.Instance.PlayerManager.InstantiatePlayer(player, data.Position))

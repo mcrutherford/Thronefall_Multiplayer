@@ -37,16 +37,11 @@ public class ProgressSync : MonoBehaviour
             return;
         }
 
-        var network = Plugin.Instance.Network;
-        var self = SteamUser.GetSteamID();
-        for (int i = 0, count = SteamMatchmaking.GetNumLobbyMembers(network.Lobby); i < count; ++i)
+        foreach (var partner in Plugin.Instance.Network.Partners)
         {
-            var member = SteamMatchmaking.GetLobbyMemberByIndex(network.Lobby, i);
-            if (member != self)
-            {
-                Send(member, data);
-            }
+            Send(partner, data);
         }
+
         Plugin.Log.LogInfo("ProgressSync> sent group progress");
     }
 

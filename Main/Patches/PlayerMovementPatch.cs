@@ -236,7 +236,7 @@ static class PlayerMovementPatch
 			var pawn = local?.Object != null ? local.Object.GetComponent<PlayerMovement>() : null;
 			if (SceneTransitionManagerPatch.InLevelSelect && pawn != null)
 			{
-				pawn.TeleportTo(Helpers.GetSpawnLocation(position, local.SpawnID));
+				pawn.TeleportTo(Network.PlayerManager.SpawnPoint(position, local.SpawnID));
 			}
 
 			return;

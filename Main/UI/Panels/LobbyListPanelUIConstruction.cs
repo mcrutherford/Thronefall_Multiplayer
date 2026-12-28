@@ -255,6 +255,8 @@ public partial class LobbyListPanel
 
     private void ConnectToLobby(CSteamID lobby, string name, string password)
     {
+        // Another invite while Steam still works on the first one.
+        CloseConnectingDialog();
         // TODO: Add callbacks to this function for status of request.
         Plugin.Instance.Network.ConnectLobby(lobby, password);
         _activeConnectionDialog = UIManager.CreateMessageDialog(
@@ -264,7 +266,8 @@ public partial class LobbyListPanel
             onClick: () =>
             {
                 _activeConnectionDialog = null;
-                Plugin.Instance.Network.Local();
+                Plugin.Instance.Updater.CancelDownload();
+                Plugin.Instance.Network.CancelJoin();
             }
         );
         ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.ButtonApply);

@@ -75,7 +75,7 @@ public class ModUpdater : MonoBehaviour
             return true;
         }
 
-        UIManager.LobbyListPanel.CloseConnectingDialog();
+        UIManager.LobbyListPanel.ShowHideConnectingDialog(false);
         var dialog = UIManager.CreateMessageDialog("Update available",
             $"{hostName} runs Multiplayer v{shownVersion}, you run v{PluginInfo.PLUGIN_VERSION}.\n" +
             "Download the host's version?",
@@ -274,6 +274,15 @@ public class ModUpdater : MonoBehaviour
         }
 
         Application.Quit();
+    }
+
+    public void CancelDownload()
+    {
+        if (_awaitingFrom != CSteamID.Nil)
+        {
+            _awaitingFrom = CSteamID.Nil;
+            SteamMatchmaking.LeaveLobby(_awaitingLobby);
+        }
     }
 
     private void Fail(string message)

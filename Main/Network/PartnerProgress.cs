@@ -160,6 +160,8 @@ public static class PartnerProgress
         ActiveKey = null;
         _others = new List<ulong>();
         Reload(manager);
+        // Forgets the group's run. The game starts the tutorial without loading another one.
+        MatchSaveLoadHandler.SetToTutorialMap();
     }
 
     // Mirrors SaveLoadManager.LoadGame without GameProgressResetter.AfterPlaytestReset, which deletes

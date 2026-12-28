@@ -35,8 +35,7 @@ public class PlayerInfoControl : MonoBehaviour
 
     private void OnOwnerChanged(CSteamID owner)
     {
-        var player = Plugin.Instance.PlayerManager.Get(owner);
-        hostIdentifier.gameObject.SetActive(player.Id == playerId);
+        hostIdentifier.gameObject.SetActive(Plugin.Instance.PlayerManager.Get(owner)?.Id == playerId);
     }
     
     private void OnPlayerRemoved(Network.PlayerManager.Player player)
@@ -49,11 +48,8 @@ public class PlayerInfoControl : MonoBehaviour
 
     private void OnDisable()
     {
+        // The next OnEnable reads everything again.
         Plugin.Instance.PlayerManager.OnPlayerPingUpdated -= OnPingUpdated;
-    }
-
-    private void OnDestroy()
-    {
         Plugin.Instance.PlayerManager.OnPlayerRemoved -= OnPlayerRemoved;
         Plugin.Instance.Network.OnOwnerChanged -= OnOwnerChanged;
     }

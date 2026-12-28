@@ -339,7 +339,8 @@ public class Network : MonoBehaviour
         }
         else
         {
-            // TODO: Show notification that client left.
+            // Steam does not count this player as a member any more, so nothing else will tell us.
+            RemovePlayer(id);
         }
     }
 
@@ -553,6 +554,44 @@ public class Network : MonoBehaviour
         _password = password;
         _joining = lobby;
         _lobbyEnterResult.Set(SteamMatchmaking.JoinLobby(lobby));
+    }
+
+    // Given up or not let in. Somebody who was playing alone goes on with that: Local() would put a new pawn into the level.
+    public void CancelJoin()
+    {
+        if (Online)
+        {
+            Local();
+            return;
+        }
+
+        _joining = CSteamID.Nil;
+        _password = null;
+    }
+
+    // Players can only join on the map. OnSceneChanged opens the lobby again there.
+    public void CloseLobbyToOthers()
+    {
+        if (Lobby.IsValid())
+        {
+            SteamMatchmaking.SetLobbyJoinable(Lobby, false);
+        }
+    }
+
+    // Everybody the group's saves and progress go to. Steam can lose a lobby while the players are still connected.
+    public IEnumerable<CSteamID> Partners
+    {
+        get
+        {
+            var partners = new HashSet<CSteamID>(_peers);
+            for (int i = 0, count = SteamMatchmaking.GetNumLobbyMembers(Lobby); i < count; ++i)
+            {
+                partners.Add(SteamMatchmaking.GetLobbyMemberByIndex(Lobby, i));
+            }
+
+            partners.Remove(SteamUser.GetSteamID());
+            return partners;
+        }
     }
 
     private void Connect(CSteamID lobby, string password)
@@ -843,7 +882,16 @@ public class Network : MonoBehaviour
     private void OnGameLobbyJoinRequested(GameLobbyJoinRequested_t request)
     {
         Plugin.Log.LogInfoFiltered("Network", $"Got lobby join request {request.m_steamIDLobby} : {request.m_steamIDFriend}");
-        ConnectLobby(request.m_steamIDLobby, null);
+        if (Online && request.m_steamIDLobby == Lobby)
+        {
+            // Joining starts with leaving, and inside a level nobody is let in again.
+            return;
+        }
+
+        var friend = request.m_steamIDFriend.IsValid()
+            ? SteamFriends.GetFriendPersonaName(request.m_steamIDFriend)
+            : "the invited lobby";
+        UIManager.LobbyListPanel.Join(request.m_steamIDLobby, friend);
     }
 
     private void OnLobbyEntered(LobbyEnter_t entered, bool ioFailure)
@@ -865,7 +913,7 @@ public class Network : MonoBehaviour
         {
             UIManager.LobbyListPanel.CloseConnectingDialog();
             Plugin.Log.LogInfoFiltered("Network", "IO error encountered");
-            Local();
+            CancelJoin();
             UIManager.CreateMessageDialog("Could not join", "Steam did not answer. Please try again.");
             return;
         }
@@ -874,7 +922,7 @@ public class Network : MonoBehaviour
         {
             UIManager.LobbyListPanel.CloseConnectingDialog();
             Plugin.Log.LogInfoFiltered("Network", $"Failed to join lobby with code {entered.m_EChatRoomEnterResponse}");
-            Local();
+            CancelJoin();
             UIManager.CreateMessageDialog("Could not join",
                 entered.m_EChatRoomEnterResponse == (uint)EChatRoomEnterResponse.k_EChatRoomEnterResponseFull
                     ? "The game is full."
@@ -902,7 +950,8 @@ public class Network : MonoBehaviour
                 {
                     // Steam already counts us as a member of this lobby.
                     SteamMatchmaking.LeaveLobby(id);
-                    Local();
+                    UIManager.LobbyListPanel.CloseConnectingDialog();
+                    CancelJoin();
                 }
             );
         }
@@ -983,20 +1032,25 @@ public class Network : MonoBehaviour
         Plugin.Log.LogInfoFiltered("Network", $"{update.m_ulSteamIDUserChanged} left");
 
         var id = new CSteamID(update.m_ulSteamIDUserChanged);
-        var player = Plugin.Instance.PlayerManager.Get(id);
-        if (player != null)
-        {
-            Plugin.Log.LogInfoFiltered("Network", $"Destroying player {player.Id}");
-            Plugin.Instance.PlayerManager.Remove(player.Id);
-            var username = SteamFriends.GetFriendPersonaName(new CSteamID(update.m_ulSteamIDUserChanged));
-            HandleMessage("Server", $"Player {username} left");
-        }
-
+        RemovePlayer(id);
         _peers.Remove(id);
         if (Owner == id)
         {
             MigrateServer();
         }
+    }
+
+    private void RemovePlayer(CSteamID id)
+    {
+        var player = Plugin.Instance.PlayerManager.Get(id);
+        if (player == null)
+        {
+            return;
+        }
+
+        Plugin.Log.LogInfoFiltered("Network", $"Destroying player {player.Id}");
+        Plugin.Instance.PlayerManager.Remove(player.Id);
+        HandleMessage("Server", $"Player {SteamFriends.GetFriendPersonaName(id)} left");
     }
 
     private void MigrateServer()

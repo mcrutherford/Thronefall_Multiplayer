@@ -224,8 +224,15 @@ public static class SceneTransitionManagerPatch
             var levelSelect = Traverse.Create(SceneTransitionManager.instance).Field<string>("currentlevelSelectScene");
             var remembered = levelSelect.Value;
             _transitionHookEnabled = false;
-            SceneTransitionManager.instance.TransitionFromNullToLevel(to);
-            _transitionHookEnabled = true;
+            try
+            {
+                SceneTransitionManager.instance.TransitionFromNullToLevel(to);
+            }
+            finally
+            {
+                _transitionHookEnabled = true;
+            }
+
             if (DlcOwnership.IsLevelSelect(to))
             {
                 levelSelect.Value = to;

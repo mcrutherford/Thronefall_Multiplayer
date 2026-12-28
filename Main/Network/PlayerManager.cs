@@ -44,7 +44,7 @@ public class PlayerManager
             }
         }
         
-        public Vector3 SpawnLocation => Helpers.GetSpawnLocation(Plugin.Instance.PlayerManager.SpawnLocation, SpawnID);
+        public Vector3 SpawnLocation => SpawnPoint(Plugin.Instance.PlayerManager.SpawnLocation, SpawnID);
     }
 
     private ushort _localId;
@@ -77,15 +77,18 @@ public class PlayerManager
             {
                 if (pair.Value.Object != null)
                 {
-                    pair.Value.Object.transform.position = Helpers.GetSpawnLocation(
-                        _spawn,
-                        pair.Value.SpawnID
-                    );
+                    pair.Value.Object.transform.position = pair.Value.SpawnLocation;
                 }
             }
         }
     }
     
+    // Together the players stand around the game's own spot, alone right on it.
+    public static Vector3 SpawnPoint(Vector3 position, int spawnId)
+    {
+        return Plugin.Instance.Network.Online ? Helpers.GetSpawnLocation(position, spawnId) : position;
+    }
+
     public ushort GenerateID()
     {
         ushort id;
@@ -214,7 +217,8 @@ public class PlayerManager
 
     public bool InstantiatePlayer(Player player, Vector3 position)
     {
-        if (_playerPrefab == null)
+        // Between two scenes the container of the old one is gone. SetPrefab makes everybody in the new one.
+        if (_playerPrefab == null || _playerContainer == null)
         {
             return false;
         }
@@ -224,7 +228,7 @@ public class PlayerManager
             Object.Destroy(player.Object);
         }
         
-        Plugin.Log.LogInfo($"Instantiating player {player.SteamID}:{player.Id} at {Helpers.GetSpawnLocation(_spawn, player.SpawnID)}");
+        Plugin.Log.LogInfo($"Instantiating player {player.SteamID}:{player.Id} at {player.SpawnLocation}");
         player.Object = Object.Instantiate(_playerPrefab, _playerContainer.transform);
         player.Controller = player.Object.GetComponent<CharacterController>();
         player.Data = player.Object.GetComponent<PlayerNetworkData>();
@@ -317,7 +321,11 @@ public class PlayerManager
     {
         foreach (var pair in _players)
         {
-            Object.Destroy(pair.Value.Object);
+            if (pair.Value.Object != null)
+            {
+                ForgetTags(pair.Value.Object);
+                Object.Destroy(pair.Value.Object);
+            }
         }
         
         _players.Clear();

@@ -64,16 +64,11 @@ public class SaveSync : MonoBehaviour
             return;
         }
 
-        var lobby = Plugin.Instance.Network.Lobby;
-        var self = SteamUser.GetSteamID();
-        for (int i = 0, count = SteamMatchmaking.GetNumLobbyMembers(lobby); i < count; ++i)
+        foreach (var partner in Plugin.Instance.Network.Partners)
         {
-            var member = SteamMatchmaking.GetLobbyMemberByIndex(lobby, i);
-            if (member != self)
-            {
-                Send(member, data);
-            }
+            Send(partner, data);
         }
+
         Plugin.Log.LogInfo($"SaveSync> sent {map} ({(json == null ? "no save" : $"{json.Length} chars")})");
     }
 
