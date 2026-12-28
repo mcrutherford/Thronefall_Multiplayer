@@ -13,6 +13,26 @@ ThronefallMultiplayerContinued 1.2.2), stopped working with Thronefall v2.13. It
 Bemno's fork (1.2.6 to 1.3.9) was developed with the help of Claude (Anthropic), an AI assistant, which wrote much of
 the code and documentation under human direction and in-game testing.
 
+## 1.3.9.6: controller support, wardrobe
+
+All players need this version.
+
+- All of the mod's own screens work with a controller: the lobby list, hosting, the password prompt, messages and the
+  weapon choice after a restart. The D-pad or a stick moves, A selects and B goes back. A frame shows what is selected.
+  Before, they ignored the D-pad and some controls could not be reached at all.
+- Selecting a text field with a controller opens Steam's on-screen keyboard. Left and right change the player limit.
+- Selecting a lobby with a controller joins it.
+- The weapon choice shows the name of the highlighted weapon.
+- Button presses in these screens no longer reach the game behind them.
+- Esc closes the multiplayer screens every time, not only the first time after starting the game.
+- Hosting works again after a failed attempt.
+- Every player gets the same time bonus in the night's score. The XP for the same match came out different on each
+  machine.
+- Everyone sees the crown, armour, cape and mount each player chose. Before, every player wore your own outfit on your
+  screen.
+- The wardrobe tent on the map works in multiplayer. It opened without any items and its menu could not be closed again
+  until the game was restarted.
+
 ## 1.3.9.3: choosing weapons and perks
 
 All players need this version.
