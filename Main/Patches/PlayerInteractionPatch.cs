@@ -26,8 +26,10 @@ public static class PlayerInteractionPatch
         // last-instantiated (often remote, balance always 0) would win it, and ScoreManager.VictoryGoldBonus reads
         // instance.TrueBalance — so only the LOCAL pawn (whose balance mirrors the shared gold) may claim it.
         // IsLocal is valid here: PlayerManager.InstantiatePlayer assigns id/Player before SetActive(true).
+        // Never the level's own player: it wakes up after the pawns made from it and is gone a moment later, which left
+        // tooltips, interest, the gold bonus and the listener for all sounds with a place without a player.
         var data = self.GetComponent<PlayerNetworkData>();
-        if (data == null || data.IsLocal)
+        if (data != null && data.IsLocal)
         {
             original(self);
         }
