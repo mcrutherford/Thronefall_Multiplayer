@@ -40,7 +40,8 @@ public static class SceneTransitionManagerPatch
         !_afterMatchSaved && LocalGamestate.Instance != null &&
         LocalGamestate.Instance.CurrentState is LocalGamestate.State.AfterMatchVictory or LocalGamestate.State.AfterMatchDefeat;
 
-    private static IEnumerator TransitionAfterMatchSave()
+    // Waits until the end screen has saved the match, and helps it along when nobody is looking.
+    public static IEnumerator FinishEndScreen()
     {
         var waited = 0f;
         while (WaitingForAfterMatchSave && waited < AfterMatchSaveTimeout)
@@ -59,9 +60,19 @@ public static class SceneTransitionManagerPatch
             SaveBeatenLevel();
         }
 
+        _afterMatchSaved = true;
+    }
+
+    private static IEnumerator TransitionAfterMatchSave()
+    {
+        var ending = FinishEndScreen();
+        while (ending.MoveNext())
+        {
+            yield return ending.Current;
+        }
+
         var deferred = _deferredUntilSaved;
         _deferredUntilSaved = null;
-        _afterMatchSaved = true;
         if (deferred.HasValue)
         {
             Transition(deferred.Value.to, deferred.Value.from);
@@ -315,6 +326,12 @@ public static class SceneTransitionManagerPatch
                 PartnerProgress.SwitchNow();
             }
 
+            if (_enteringOnline)
+            {
+                // Somebody who last played Eternal Trials keeps that mode, and a defeat would end the run there.
+                LocalGamestate.SelectedGameMode = LocalGamestate.GameMode.Classic;
+            }
+
             LevelLoadQueue.LevelLoading();
         }
 
@@ -325,23 +342,7 @@ public static class SceneTransitionManagerPatch
                 continue;
             }
 
-            // TaggedObject only prunes itself from TagManager via OnDisable, which never fires when a GO
-            // is destroyed while inactive. A leftover Player-tagged entry survives as a Unity-fake-null in
-            // TagManager.bufferedPlayers into the next scene (phantom players=3), tripping gate/PushPlayer2D
-            // floods. RemoveTaggedObject only touches the unit/enemy lists + per-tag dicts and NEVER the
-            // bufferedPlayers list (ETag.Player), so we also Remove from bufferedPlayers directly — no
-            // fake-null ever enters the next scene.
-            if (TagManager.instance != null)
-            {
-                var buffered = Traverse.Create(TagManager.instance)
-                    .Field<System.Collections.Generic.List<TaggedObject>>("bufferedPlayers").Value;
-                foreach (var tagged in data.GetComponentsInChildren<TaggedObject>(true))
-                {
-                    TagManager.instance.RemoveTaggedObject(tagged); // unit/enemy lists + per-tag dicts
-                    buffered?.Remove(tagged);                       // the Player list RemoveTaggedObject misses
-                }
-            }
-
+            Network.PlayerManager.ForgetTags(data.gameObject);
             Object.Destroy(data.gameObject);
         }
         

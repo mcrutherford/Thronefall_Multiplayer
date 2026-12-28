@@ -449,6 +449,7 @@ public class Network : MonoBehaviour
     private void CloseLobby()
     {
         SyncManager.ResetSyncs();
+        Plugin.Instance.LevelDataSync.ForgetRequest();
         // WeaponPicks would otherwise survive into the next session while player ids are regenerated,
         // polluting the next level-start weapon pre-fill with stale picks.
         LoadoutState.Reset();
@@ -978,6 +979,14 @@ public class Network : MonoBehaviour
     {
         Owner = SteamMatchmaking.GetLobbyOwner(Lobby);
         Plugin.Log.LogInfoFiltered("Network", $"Host disconnected migrating server to {Owner.m_SteamID}");
+        if (Owner == SteamUser.GetSteamID() && PacketHandler.AwaitingConnectionApproval)
+        {
+            // Not let in yet: there is no pawn here and no game to take over.
+            Local();
+            UIManager.CreateMessageDialog("Could not join", "The host has left.");
+            return;
+        }
+
         if (Owner == SteamUser.GetSteamID())
         {
             // We are now the host.

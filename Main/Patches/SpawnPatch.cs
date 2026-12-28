@@ -82,6 +82,8 @@ internal static class SpawnPatch
 
         if (SceneTransitionManagerPatch.LeavingLevel)
         {
+            // Nothing appears any more, but the wave has to end: Totend's dragon waits for its last one within a frame.
+            Traverse.Create(self).Field<bool>("finished").Value = true;
             return;
         }
 

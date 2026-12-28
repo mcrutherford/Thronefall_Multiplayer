@@ -1019,6 +1019,11 @@ public static class PacketHandler
         {
             return;
         }
+
+        if (LevelLoadQueue.Defer("a build request", () => HandleBuildOrUpgrade(sender, ipacket)))
+        {
+            return;
+        }
         
         var packet = (BuildOrUpgradePacket)ipacket;
         var buyer = Plugin.Instance.PlayerManager.Get(sender.GetSteamID());

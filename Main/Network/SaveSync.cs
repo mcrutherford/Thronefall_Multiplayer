@@ -202,6 +202,15 @@ public class SaveSync : MonoBehaviour
                     var json = parts[2] == "1" ? parts[4] : null;
                     var changed = !HostSaves.TryGetValue(parts[1], out var known) || known != json;
                     HostSaves[parts[1]] = json;
+                    if (json == null)
+                    {
+                        LevelLoadQueue.Forget(parts[1]);
+                    }
+                    else
+                    {
+                        LevelLoadQueue.SaveArrived(parts[1]);
+                    }
+
                     Plugin.Log.LogInfo($"SaveSync> received {parts[1]} ({(json != null ? "save" : "no save")})");
                     // Right away: whoever hosts next continues from the file on their own machine. Before the host has
                     // let us in, the group's progress and with it the file's name are not known yet.
@@ -314,6 +323,7 @@ public class SaveSync : MonoBehaviour
                 // level sync, so keep it.
                 var equipped = new List<Equippable>(PerkManager.instance.CurrentlyEquipped);
                 MatchSaveLoadHandler.TryLoadRun(map);
+                LevelLoadQueue.SaveLoaded(map);
                 PerkManager.ClearAllEquipped();
                 foreach (var item in equipped)
                 {

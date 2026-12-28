@@ -10,7 +10,15 @@ namespace ThronefallMP.Network;
 // its own level is up; on a slower machine there was nothing to apply that to yet, and it was lost for the whole level.
 public static class LevelLoadQueue
 {
-    private static readonly List<(string Level, Action Apply)> Waiting = new();
+    private class Entry
+    {
+        public string Level;
+        public Action Apply;
+        // The host has saved since, so its save has this already.
+        public bool Saved;
+    }
+
+    private static readonly List<Entry> Waiting = new();
     private static bool _ready = true;
 
     // Returns true if the action was kept for later.
@@ -24,8 +32,28 @@ public static class LevelLoadQueue
 
         var level = pending ?? SceneTransitionManagerPatch.CurrentScene;
         Plugin.Log.LogInfo($"LevelLoadQueue> {what} waits for '{level}' to load");
-        Waiting.Add((level, apply));
+        Waiting.Add(new Entry { Level = level, Apply = apply });
         return true;
+    }
+
+    public static void SaveArrived(string level)
+    {
+        foreach (var entry in Waiting)
+        {
+            entry.Saved |= entry.Level == level;
+        }
+    }
+
+    // The level starts from the newest save that has arrived.
+    public static void SaveLoaded(string level)
+    {
+        Waiting.RemoveAll(w => w.Saved && w.Level == level);
+    }
+
+    // The host starts the level from scratch: nothing from before counts.
+    public static void Forget(string level)
+    {
+        Waiting.RemoveAll(w => w.Level == level);
     }
 
     public static void Forget()
@@ -62,12 +90,12 @@ public static class LevelLoadQueue
     {
         var actions = Waiting.FindAll(w => w.Level == SceneTransitionManagerPatch.CurrentScene);
         Waiting.Clear();
-        foreach (var (level, apply) in actions)
+        foreach (var entry in actions)
         {
             try
             {
-                Plugin.Log.LogInfo($"LevelLoadQueue> '{level}' is ready, applying");
-                apply();
+                Plugin.Log.LogInfo($"LevelLoadQueue> '{entry.Level}' is ready, applying");
+                entry.Apply();
             }
             catch (Exception e)
             {

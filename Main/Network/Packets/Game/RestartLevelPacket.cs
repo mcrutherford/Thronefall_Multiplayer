@@ -4,6 +4,7 @@ public class RestartLevelPacket : BasePacket
 {
     public const PacketId PacketID = PacketId.RestartLevel;
 
+    public string Level;
     public bool OverwriteSave;
     public int EndlessSeed;
 
@@ -12,12 +13,14 @@ public class RestartLevelPacket : BasePacket
 
     public override void Send(Buffer writer)
     {
+        writer.Write(Level);
         writer.Write(OverwriteSave);
         writer.Write(EndlessSeed);
     }
 
     public override void Receive(Buffer reader)
     {
+        Level = reader.ReadString();
         OverwriteSave = reader.ReadBoolean();
         EndlessSeed = reader.ReadInt32();
     }

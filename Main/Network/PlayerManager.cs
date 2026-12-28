@@ -1,8 +1,10 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using Steamworks;
 using ThronefallMP.Components;
 using ThronefallMP.Network.Packets.Game;
+using ThronefallMP.Patches;
 using ThronefallMP.Utils;
 using TMPro;
 using UnityEngine;
@@ -126,6 +128,7 @@ public class PlayerManager
         var data = _players[player];
         OnPlayerRemoved?.Invoke(data);
         Plugin.Log.LogInfo($"Destroying player {data.SteamID}:{player}");
+        LeaveLevel(data.Object);
         Object.Destroy(data.Object);
         _steamToPlayer.Remove(data.SteamID);
         _players.Remove(player);
@@ -133,6 +136,80 @@ public class PlayerManager
         LoadoutState.Forget((ushort)player);
         
         // TODO: Update spawn ids.
+    }
+
+    // What a pawn leaves behind when its player quits inside a level.
+    private static void LeaveLevel(GameObject pawn)
+    {
+        if (pawn == null || TagManager.instance == null)
+        {
+            return;
+        }
+
+        // Units that followed it would stand still, out of the fight, until somebody called them.
+        var command = pawn.GetComponent<CommandUnits>();
+        if (command != null)
+        {
+            if (Plugin.Instance.Network.Server && command.PlayerUnitsCommanding.Count > 0)
+            {
+                // Spread out and on the ground, as if the player had placed them here. The others are told.
+                command.commanding = true;
+                command.PlaceCommandedUnitsAndCalculateTargetPositions(false);
+            }
+
+            foreach (var unit in command.PlayerUnitsCommanding.Where(u => u != null).ToArray())
+            {
+                CommandUnitsPatch.PlaceUnit(command, unit, unit.HomePosition);
+            }
+
+            command.commanding = false;
+        }
+
+        foreach (var enemy in TagManager.instance.EnemyUnits)
+        {
+            var movement = enemy != null ? enemy.GetComponent<PathfindMovementEnemy>() : null;
+            if (movement == null)
+            {
+                continue;
+            }
+
+            var traverse = Traverse.Create(movement);
+            var attacker = traverse.Field<TaggedObject>("agroPlayerTarget");
+            if (attacker.Value != null && attacker.Value.transform.IsChildOf(pawn.transform))
+            {
+                // The pawn is still there until the end of the frame and would be chosen again.
+                attacker.Value = null;
+                traverse.Field<float>("remainingPlayerAgroTime").Value = 0f;
+            }
+
+            var target = traverse.Field<TaggedObject>("seekToTaggedObj");
+            if (target.Value != null && target.Value.transform.IsChildOf(pawn.transform))
+            {
+                // Looks for somebody else at once instead of running after a pawn that is gone.
+                target.Value = null;
+                traverse.Field<bool>("currentlyChasingPlayer").Value = false;
+                traverse.Field<float>("recalculatePathCooldown").Value = 0f;
+            }
+        }
+
+        ForgetTags(pawn);
+    }
+
+    // A TaggedObject only leaves the TagManager when it is disabled, which does not happen to one that is destroyed
+    // while inactive, and never leaves its list of players: gates and pushing then trip over the destroyed pawn.
+    public static void ForgetTags(GameObject pawn)
+    {
+        if (TagManager.instance == null)
+        {
+            return;
+        }
+
+        var players = Traverse.Create(TagManager.instance).Field<List<TaggedObject>>("bufferedPlayers").Value;
+        foreach (var tagged in pawn.GetComponentsInChildren<TaggedObject>(true))
+        {
+            TagManager.instance.RemoveTaggedObject(tagged);
+            players?.Remove(tagged);
+        }
     }
 
     public bool InstantiatePlayer(Player player, Vector3 position)

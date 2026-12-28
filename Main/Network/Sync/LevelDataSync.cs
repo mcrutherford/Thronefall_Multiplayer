@@ -23,6 +23,8 @@ public class LevelDataSync : BaseSync
         public bool OverwriteSave;
         // Start Over in a level, rather than entering one.
         public bool Restart;
+        // The one who asked has chosen weapons as well.
+        public bool PickWeapons;
     }
 
     private const float ResendWeaponRequestTime = 4f;
@@ -34,6 +36,8 @@ public class LevelDataSync : BaseSync
     private const float RepeatAnswerTime = 10f;
     
     private LevelRequest _activeRequest;
+    // Where the host said it is, on a client.
+    private static string _hostLevel;
     private static string _freshLevel;
     private static WeaponDialog _activeDialog;
     private static Equipment _answer;
@@ -120,7 +124,7 @@ public class LevelDataSync : BaseSync
     {
         if (_activeRequest != null)
         {
-            if (_activeRequest.Restart && packet.PickWeapons)
+            if (_activeRequest.PickWeapons && packet.PickWeapons)
             {
                 // Two players confirmed Start Over together. The first one's perks count, and each one's own weapon.
                 SelectWeaponFrom(packet, peer);
@@ -167,7 +171,8 @@ public class LevelDataSync : BaseSync
                 From = packet.From,
                 Perks = packet.Perks,
                 OverwriteSave = packet.OverwriteSave,
-                Restart = true
+                Restart = true,
+                PickWeapons = packet.PickWeapons
             };
             var info = LevelProgressManager.instance.GetLevelInfoFromSceneName(packet.To);
             if (!packet.PickWeapons || info == null || info.HasFixedLoadout)
@@ -262,8 +267,52 @@ public class LevelDataSync : BaseSync
         }
     }
 
+    // The others would start the level at once, while this machine, which runs it, is still on the end screen.
+    private IEnumerator RestartAfterEndScreen(LevelRequest request)
+    {
+        var ending = SceneTransitionManagerPatch.FinishEndScreen();
+        while (ending.MoveNext())
+        {
+            yield return ending.Current;
+        }
+
+        if (_activeRequest != request)
+        {
+            yield break;
+        }
+
+        _activeRequest = null;
+        var network = Plugin.Instance.Network;
+        if (network.Online && network.Server && SceneTransitionManagerPatch.CurrentScene == request.To &&
+            !SceneTransitionManager.instance.SceneTransitionIsRunning)
+        {
+            Restart(request);
+        }
+    }
+
+    // A restart of a level that the host has left while the others picked their weapons.
+    private static bool LeftBehind(LevelRequest request)
+    {
+        return request != null && request.Restart && request.To != SceneTransitionManagerPatch.CurrentScene;
+    }
+
+    // After leaving the lobby nobody answers any more.
+    public void ForgetRequest()
+    {
+        _activeRequest = null;
+        _hostLevel = null;
+    }
+
     private void Restart(LevelRequest request)
     {
+        if (SceneTransitionManagerPatch.WaitingForAfterMatchSave)
+        {
+            _activeRequest = request;
+            Plugin.Instance.Network.SendServerMessage("The host is still on the end screen.");
+            Plugin.Instance.StartCoroutine(RestartAfterEndScreen(request));
+            return;
+        }
+
         foreach (var pick in request.SelectedWeapons)
         {
             var player = Plugin.Instance.PlayerManager.Get(pick.Key);
@@ -288,6 +337,7 @@ public class LevelDataSync : BaseSync
         Plugin.Instance.Network.Send(CreateSyncPacket(CSteamID.Nil));
         Plugin.Instance.Network.Send(new RestartLevelPacket
         {
+            Level = request.To,
             OverwriteSave = request.OverwriteSave,
             EndlessSeed = EndlessWavesPatch.Seed
         }, true);
@@ -349,14 +399,15 @@ public class LevelDataSync : BaseSync
             }
             
             yield return null;
-            if (!Plugin.Instance.Network.Online)
+            if (!Plugin.Instance.Network.Online || LeftBehind(_activeRequest))
             {
                 _activeRequest = null;
             }
         }
 
-        if (_activeRequest == null)
+        if (_activeRequest == null || LeftBehind(_activeRequest))
         {
+            _activeRequest = null;
             yield break;
         }
 
@@ -452,6 +503,7 @@ public class LevelDataSync : BaseSync
 
     private static void HandleSyncPacket(SyncLevelDataPacket packet)
     {
+        _hostLevel = packet.Level;
         EndlessWavesPatch.Seed = packet.EndlessSeed;
         SceneTransitionManagerPatch.HostIsAt(packet.Level);
         // In the level select the players still choose. Player.Weapon is the last level's weapon there, and equipping it
@@ -491,7 +543,8 @@ public class LevelDataSync : BaseSync
             return;
         }
 
-        if (packet.Level != SceneTransitionManagerPatch.CurrentScene)
+        // Where this machine is going counts: from its end screen to the map, while the host starts the same level again.
+        if (packet.Level != (SceneTransitionManagerPatch.PendingLevel ?? SceneTransitionManagerPatch.CurrentScene))
         {
             if (packet.FreshStart)
             {
@@ -580,18 +633,25 @@ public class LevelDataSync : BaseSync
             case RestartLevelPacket.PacketID:
                 // Mirror the presser's fresh-vs-continue choice so every peer's save-load pass agrees
                 // (vanilla only ever set it on the machine that clicked the button).
-                MatchSaveLoadHandler.OverwriteCurrentSave = ((RestartLevelPacket)packet).OverwriteSave;
-                if (((RestartLevelPacket)packet).OverwriteSave && !Plugin.Instance.Network.Server)
+                var restart = (RestartLevelPacket)packet;
+                if (!Plugin.Instance.Network.Server && _hostLevel != null && restart.Level != _hostLevel)
                 {
-                    // A Retry before the first dawn would otherwise bring the abandoned run back.
-                    SaveSync.ForgetHostSave(SceneTransitionManagerPatch.CurrentScene);
+                    // Both arrived together after a gap in the connection: the host has gone on to another level since.
+                    break;
                 }
 
-                EndlessWavesPatch.Seed = ((RestartLevelPacket)packet).EndlessSeed;
-                SceneTransitionManagerPatch.Transition(
-                    SceneTransitionManagerPatch.CurrentScene,
-                    SceneTransitionManagerPatch.CurrentScene
-                );
+                MatchSaveLoadHandler.OverwriteCurrentSave = restart.OverwriteSave;
+                if (restart.OverwriteSave && !Plugin.Instance.Network.Server)
+                {
+                    // A Retry before the first dawn would otherwise bring the abandoned run back.
+                    SaveSync.ForgetHostSave(restart.Level);
+                }
+
+                EndlessWavesPatch.Seed = restart.EndlessSeed;
+                // Whatever still waits was meant for the start before this one.
+                LevelLoadQueue.Forget();
+                // Not this machine's current one: it can still be on the end screen of the level before.
+                SceneTransitionManagerPatch.Transition(restart.Level, restart.Level);
                 break;
             case WeaponRequestPacket.PacketID:
                 HandleWeaponRequestPacket();
