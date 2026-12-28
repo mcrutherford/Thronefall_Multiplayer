@@ -136,13 +136,15 @@ public class PasswordDialog : BaseUI
         }
         
         var connect = UIHelper.CreateButton(buttons, "connect", "Connect");
-        UIHelper.SetLayoutElement(connect.gameObject, minWidth: 120, minHeight: 48);
+        UIHelper.SetLayoutElement(connect.gameObject, minHeight: 48);
+        connect.FitText(120);
         connect.OnClick += Accept;
         // Enter after typing the password.
         _input.onSubmit.AddListener(_ => Accept());
         
         var cancel = UIHelper.CreateButton(buttons, "cancel", "Cancel");
-        UIHelper.SetLayoutElement(cancel.gameObject, minWidth: 120, minHeight: 48);
+        UIHelper.SetLayoutElement(cancel.gameObject, minHeight: 48);
+        cancel.FitText(120);
         cancel.OnClick += OnBack;
         
         LayoutRebuilder.ForceRebuildLayoutImmediate(panelBorders.GetComponent<RectTransform>());

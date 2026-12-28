@@ -143,7 +143,8 @@ public class HostPanel : BaseUI
         }
 
         Host = UIHelper.CreateButton(buttons, "host", "Host");
-        UIHelper.SetLayoutElement(Host.gameObject, minWidth: 100, minHeight: 48);
+        UIHelper.SetLayoutElement(Host.gameObject, minHeight: 48);
+        Host.FitText();
         Host.OnClick += () =>
         {
             Plugin.Log.LogInfo($"Creating {(friendsOnlyToggle.Toggle.isOn ? "friends only" : "public")} lobby");
@@ -167,7 +168,8 @@ public class HostPanel : BaseUI
         };
         
         var back = UIHelper.CreateButton(buttons, "back", "Back");
-        UIHelper.SetLayoutElement(back.gameObject, minWidth: 100, minHeight: 48);
+        UIHelper.SetLayoutElement(back.gameObject, minHeight: 48);
+        back.FitText();
         back.OnClick += OnBack;
 
         LayoutRebuilder.ForceRebuildLayoutImmediate(_window.GetComponent<RectTransform>());

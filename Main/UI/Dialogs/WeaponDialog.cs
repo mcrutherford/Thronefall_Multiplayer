@@ -184,7 +184,8 @@ public class WeaponDialog : BaseUI
         }
         
         _button = UIHelper.CreateButton(buttons, "button", "Confirm");
-        UIHelper.SetLayoutElement(_button.gameObject, minWidth: 140, minHeight: 48);
+        UIHelper.SetLayoutElement(_button.gameObject, minHeight: 48);
+        _button.FitText(140);
         _button.OnClick += () =>
         {
             ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.ButtonApply);

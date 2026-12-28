@@ -63,6 +63,16 @@ public class ButtonControl : MonoBehaviour
     private float _endSize;
     private float _lerpSize;
 
+    // As wide as its text while selected, when it is largest. Otherwise the text breaks in the middle of a word.
+    public void FitText(int minimum = 100)
+    {
+        const float margin = 16f;
+        Text.textWrappingMode = TextWrappingModes.NoWrap;
+        var width = Text.GetPreferredValues(Text.text, float.PositiveInfinity, float.PositiveInfinity).x *
+                    NormalSelected.Size / Mathf.Max(1f, Text.fontSize) + margin;
+        UIHelper.SetLayoutElement(gameObject, minWidth: Mathf.Max(minimum, Mathf.CeilToInt(width)));
+    }
+
     public void SetInteractable(bool value)
     {
         if (value == Button.interactable)

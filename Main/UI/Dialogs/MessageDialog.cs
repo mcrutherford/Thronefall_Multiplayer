@@ -44,7 +44,11 @@ public class MessageDialog : BaseUI
     public string ButtonText
     {
         get => _button.Text.text;
-        set => _button.Text.text = value;
+        set
+        {
+            _button.Text.text = value;
+            _button.FitText();
+        }
     }
 
     // A second button to decline with; hidden unless given a text.
@@ -53,6 +57,7 @@ public class MessageDialog : BaseUI
         set
         {
             _secondButton.Text.text = value;
+            _secondButton.FitText();
             _secondButton.gameObject.SetActive(true);
         }
     }
@@ -178,7 +183,8 @@ public class MessageDialog : BaseUI
         }
         
         _button = UIHelper.CreateButton(buttons, "button", "Close");
-        UIHelper.SetLayoutElement(_button.gameObject, minWidth: 100, minHeight: 48);
+        UIHelper.SetLayoutElement(_button.gameObject, minHeight: 48);
+        _button.FitText();
         _button.OnClick += () =>
         {
             ThronefallAudioManager.Oneshot(ThronefallAudioManager.AudioOneShot.ButtonApply);
@@ -187,7 +193,8 @@ public class MessageDialog : BaseUI
         };
 
         _secondButton = UIHelper.CreateButton(buttons, "second_button", "Cancel");
-        UIHelper.SetLayoutElement(_secondButton.gameObject, minWidth: 100, minHeight: 48);
+        UIHelper.SetLayoutElement(_secondButton.gameObject, minHeight: 48);
+        _secondButton.FitText();
         _secondButton.OnClick += Decline;
         _secondButton.gameObject.SetActive(false);
         
