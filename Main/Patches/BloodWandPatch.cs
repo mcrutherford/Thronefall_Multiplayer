@@ -63,6 +63,12 @@ internal static class BloodWandPassivePatch
 
         if (_hpHit == ramp.LastHit)
         {
+            if (Time.time - ramp.LastHitTime > 0.5f)
+            {
+                Plugin.Log.LogInfo(
+                    $"[WandDiag] '{_attacker.name}' paused {Time.time - ramp.LastHitTime:0.00}s on '{_hpHit.name}', keeps x{ramp.Multi:0.0}");
+            }
+
             var elapsed = Mathf.Clamp(Time.time - ramp.LastHitTime, 0f, 0.22f);
             ramp.LastHitTime = Time.time;
             ramp.Multi = Mathf.Clamp(ramp.Multi * Mathf.Pow(__instance.dmgIncreasePerSecond, elapsed), 1f,
@@ -71,6 +77,16 @@ internal static class BloodWandPassivePatch
         }
         else
         {
+            if (ramp.Multi > 1.5f && ramp.LastHit != null)
+            {
+                Plugin.Log.LogInfo(
+                    $"[WandDiag] '{_attacker.name}' lost x{ramp.Multi:0.0}: from '{ramp.LastHit.name}' " +
+                    $"({Vector3.Distance(ramp.LastHit.transform.position, _attacker.transform.position):0.0} away, " +
+                    $"hp {ramp.LastHit.HpValue:0}) to '{_hpHit.name}' " +
+                    $"({Vector3.Distance(_hpHit.transform.position, _attacker.transform.position):0.0} away) " +
+                    $"after {Time.time - ramp.LastHitTime:0.00}s");
+            }
+
             ramp.LastHit = _hpHit;
             ramp.Multi = 1f;
             ramp.LastHitTime = Time.time;
