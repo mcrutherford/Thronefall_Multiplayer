@@ -13,6 +13,12 @@ ThronefallMultiplayerContinued 1.2.2), stopped working with Thronefall v2.13. It
 Bemno's fork (1.2.6 to 1.3.9) was developed with the help of Claude (Anthropic), an AI assistant, which wrote much of
 the code and documentation under human direction and in-game testing.
 
+## 1.3.9.11: weapon names
+
+All players need this version.
+
+- The line below the loadout uses the game's names for weapons. The Shadow Codex was called "Cursed Blowpipe".
+
 ## 1.3.9.10: partner marker, night call, backups
 
 All players need this version.
