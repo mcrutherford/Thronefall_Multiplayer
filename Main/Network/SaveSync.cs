@@ -78,6 +78,35 @@ public class SaveSync : MonoBehaviour
         Plugin.Log.LogInfo($"SaveSync> fresh start of {map}, ignoring any match save");
     }
 
+    // The host's run counts. A run on this machine that got further, because this player went on alone, is kept beside it.
+    private static void WriteHostSave(string map, string json)
+    {
+        var path = FullPath(map);
+        if (SaveServicesLocator.Instance.Exists(path))
+        {
+            var ours = SaveServicesLocator.Instance.ReadAllText(path);
+            if (!ours.Contains("\"runComplete\":true") && WaveOf(ours) > WaveOf(json))
+            {
+                Plugin.Log.LogWarning($"SaveSync> our {map} is at night {WaveOf(ours) + 1}, the host's at {WaveOf(json) + 1}; ours is kept as {path}.further");
+                SaveServicesLocator.Instance.WriteAllText(path + ".further", ours);
+            }
+        }
+
+        SaveServicesLocator.Instance.WriteAllText(path, json);
+    }
+
+    private static int WaveOf(string json)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(json, "_wavenumber\",\"value\":(-?\\d+)");
+        return match.Success ? int.Parse(match.Groups[1].Value) : -1;
+    }
+
+    // The session is over: a save from it must not be written over a newer one later.
+    public static void ForgetHostSaves()
+    {
+        HostSaves.Clear();
+    }
+
     // Called when this client becomes the host: the last match saves received from the old host become ours.
     public static void AdoptHostSaves()
     {
@@ -129,6 +158,13 @@ public class SaveSync : MonoBehaviour
                     var changed = !HostSaves.TryGetValue(parts[1], out var known) || known != json;
                     HostSaves[parts[1]] = json;
                     Plugin.Log.LogInfo($"SaveSync> received {parts[1]} ({(json != null ? "save" : "no save")})");
+                    // Right away: whoever hosts next continues from the file on their own machine. Before the host has
+                    // let us in, the group's progress and with it the file's name are not known yet.
+                    if (json != null && !PacketHandler.AwaitingConnectionApproval && PartnerProgress.ActiveKey != null)
+                    {
+                        WriteHostSave(parts[1], json);
+                    }
+
                     if (changed)
                     {
                         UI.LoadoutFrames.HostSaveArrived(parts[1], json != null && !JsonUtility.FromJson<MatchSave>(json).runComplete);
@@ -186,7 +222,7 @@ public class SaveSync : MonoBehaviour
                 return false;
             }
 
-            SaveServicesLocator.Instance.WriteAllText(FullPath(mapName), json);
+            WriteHostSave(mapName, json);
             Plugin.Log.LogInfo($"SaveSync> loading host save for {mapName}");
             return true;
         }
