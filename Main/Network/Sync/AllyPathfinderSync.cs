@@ -13,7 +13,9 @@ namespace ThronefallMP.Network.Sync;
 public class AllyPathfinderSync : BaseTargetSync
 {
     // Paths change rarely (only on repath); cap to ~10 Hz instead of riding the host frame rate.
-    protected override float MinWaitTimer => 0.1f;
+    protected override float UpdateInterval => 0.1f;
+    // A machine that was still loading has missed who is led or holds a position.
+    protected override float ForceUpdateTimer => 3f;
 
     protected override IEnumerable<(IdentifierData id, GameObject target)> Targets()
     {
@@ -74,7 +76,8 @@ public class AllyPathfinderSync : BaseTargetSync
 
         return a.TargetObject.Equals(b.TargetObject)
                && a.FollowingPlayer == b.FollowingPlayer
-               && (a.HomePosition - b.HomePosition).sqrMagnitude < Helpers.PositionEpsilonSqr
+               // Everywhere the player it follows is its home, which moves all the time.
+               && (a.FollowingPlayer || (a.HomePosition - b.HomePosition).sqrMagnitude < Helpers.PositionEpsilonSqr)
                && a.Slowed == b.Slowed
                && a.HoldPosition == b.HoldPosition;
     }

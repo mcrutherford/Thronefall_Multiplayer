@@ -67,7 +67,7 @@ public class PositionSync : BaseTargetSync
     private const float EnemyAllySnapDistance = 7f;
 
     // Throttle: send at most ~20 Hz (decoupled from host frame rate), keepalive every 1s.
-    protected override float MinWaitTimer => 0.05f;
+    protected override float UpdateInterval => 0.05f;
     protected override float ForceUpdateTimer => 1f;
 
     protected override IEnumerable<(IdentifierData id, GameObject target)> Targets()

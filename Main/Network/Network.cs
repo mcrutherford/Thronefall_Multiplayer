@@ -807,17 +807,20 @@ public class Network : MonoBehaviour
 
     public static BasePacket CreatePacket(PacketId id)
     {
-        PacketTypes.TryGetValue(id, out var objectType);
-        return objectType?
-            .GetConstructor(Type.EmptyTypes)
-            ?.Invoke(Array.Empty<object>()) as BasePacket;
+        return CreatePacket(id, PacketTypes);
+    }
+
+    // For every position of every enemy, 20 times a second: Activator remembers the constructors.
+    private static BasePacket CreatePacket(PacketId id, Dictionary<PacketId, Type> types)
+    {
+        return types.TryGetValue(id, out var type) ? (BasePacket)Activator.CreateInstance(type) : null;
     }
     
     private void HandlePacket(ref SteamNetworkingIdentity sender, Buffer buffer, Dictionary<PacketId, Type> types)
     {
         var type = buffer.ReadPacketId();
-        types.TryGetValue(type, out var objectType);
-        if (objectType?.GetConstructor(Type.EmptyTypes)?.Invoke(Array.Empty<object>()) is not BasePacket basePacket)
+        var basePacket = CreatePacket(type, types);
+        if (basePacket == null)
         {
             Plugin.Log.LogInfoFiltered("Network", $"Received unknown packet (type: '{type}', size: {buffer.Data.Length})");
             return;

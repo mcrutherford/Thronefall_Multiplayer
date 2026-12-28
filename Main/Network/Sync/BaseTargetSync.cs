@@ -14,7 +14,6 @@ public abstract class BaseTargetSync
     {
         public BasePacket LastPacket;
         public float ForceTimer;
-        public float MinWaitTimer;
     }
     
     private const int CombineThreshold = 10;
@@ -29,8 +28,7 @@ public abstract class BaseTargetSync
     protected virtual bool HandleDisabledTargets => false;
     protected virtual bool CaresAboutPeer => false;
     protected virtual float ForceUpdateTimer => float.MaxValue;
-    protected virtual float MinWaitTimer => 0f;
-    // How often all targets are looked at; MinWaitTimer only counts from the last time a target was sent.
+    // How often all targets are looked at, and the most often one is sent. Looking costs much more than sending.
     protected virtual float UpdateInterval => 0f;
     private float _elapsed;
     protected virtual bool ShouldUpdate => Plugin.Instance.Network.Server;
@@ -50,12 +48,6 @@ public abstract class BaseTargetSync
     private BasePacket PacketToSend(State state, CSteamID peer, IdentifierData id, GameObject target)
     {
         state.ForceTimer += _elapsed;
-        state.MinWaitTimer += _elapsed;
-        if (state.MinWaitTimer < MinWaitTimer)
-        {
-            return null;
-        }
-
         var current = CreateSyncPacket(peer, id, target);
         if (state.ForceTimer < ForceUpdateTimer &&
             state.LastPacket != null &&
@@ -66,7 +58,6 @@ public abstract class BaseTargetSync
         
         state.LastPacket = current;
         state.ForceTimer = 0;
-        state.MinWaitTimer = 0;
         return current;
     }
     
@@ -196,7 +187,6 @@ public abstract class BaseTargetSync
             }
             
             data.Value.ForceTimer = 0;
-            data.Value.MinWaitTimer = 0;
             data.Value.LastPacket = null;
         }
     }

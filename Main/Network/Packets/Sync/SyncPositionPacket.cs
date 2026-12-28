@@ -15,6 +15,10 @@ public class SyncPositionPacket : BasePacket
 
     public override Channel Channel => Channel.SyncPositions;
 
+    // The next one is on its way. Sent reliably, all that had piled up in a gap was replayed first, and everything else
+    // waited for that.
+    public override int DeliveryMask => Constants.k_nSteamNetworkingSend_UnreliableNoNagle;
+
     public override void Send(Buffer writer)
     {
         writer.Write(Target);

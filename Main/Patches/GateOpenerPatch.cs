@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using HarmonyLib;
+using UnityEngine;
 
 namespace ThronefallMP.Patches;
 
@@ -30,15 +31,7 @@ public static class GateOpenerPatch
         // Feed the gate only units that actually have the component (which also drops Unity fake-null/destroyed
         // entries), and temporarily mask TagManager's global buffer that the vanilla "stay open" loop reads
         // directly, so that path is null-safe too.
-        var safeUnits = new List<TaggedObject>();
-        foreach (var unit in tm.PlayerUnits)
-        {
-            if (unit != null && unit.GetComponent<PathfindMovementPlayerunit>() != null)
-            {
-                safeUnits.Add(unit);
-            }
-        }
-
+        var safeUnits = MovingUnits(tm);
         Traverse.Create(self).Field<IReadOnlyList<TaggedObject>>("players").Value = tm.Players;
         Traverse.Create(self).Field<IReadOnlyList<TaggedObject>>("playerUnits").Value = safeUnits;
 
@@ -74,4 +67,27 @@ public static class GateOpenerPatch
     }
 
     private static readonly HashSet<int> _loggedGates = new();
+    private static readonly List<TaggedObject> _movingUnits = new();
+    private static int _movingUnitsFrom = -1;
+
+    // Once for all gates of a frame.
+    private static List<TaggedObject> MovingUnits(TagManager tags)
+    {
+        if (_movingUnitsFrom == Time.frameCount)
+        {
+            return _movingUnits;
+        }
+
+        _movingUnitsFrom = Time.frameCount;
+        _movingUnits.Clear();
+        foreach (var unit in tags.PlayerUnits)
+        {
+            if (unit != null && unit.TryGetComponent<PathfindMovementPlayerunit>(out _))
+            {
+                _movingUnits.Add(unit);
+            }
+        }
+
+        return _movingUnits;
+    }
 }

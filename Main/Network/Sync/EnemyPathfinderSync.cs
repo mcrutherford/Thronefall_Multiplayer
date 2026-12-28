@@ -12,7 +12,7 @@ namespace ThronefallMP.Network.Sync;
 public class EnemyPathfinderSync : BaseTargetSync
 {
     // Paths change rarely (only on repath); cap to ~10 Hz instead of riding the host frame rate.
-    protected override float MinWaitTimer => 0.1f;
+    protected override float UpdateInterval => 0.1f;
 
     protected override IEnumerable<(IdentifierData id, GameObject target)> Targets()
     {

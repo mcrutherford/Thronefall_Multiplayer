@@ -12,7 +12,6 @@ public abstract class BaseSync
     {
         public BasePacket LastPacket;
         public float ForceTimer;
-        public float MinWaitTimer;
     }
     
     private readonly Dictionary<CSteamID, State> _states = new();
@@ -25,7 +24,6 @@ public abstract class BaseSync
 
     protected virtual bool CaresAboutPeer => false;
     protected virtual float ForceUpdateTimer => float.MaxValue;
-    protected virtual float MinWaitTimer => 0f;
     protected virtual bool ShouldUpdate => Plugin.Instance.Network.Server;
     protected abstract BasePacket CreateSyncPacket(CSteamID peer);
     protected abstract bool Compare(CSteamID peer, BasePacket current, BasePacket last);
@@ -45,12 +43,6 @@ public abstract class BaseSync
     private BasePacket PacketToSend(State state, CSteamID peer)
     {
         state.ForceTimer += Time.unscaledDeltaTime;
-        state.MinWaitTimer += Time.unscaledDeltaTime;
-        if (state.MinWaitTimer < MinWaitTimer)
-        {
-            return null;
-        }
-
         var current = CreateSyncPacket(peer);
         if (state.ForceTimer < ForceUpdateTimer &&
             state.LastPacket != null &&
@@ -61,9 +53,7 @@ public abstract class BaseSync
         }
         
         state.LastPacket = current;
-        state.LastPacket = current;
         state.ForceTimer = 0;
-        state.MinWaitTimer = 0;
         return current;
     }
     
@@ -117,7 +107,6 @@ public abstract class BaseSync
         }
         
         state.ForceTimer = 0;
-        state.MinWaitTimer = 0;
         state.LastPacket = null;
     }
 }
