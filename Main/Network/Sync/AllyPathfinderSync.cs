@@ -55,6 +55,7 @@ public class AllyPathfinderSync : BaseTargetSync
             HomePosition = pathfinder.HomePosition,
             HasReachedHomePositionAlready = pathfinder.HasReachedHomePositionAlready,
             Slowed = pathfinder.IsSlowed,
+            HoldPosition = pathfinder.HoldPosition,
             PathIndex = (ushort)nextPathPointIndex.Value,
             Path = path.Value
         };
@@ -84,7 +85,8 @@ public class AllyPathfinderSync : BaseTargetSync
                && a.TargetObject.Id == b.TargetObject.Id
                && (a.HomePosition - b.HomePosition).sqrMagnitude < Helpers.PositionEpsilonSqr
                && a.HasReachedHomePositionAlready == b.HasReachedHomePositionAlready
-               && a.Slowed == b.Slowed;
+               && a.Slowed == b.Slowed
+               && a.HoldPosition == b.HoldPosition;
     }
 
     public override bool CanHandle(BasePacket packet)
@@ -121,6 +123,12 @@ public class AllyPathfinderSync : BaseTargetSync
         var isTargetNull = sync.TargetObject.Type != IdentifierType.Player && target == null;
         
         pathfinder.HomePosition = sync.HomePosition;
+        if (pathfinder.HoldPosition != sync.HoldPosition && PlayerUpgradeManager.instance != null)
+        {
+            // The host ends the holding every morning; the marker stayed behind here.
+            pathfinder.HoldPosition = sync.HoldPosition;
+        }
+
         followingPlayer.Value = sync.TargetObject.Type == IdentifierType.Player;
         targetPosition.Value = followingPlayer.Value || walkingHome.Value || target == null ? pathfinder.HomePosition : target.transform.position;
         seekToTaggedObj.Value = isTargetNull || sync.TargetObject.Type == IdentifierType.Player ? null : target.GetComponent<TaggedObject>();

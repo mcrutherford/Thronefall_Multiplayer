@@ -17,6 +17,7 @@ public class SyncAllyPathfinderPacket : BasePacket
     public Vector3 HomePosition;
     public bool HasReachedHomePositionAlready;
     public bool Slowed;
+    public bool HoldPosition;
     public ushort PathIndex;
     public List<Vector3> Path = new();
     
@@ -26,6 +27,7 @@ public class SyncAllyPathfinderPacket : BasePacket
         writer.Write(TargetObject);
         writer.Write(HomePosition);
         writer.Write(Slowed);
+        writer.Write(HoldPosition);
         writer.Write(PathIndex);
         writer.Write((ushort)Path.Count);
         foreach (var point in Path)
@@ -41,6 +43,7 @@ public class SyncAllyPathfinderPacket : BasePacket
         TargetObject = reader.ReadIdentifierData();
         HomePosition = reader.ReadVector3();
         Slowed = reader.ReadBoolean();
+        HoldPosition = reader.ReadBoolean();
         PathIndex = reader.ReadUInt16();
         var count = reader.ReadUInt16();
         for (var i = 0; i < count; ++i)
