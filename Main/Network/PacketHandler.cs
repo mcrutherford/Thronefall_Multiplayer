@@ -143,7 +143,23 @@ public static class PacketHandler
         {
             PartnerProgress.Use(others);
             // Currently we only allow joining a lobby if we are in level select.
-            SceneTransitionManager.instance.TransitionFromNullToLevelSelect();
+            var manager = SceneTransitionManager.instance;
+            if (SceneTransitionManagerPatch.InLevelSelect)
+            {
+                // An invite accepted on the map: it reads beaten levels when it loads, and still shows our own.
+                SceneTransitionManagerPatch.Transition(SceneTransitionManagerPatch.CurrentScene, SceneTransitionManagerPatch.CurrentScene);
+            }
+            else
+            {
+                if (DlcOwnership.MembersMissingCraaghelm(Plugin.Instance.Network.Lobby).Count > 0)
+                {
+                    // Where we were last. The host says which map it is right after.
+                    manager.SetLastLevelSelectEntered(manager.levelSelectScene);
+                }
+
+                manager.TransitionFromNullToLevelSelect();
+            }
+
             UIManager.LobbyListPanel.CloseConnectingDialog();
             UIManager.CloseAllPanels();
             AwaitingConnectionApproval = false;

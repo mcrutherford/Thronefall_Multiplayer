@@ -48,8 +48,9 @@ public static class HpPatch
         
         if (Plugin.Instance.Network.Server)
         {
-            // Healing weapons deal negative damage; that is not a hit, and neither is one that a shield blocks.
-            if (amount > 0f && !self.invulnerable && self.HpValue > 0f)
+            // Healing weapons deal negative damage; that is not a hit, and neither is one that a shield blocks, nor health
+            // that drains away (some bosses, and the last enemy of a night that does not end).
+            if (invokeFeedbackEvents && amount > 0f && !self.invulnerable && self.HpValue > 0f)
             {
                 Plugin.Instance.Network.Send(new DamageFeedbackPacket
                 {

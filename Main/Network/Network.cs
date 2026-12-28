@@ -778,7 +778,15 @@ public class Network : MonoBehaviour
         {
             foreach (var innerPacket in ((CombinedPacket)basePacket).Packets)
             {
-                HandlePacket(ref sender, innerPacket);
+                try
+                {
+                    HandlePacket(ref sender, innerPacket);
+                }
+                catch (Exception e)
+                {
+                    // The others in it have nothing to do with this one.
+                    Plugin.Log.LogError($"Exception handling combined packet {innerPacket.TypeID}: {e}");
+                }
             }
         }
         else

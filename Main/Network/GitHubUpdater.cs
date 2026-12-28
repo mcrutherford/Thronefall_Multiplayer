@@ -15,6 +15,8 @@ public class GitHubUpdater : MonoBehaviour
 {
     private const string LatestReleaseUrl = "https://api.github.com/repos/mcrutherford/Thronefall_Multiplayer/releases/latest";
     private const string DllAssetName = "com.badwolf.thronefall_mp.dll";
+    // Only against nonsense. ModUpdater's limit is what fits into one Steam message, which the DLL may outgrow.
+    private const int MaxDllSize = 8 * 1024 * 1024;
 
     public class Asset
     {
@@ -111,7 +113,7 @@ public class GitHubUpdater : MonoBehaviour
         }
 
         var dll = request.downloadHandler.data;
-        if (dll == null || dll.Length < 2 || dll.Length > ModUpdater.MaxDllSize || dll[0] != 'M' || dll[1] != 'Z')
+        if (dll == null || dll.Length < 2 || dll.Length > MaxDllSize || dll[0] != 'M' || dll[1] != 'Z')
         {
             Fail("The downloaded file is not a valid mod DLL.");
             yield break;
