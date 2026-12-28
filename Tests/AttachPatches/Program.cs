@@ -31,7 +31,17 @@ internal static class Program
         AppDomain.CurrentDomain.AssemblyResolve += (sender, missing) => args.Skip(1)
             .Select(folder => Path.Combine(folder, new AssemblyName(missing.Name).Name + ".dll"))
             .Where(File.Exists).Select(Assembly.LoadFrom).FirstOrDefault();
-        return Run(Assembly.LoadFrom(args[0]), Assembly.Load("0Harmony"));
+        try
+        {
+            return Run(Assembly.LoadFrom(args[0]), Assembly.Load("0Harmony"));
+        }
+        catch (Exception e)
+        {
+            // A whole class of the mod cannot be loaded.
+            var types = e as ReflectionTypeLoadException;
+            Fail("Loading the mod", types != null ? types.LoaderExceptions[0].Message : e.Message);
+            return 1;
+        }
     }
 
     private static int Run(Assembly mod, Assembly harmony)
