@@ -13,7 +13,7 @@ ThronefallMultiplayerContinued 1.2.2), stopped working with Thronefall v2.13. It
 Bemno's fork (1.2.6 to 1.3.9) was developed with the help of Claude (Anthropic), an AI assistant, which wrote much of
 the code and documentation under human direction and in-game testing.
 
-## 1.3.9.13: 25 more bugs
+## 1.3.9.13: many more bugs
 
 All players need this version. Found by reading the code against the game's; most were not seen in a match.
 
@@ -21,7 +21,8 @@ Playing
 - Long spear enemies hurt and slow every player who rides into them. They ignored everybody but the host.
 - In a level the game had lost track of "the player". Building tooltips, gold interest, the Empire upgrade, Craaghelm's
   thieves and the gold bonus at a victory work again, and sounds are heard from your king instead of the middle of the map.
-- Two players who pay for the same upgrade at once: the slower one gets the coins back.
+- Two players who pay for the same upgrade at once: the slower one gets the coins back. The same goes for coins already in a
+  building when the partner upgrades the castle, and the next price shows right after the partner has built.
 - Quests that ask for a weapon count when any of the players carried it.
 - The other players' hoofbeats, weapons, abilities and hits get quieter with distance. The hoofbeats are silent from a
   little beyond the edge of the screen. A player falling or coming back is still heard everywhere.
@@ -36,9 +37,13 @@ Runs and restarts
 - A level that is being restarted does not start the next one at night.
 - Joining from an invite while standing on the map shows the group's progress right away.
 - After a broken connection the Interact button works again.
+- A singleplayer run that was saved without the mod keeps its gold, and the other way round.
+- What the host builds while the other machine still loads a saved run no longer counts twice there.
+- An invite that fails or is cancelled leaves a singleplayer level alone, and "Friend is hosting" is not missed any more.
 
 Craaghelm
 - The Royal Forge keeps its research. It could be bought again and again, and was gone after a reload.
+- The archers that jump off an Oliphaunt can be seen and hit by everybody, and Bootleggers heal visibly.
 - The Lava Golem and the Crystal Dragon change at the same time for everybody, and the dragon hunts every player.
 - Light Spear, Pickaxe and Falchion heal by your own bonuses, and the Royal Spanner's wrench flies back to its owner.
 
