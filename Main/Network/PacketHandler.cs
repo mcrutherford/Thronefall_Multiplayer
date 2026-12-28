@@ -868,7 +868,8 @@ public static class PacketHandler
             return;
         }
 
-        var attack = player.GetComponent<PlayerInteraction>().ManualAttack;
+        var interaction = player.GetComponent<PlayerInteraction>();
+        var attack = packet.Automatic ? interaction.AutoAttack : interaction.ManualAttack;
         if (attack == null)
         {
             return;
