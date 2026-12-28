@@ -137,7 +137,7 @@ public static class Equip
         Equipment.PotionVials,
     };
 
-    private static readonly Dictionary<string, Equipment> NameToEquip = new()
+    internal static readonly Dictionary<string, Equipment> NameToEquip = new()
     {
         { "", Equipment.Invalid },
         { "Perk Point", Equipment.PerkPoint },

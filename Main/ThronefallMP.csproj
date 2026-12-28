@@ -84,6 +84,10 @@
   </ItemGroup>
   
   <ItemGroup>
+    <InternalsVisibleTo Include="ThronefallMP.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Remove="Assets\lock-icon.png" />
     <EmbeddedResource Include="Assets\lock-icon.png" />
     <None Remove="Assets\crown.png" />

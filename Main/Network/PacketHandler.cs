@@ -77,7 +77,7 @@ public static class PacketHandler
 {
     public static bool AwaitingConnectionApproval;
     
-    private static readonly Dictionary<PacketId, Action<SteamNetworkingIdentity, BasePacket>> Handlers = new()
+    internal static readonly Dictionary<PacketId, Action<SteamNetworkingIdentity, BasePacket>> Handlers = new()
     {
         { ApprovalPacket.PacketID, HandleApproval },
         { DisconnectPacket.PacketID, HandleDisconnect },

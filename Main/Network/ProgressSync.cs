@@ -180,7 +180,7 @@ public class ProgressSync : MonoBehaviour
 
     // The game keeps the outfit in the progress file. It is each player's own, so taking over the other machine's
     // progress keeps ours. Without any here the lines are left out, which leaves the outfit that is worn now.
-    private static string WithOwnOutfit(string progress, string own)
+    internal static string WithOwnOutfit(string progress, string own)
     {
         if (string.IsNullOrEmpty(progress))
         {
@@ -215,7 +215,7 @@ public class ProgressSync : MonoBehaviour
     }
 
     // (total perk level, total XP) over both realms.
-    private static (int level, int xp) Score(string baseSave, string craaghelmSave)
+    internal static (int level, int xp) Score(string baseSave, string craaghelmSave)
     {
         var a = Parse(baseSave);
         var b = Parse(craaghelmSave);

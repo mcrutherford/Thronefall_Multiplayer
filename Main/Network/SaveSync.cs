@@ -103,7 +103,7 @@ public class SaveSync : MonoBehaviour
         Written[path] = json;
     }
 
-    private static int WaveOf(string json)
+    internal static int WaveOf(string json)
     {
         var match = System.Text.RegularExpressions.Regex.Match(json, "_wavenumber\",\"value\":(-?\\d+)");
         return match.Success ? int.Parse(match.Groups[1].Value) : -1;

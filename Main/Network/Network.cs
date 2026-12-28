@@ -698,12 +698,12 @@ public class Network : MonoBehaviour
         }
     }
 
-    private static readonly Dictionary<PacketId, Type> PendingPeerPacketTypes = new()
+    internal static readonly Dictionary<PacketId, Type> PendingPeerPacketTypes = new()
     {
         { ApprovalPacket.PacketID, typeof(ApprovalPacket) },
     };
 
-    private static readonly Dictionary<PacketId, Type> PacketTypes = new()
+    internal static readonly Dictionary<PacketId, Type> PacketTypes = new()
     {
         { DisconnectPacket.PacketID, typeof(DisconnectPacket) },
         { PeerListPacket.PacketID, typeof(PeerListPacket) },
@@ -765,7 +765,7 @@ public class Network : MonoBehaviour
         _lastOrderedPackages[(player, channel)] = value;
     }
 
-    public BasePacket CreatePacket(PacketId id)
+    public static BasePacket CreatePacket(PacketId id)
     {
         PacketTypes.TryGetValue(id, out var objectType);
         return objectType?
