@@ -29,6 +29,11 @@ Playing
 - The other players' target markers are hidden, they looked like your own.
 - Snow, rain and embers are back, and so is the burst of coins when paying.
 - A new building does not close around a player who stands in it.
+- An ability that is ready on your screen is always used, once. The host could ignore it, or use it twice.
+- The enemies set free when a big one dies, and the damage it does, are the same for everybody. So are the holes moles dig.
+- A player's king and units no longer walk on by themselves while that player's computer is still loading.
+- A summoning circle bought after nightfall no longer keeps the night from ending.
+- The gallop toggle works for every player, and the host pushing the ball in the bowling challenge does damage again.
 
 Runs and restarts
 - "Try Again" pressed by a player who had joined without seeing the loadout screen threw the run away without asking.
@@ -40,17 +45,25 @@ Runs and restarts
 - A singleplayer run that was saved without the mod keeps its gold, and the other way round.
 - What the host builds while the other machine still loads a saved run no longer counts twice there.
 - An invite that fails or is cancelled leaves a singleplayer level alone, and "Friend is hosting" is not missed any more.
+- Nordfels Siege starts with its gold, and the bonus of the Treasure Hunter counts at the start of every level.
+- Freifort's Reversed Siege can be played: enemies die for everybody, and both players get the same score for the night.
+- After the host leaves a Craaghelm level, the others land on the Craaghelm map.
 
 Craaghelm
 - The Royal Forge keeps its research. It could be bought again and again, and was gone after a reload.
 - The archers that jump off an Oliphaunt can be seen and hit by everybody, and Bootleggers heal visibly.
-- The Lava Golem and the Crystal Dragon change at the same time for everybody, and the dragon hunts every player.
+- The Lava Golem and the Crystal Dragon change at the same time for everybody, and the dragon hunts every player. The
+  Corrupt King appears at the same place.
+- Coins of a building that is replaced come back as coins instead of energy cores, and the cores cannot go below zero.
 - Light Spear, Pickaxe and Falchion heal by your own bonuses, and the Royal Spanner's wrench flies back to its owner.
 
 Menus
 - Esc closes the chat box instead of opening the menu behind it.
 - The text of selected buttons no longer breaks in the middle of a word ("Updat e"), and the invite text fits its box.
-- The player list goes away with the session.
+- The player list goes away with the session, and games that have closed leave the list of lobbies.
+- Leaderboard and Back in the level window do not put the perks of the last run back for everybody.
+- A button held down while the other player opens the perk screen no longer presses something there.
+- The box after an update has a "Later" button.
 - Frostsee's Great Wall: buildings can be built.
 - Alone, the "Change Timescale" key works.
 
@@ -225,8 +238,7 @@ All players need this version. The fixes marked with * are by
 - Chat: messages over 60 characters, accents and other alphabets, and keys that can be changed.*
 - Lobby passwords are no longer written to the log.
 
-Not covered: control groups, the Eternal Trials, and a few effects that only look at the host's own player. Joining is
-only possible in level select.
+Not covered: control groups and the Eternal Trials. Joining is only possible in level select.
 
 ## 1.3.9.1: update check for this fork
 
@@ -313,8 +325,6 @@ Craaghelm maps is untested. The same build works with and without the DLC.
   in groups and the old numbering put purchases on the wrong building.
 - Fixes for errors with the Craaghelm player rig and the barrage weapon's steering.
 
-Known gaps: boss phase changes and randomness, and both ends of tunnels may not be synced yet.
-
 ## Changes since 1.2.2 (up to 1.2.6)
 
 **Fixes for Thronefall v2.13**
@@ -337,19 +347,17 @@ Known gaps: boss phase changes and randomness, and both ends of tunnels may not 
 
 ## Install
 
-Easiest: run `Thronefall-Multiplayer-Installer.exe` from the [Releases](../../releases) page. It finds Thronefall via
-Steam, closes the game and installs BepInEx plus the mod. The exe is unsigned, so Windows SmartScreen will warn
-("More info" -> "Run anyway").
-
-Manual:
-
 1. Find the game folder: in Steam, right-click Thronefall -> Manage -> Browse local files. It is usually
    `C:\Program Files (x86)\Steam\steamapps\common\Thronefall\` or `<your Steam library>\steamapps\common\Thronefall\`.
 2. Extract [BepInExPack_Thronefall](https://thunderstore.io/c/thronefall/p/BepInEx/BepInExPack_Thronefall/) into that
    folder, so that `winhttp.dll` and the `BepInEx` folder sit next to `Thronefall.exe`.
-3. Start the game once and close it, so BepInEx creates its folders.
-4. Put `com.badwolf.thronefall_mp.dll` in `Thronefall\BepInEx\plugins\ThronefallMultiplayer\` (create the
-   `ThronefallMultiplayer` folder if it does not exist).
+3. Linux and Steam Deck only: right-click Thronefall -> Properties, and put
+   `WINEDLLOVERRIDES="winhttp=n,b" %command%` into the launch options. Without it Proton ignores BepInEx.
+4. Start the game once and close it, so BepInEx creates its folders.
+5. Download `com.badwolf.thronefall_mp.dll` from the [Releases](../../releases) page and put it in
+   `Thronefall\BepInEx\plugins\ThronefallMultiplayer\` (create the `ThronefallMultiplayer` folder if it does not exist).
+
+After that the mod offers new versions on the title screen.
 
 Resulting layout:
 
@@ -365,16 +373,18 @@ Thronefall\
 
 All players must run the same build.
 
-## Building
+## Building and testing
 
-Copy the game DLLs listed in `setup.ps1` (plus `PackageTools`, `Drawing`, `Unity.RenderPipelines.Universal.Runtime`,
-`Unity.RenderPipelines.Core.Runtime`) from `Thronefall_Data/Managed` into `lib/`, and `BepInEx/plugins/MMHOOK/MMHOOK_Assembly-CSharp.dll`
-from a game folder where BepInEx has run once. Then `dotnet build Main/ThronefallMP.csproj -c Release`.
-The game's own DLLs are not part of this repository.
+The game's own DLLs are not part of this repository; everything is built against the installed game, where BepInEx has to
+have run once.
 
-On Linux, `./build.sh` does all of this in a .NET container (Docker), using the DLLs of the installed game; BepInEx must
-have run once. `./build.sh --install` also copies the result into the game.
+On Linux, with Docker:
 
+- `./build.sh` builds the DLL in a .NET container. `./build.sh --install` also copies it into the game.
+- `./test.sh` runs the tests: the mod's own logic, that everything it uses exists in the installed game, and that every
+  patch attaches to the game's code. It takes a few seconds and does not start the game.
+
+On Windows, run `setup.ps1` to copy the game's DLLs into `lib/`, then `dotnet build Main/ThronefallMP.csproj -c Release`.
 `installer/build-installer.ps1 -Game <Thronefall folder>` packs BepInEx from that game folder and the built DLL into
 `dist/Thronefall-Multiplayer-Installer.exe` (uses IExpress, built into Windows).
 
