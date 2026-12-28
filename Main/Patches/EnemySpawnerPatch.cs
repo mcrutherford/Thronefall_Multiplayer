@@ -244,26 +244,19 @@ public class EnemySpawnerPatch
 	    return first;
     }
 
-    // A level-placed spawn whose root is a container rather than an enemy (Freifort MM1's reverse siege: each night
-    // activates an "Enemy Base" holding archers and towers). Every enemy in it needs its own id, or only the host's
-    // copies count: kills by other players never reached the host and the night never ended.
-    private static List<TaggedObject> ContainerEnemies(GameObject root)
+    // A spawn whose root is a container rather than an enemy (Freifort MM1's reverse siege: each night activates an
+    // "Enemy Base" holding archers and towers; the riders that jump off Craaghelm's Oliphaunts). Every enemy in it needs
+    // its own id, or only the host's copies count: kills by other players never reached the host.
+    private static List<GameObject> ContainerEnemies(GameObject root)
     {
-	    var result = new List<TaggedObject>();
 	    if (root.GetComponent<Hp>() != null)
 	    {
-		    return result;
+		    return new List<GameObject>();
 	    }
 
-	    foreach (var tagged in root.GetComponentsInChildren<TaggedObject>(true))
-	    {
-		    if (tagged.Tags.Contains(TagManager.ETag.EnemyOwned) && tagged.GetComponent<Hp>() != null)
-		    {
-			    result.Add(tagged);
-		    }
-	    }
-
-	    return result;
+	    // Some have two TaggedObjects.
+	    return root.GetComponentsInChildren<Hp>(true).Select(hp => hp.gameObject)
+		    .Where(e => e.GetComponents<TaggedObject>().Any(t => t.Tags.Contains(TagManager.ETag.EnemyOwned))).ToList();
     }
 
     internal static int SceneEnemyIdCount(Spawn self)
@@ -273,7 +266,38 @@ public class EnemySpawnerPatch
 		    return 1;
 	    }
 
-	    return Mathf.Max(1, ContainerEnemies(self.enemyPrefab).Count);
+	    return IdCount(self.enemyPrefab);
+    }
+
+    internal static int IdCount(GameObject enemy)
+    {
+	    return Mathf.Max(1, ContainerEnemies(enemy).Count);
+    }
+
+    // The host reserved IdCount ids. The order in the hierarchy is the same on every peer.
+    internal static void GiveIds(GameObject spawned, ushort first)
+    {
+	    var members = ContainerEnemies(spawned);
+	    if (members.Count == 0)
+	    {
+		    GiveId(spawned, first);
+		    return;
+	    }
+
+	    for (var i = 0; i < members.Count; ++i)
+	    {
+		    GiveId(members[i], (ushort)(first + i));
+	    }
+
+	    Plugin.Log.LogInfo($"'{spawned.name}' has {members.Count} enemies, ids {first}..{first + members.Count - 1}");
+    }
+
+    private static void GiveId(GameObject enemy, ushort id)
+    {
+	    if (!enemy.TryGetComponent<Identifier>(out _))
+	    {
+		    enemy.AddComponent<Identifier>().SetIdentity(IdentifierType.Enemy, id);
+	    }
     }
 
     internal static bool IsSceneActivation(Spawn self)
@@ -376,24 +400,7 @@ public class EnemySpawnerPatch
 		{
 			gameObject = self.enemyPrefab;
 			gameObject.SetActive(true);
-			var members = ContainerEnemies(gameObject);
-			if (members.Count > 0)
-			{
-				// The host reserved one id per member (UpdateSpawn); the hierarchy order is the same on every peer.
-				for (var i = 0; i < members.Count; ++i)
-				{
-					if (members[i].GetComponent<Identifier>() == null)
-					{
-						members[i].gameObject.AddComponent<Identifier>().SetIdentity(IdentifierType.Enemy, (ushort)(id + i));
-					}
-				}
-
-				Plugin.Log.LogInfo($"Activated '{gameObject.name}' with {members.Count} enemies, ids {id}..{id + members.Count - 1}");
-			}
-			else if (!gameObject.TryGetComponent<Identifier>(out _))
-			{
-				gameObject.AddComponent<Identifier>().SetIdentity(IdentifierType.Enemy, id);
-			}
+			GiveIds(gameObject, id);
 		}
 		else
 		{

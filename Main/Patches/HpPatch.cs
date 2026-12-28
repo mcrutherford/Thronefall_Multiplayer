@@ -61,6 +61,8 @@ public static class HpPatch
         }
         else if (!AllowHealthChangeOnClient)
         {
+            // The game tells of a hit before it looks whether it does anything. Shields show it.
+            self.OnHit?.Invoke(damageComingFrom);
             return false;
         }
 

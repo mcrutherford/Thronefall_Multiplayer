@@ -13,7 +13,6 @@ namespace ThronefallMP.Patches;
 internal static class DeathSpawnPatch
 {
     private static readonly Dictionary<string, GameObject> KnownPrefabs = new();
-    private static bool _spawningFromNetwork;
 
     private static bool Prefix(GameObject prefab, Vector3 position, Quaternion rotation, bool elite)
     {
@@ -23,7 +22,7 @@ internal static class DeathSpawnPatch
         }
 
         var network = Plugin.Instance.Network;
-        if (_spawningFromNetwork || !network.Online)
+        if (!network.Online)
         {
             return true;
         }
@@ -33,7 +32,7 @@ internal static class DeathSpawnPatch
             network.Send(new DeathSpawnPacket
             {
                 PrefabName = prefab.name,
-                Id = EnemySpawnerPatch.AllocateEnemyId(),
+                Id = EnemySpawnerPatch.AllocateEnemyIds(EnemySpawnerPatch.IdCount(prefab)),
                 Position = position,
                 Rotation = rotation,
                 Elite = elite
@@ -52,33 +51,10 @@ internal static class DeathSpawnPatch
             return;
         }
 
-        var before = new HashSet<int>();
-        foreach (var hp in Object.FindObjectsOfType<Hp>())
-        {
-            before.Add(hp.transform.root.gameObject.GetInstanceID());
-        }
-
-        _spawningFromNetwork = true;
-        try
-        {
-            Traverse.Create(EnemySpawner.instance)
-                .Method("SpawnDeathSpawn", prefab, packet.Position, packet.Rotation, packet.Elite)
-                .GetValue();
-        }
-        finally
-        {
-            _spawningFromNetwork = false;
-        }
-
-        foreach (var hp in Object.FindObjectsOfType<Hp>())
-        {
-            var go = hp.transform.root.gameObject;
-            if (!before.Contains(go.GetInstanceID()) && go.GetComponent<Identifier>() == null)
-            {
-                go.AddComponent<Identifier>().SetIdentity(IdentifierType.Enemy, packet.Id);
-                return;
-            }
-        }
+        // The game's SpawnDeathSpawn, which does not hand out what it has made.
+        var spawned = Object.Instantiate(prefab, packet.Position, packet.Rotation, null);
+        Spawn.AdjustEnemyParametersAfterSpawn(spawned, packet.Elite);
+        EnemySpawnerPatch.GiveIds(spawned, packet.Id);
     }
 
     private static GameObject FindPrefab(string name)

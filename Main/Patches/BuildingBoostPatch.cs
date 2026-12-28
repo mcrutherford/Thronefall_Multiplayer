@@ -64,6 +64,11 @@ internal static class BuildingBoostPatch
         try
         {
             slot.ApplyBoost();
+            if (slot.buildingInteractor != null)
+            {
+                // The game does this for the player who has paid.
+                slot.buildingInteractor.UpdateInteractionState();
+            }
         }
         finally
         {

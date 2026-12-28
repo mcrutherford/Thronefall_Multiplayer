@@ -14,6 +14,7 @@ public class SyncAllyPathfinderPacket : BasePacket
 
     public ushort Ally;
     public IdentifierData TargetObject;
+    public bool FollowingPlayer;
     public Vector3 HomePosition;
     public bool Slowed;
     public bool HoldPosition;
@@ -24,6 +25,7 @@ public class SyncAllyPathfinderPacket : BasePacket
     {
         writer.Write(Ally);
         writer.Write(TargetObject);
+        writer.Write(FollowingPlayer);
         writer.Write(HomePosition);
         writer.Write(Slowed);
         writer.Write(HoldPosition);
@@ -40,6 +42,7 @@ public class SyncAllyPathfinderPacket : BasePacket
         Path.Clear();
         Ally = reader.ReadUInt16();
         TargetObject = reader.ReadIdentifierData();
+        FollowingPlayer = reader.ReadBoolean();
         HomePosition = reader.ReadVector3();
         Slowed = reader.ReadBoolean();
         HoldPosition = reader.ReadBoolean();

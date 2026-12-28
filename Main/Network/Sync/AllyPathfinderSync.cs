@@ -37,21 +37,13 @@ public class AllyPathfinderSync : BaseTargetSync
         var path = Traverse.Create(pathfinder).Field<List<Vector3>>("path");
         var followingPlayer = Traverse.Create(pathfinder).Field<bool>("followingPlayer");
         var seekToTaggedObj = Traverse.Create(pathfinder).Field<TaggedObject>("seekToTaggedObj");
-        var seekToTaggedObjId = IdentifierData.Invalid;
-        if (seekToTaggedObj.Value != null)
-        {
-            seekToTaggedObjId = new IdentifierData(seekToTaggedObj.Value.GetComponent<Identifier>());
-        }
-        else if (followingPlayer.Value)
-        {
-            // We don't care which player because it sets it to null anyway.
-            seekToTaggedObjId = new IdentifierData { Type = IdentifierType.Player };
-        }
-        
         return new SyncAllyPathfinderPacket
         {
             Ally = id.Id,
-            TargetObject = seekToTaggedObjId,
+            TargetObject = seekToTaggedObj.Value != null
+                ? new IdentifierData(seekToTaggedObj.Value.GetComponent<Identifier>())
+                : IdentifierData.Invalid,
+            FollowingPlayer = followingPlayer.Value,
             HomePosition = pathfinder.HomePosition,
             Slowed = pathfinder.IsSlowed,
             HoldPosition = pathfinder.HoldPosition,
@@ -80,8 +72,8 @@ public class AllyPathfinderSync : BaseTargetSync
             }
         }
 
-        return a.TargetObject.Type == b.TargetObject.Type
-               && a.TargetObject.Id == b.TargetObject.Id
+        return a.TargetObject.Equals(b.TargetObject)
+               && a.FollowingPlayer == b.FollowingPlayer
                && (a.HomePosition - b.HomePosition).sqrMagnitude < Helpers.PositionEpsilonSqr
                && a.Slowed == b.Slowed
                && a.HoldPosition == b.HoldPosition;
@@ -115,9 +107,9 @@ public class AllyPathfinderSync : BaseTargetSync
         var nextPathPointIndex = Traverse.Create(pathfinder).Field<int>("nextPathPointIndex");
         var path = Traverse.Create(pathfinder).Field<List<Vector3>>("path");
         var seekToTaggedObj = Traverse.Create(pathfinder).Field<TaggedObject>("seekToTaggedObj");
-        var target = sync.TargetObject.Get();
         // A target that already died here (the packet was sent before the kill arrived) counts as none.
-        var isTargetNull = sync.TargetObject.Type != IdentifierType.Player && target == null;
+        var target = sync.FollowingPlayer ? null : sync.TargetObject.Get();
+        var targetTag = target != null ? target.GetComponent<TaggedObject>() : null;
         
         pathfinder.HomePosition = sync.HomePosition;
         if (pathfinder.HoldPosition != sync.HoldPosition && PlayerUpgradeManager.instance != null)
@@ -126,10 +118,17 @@ public class AllyPathfinderSync : BaseTargetSync
             pathfinder.HoldPosition = sync.HoldPosition;
         }
 
-        followingPlayer.Value = sync.TargetObject.Type == IdentifierType.Player;
-        targetPosition.Value = followingPlayer.Value || walkingHome.Value || target == null ? pathfinder.HomePosition : target.transform.position;
-        seekToTaggedObj.Value = isTargetNull || sync.TargetObject.Type == IdentifierType.Player ? null : target.GetComponent<TaggedObject>();
-        walkingHome.Value = isTargetNull;
+        followingPlayer.Value = sync.FollowingPlayer;
+        targetPosition.Value = target == null ? pathfinder.HomePosition : target.transform.position;
+        seekToTaggedObj.Value = targetTag;
+        walkingHome.Value = !sync.FollowingPlayer && target == null;
+        if (pathfinder is PathfindMovementPlayerunitHealer)
+        {
+            // Craaghelm's Bootleggers also go to wounded players and units. The healing itself is the host's.
+            Traverse.Create(pathfinder).Field<TaggedObject>("healingTarget").Value =
+                sync.TargetObject.Type == IdentifierType.Enemy ? null : targetTag;
+        }
+
         // While it is on its way home a unit does not look for enemies. The host does that.
         pathfinder.HasReachedHomePositionAlready = false;
         slowedFor.Value = sync.Slowed ? float.MaxValue : float.MinValue;
