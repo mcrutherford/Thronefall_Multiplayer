@@ -807,6 +807,10 @@ public class Network : MonoBehaviour
             UIManager.LobbyListPanel.CloseConnectingDialog();
             Plugin.Log.LogInfoFiltered("Network", "IO error encountered");
             Local();
+            UIManager.CreateMessageDialog("Could not join",
+                entered.m_EChatRoomEnterResponse == (uint)EChatRoomEnterResponse.k_EChatRoomEnterResponseFull
+                    ? "The game is full."
+                    : "The game no longer exists, or the host is inside a level.\nPlayers can only join while the host is on the map.");
             return;
         }
         
@@ -815,6 +819,7 @@ public class Network : MonoBehaviour
             UIManager.LobbyListPanel.CloseConnectingDialog();
             Plugin.Log.LogInfoFiltered("Network", $"Failed to join lobby with code {entered.m_EChatRoomEnterResponse}");
             Local();
+            UIManager.CreateMessageDialog("Could not join", "Steam did not answer. Please try again.");
             return;
         }
 

@@ -305,8 +305,24 @@ public class HostPanel : BaseUI
         var joinLink = Network.Network.InviteLink(id);
         GUIUtility.systemCopyBuffer = joinLink;
         Plugin.Log.LogInfo($"Join link (copied to clipboard): {joinLink}");
-        Plugin.CallbackOnLoad("_LevelSelect", false, () =>
+        // The game goes to the map that was open last, which can be Craaghelm's.
+        var started = false;
+        Plugin.CallbackOnLoad(SceneTransitionManager.instance.levelSelectScene, false, StartHosting);
+        Plugin.CallbackOnLoad(SceneTransitionManager.instance.levelSelectSceneCraaghelm, false, StartHosting);
+
+        Enabled = false;
+        UIManager.LobbyListPanel.Close();
+        SceneTransitionManager.instance.TransitionFromNullToLevelSelect();
+        return;
+
+        void StartHosting()
         {
+            if (started)
+            {
+                return;
+            }
+
+            started = true;
             Plugin.Instance.Network.Host(id, _currentRequest.Value.Password);
             _currentRequest = null;
             UIManager.CreateMessageDialog(
@@ -315,10 +331,6 @@ public class HostPanel : BaseUI
                 "OK",
                 onClick: () => GUIUtility.systemCopyBuffer = joinLink
             );
-        });
-
-        Enabled = false;
-        UIManager.LobbyListPanel.Close();
-        SceneTransitionManager.instance.TransitionFromNullToLevelSelect();
+        }
     }
 }

@@ -91,7 +91,8 @@ public static class UIManager
         }
 
         _canvas = GameObject.Find("UI Canvas");
-        if (_canvas.GetComponent<StandaloneInputModule>() == null)
+        // The game has its own event system, in the scene this is called for. A second one only causes a warning.
+        if (EventSystem.current == null && Object.FindObjectOfType<EventSystem>() == null)
         {
             _canvas.AddComponent<StandaloneInputModule>();
         }
