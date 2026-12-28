@@ -12,7 +12,7 @@ using UnityEngine.UI;
 
 namespace ThronefallMP.UI.Dialogs;
 
-public class WeaponDialog : BaseUI
+public class WeaponDialog : BaseDialog
 {
     public override string Name => "Weapon Dialog";
     public override bool Interactive => true;
@@ -29,8 +29,6 @@ public class WeaponDialog : BaseUI
     private delegate void WeaponChanged();
 
     private event WeaponChanged OnWeaponChanged;
-    private TextMeshProUGUI _title;
-    private GameObject _background;
     private ButtonControl _button;
     private TextMeshProUGUI _weaponName;
     private readonly Dictionary<Equipment, Selectable> _icons = new();
@@ -38,87 +36,8 @@ public class WeaponDialog : BaseUI
 
     public override void ConstructPanelContent()
     {
-        _background = UIHelper.CreateUIObject("background", PanelRoot);
-        {
-            var image = _background.AddComponent<Image>();
-            image.type = Image.Type.Sliced;
-            image.color = UIManager.TransparentBackgroundColor;
-            var rectTransform = _background.GetComponent<RectTransform>();
-            rectTransform.anchorMin = new Vector2(0, 0);
-            rectTransform.anchorMax = new Vector2(1, 1);
-        }
-
-        var panelBorders = UIHelper.CreateUIObject("panel", PanelRoot);
-        {
-            var image = panelBorders.AddComponent<Image>();
-            image.type = Image.Type.Sliced;
-            image.color = UIManager.DarkBackgroundColor;
-            UIHelper.SetLayoutGroup<VerticalLayoutGroup>(
-                panelBorders,
-                true,
-                true,
-                true,
-                true,
-                0,
-                5,
-                5,
-                5,
-                5,
-                TextAnchor.MiddleLeft
-            );
-            var rectTransform = panelBorders.GetComponent<RectTransform>();
-            // Nine weapons side by side, at the Steam Deck's UI scale of 0.8 too.
-            rectTransform.anchorMin = new Vector2(0.24f, 0.32f);
-            rectTransform.anchorMax = new Vector2(0.76f, 0.64f);
-        }
-
-        var panel = UIHelper.CreateUIObject("panel", panelBorders);
-        {
-            var image = panel.AddComponent<Image>();
-            image.type = Image.Type.Sliced;
-            image.color = UIManager.BackgroundColor;
-            UIHelper.SetLayoutGroup<VerticalLayoutGroup>(
-                panel,
-                false,
-                false,
-                true,
-                true,
-                5,
-                20,
-                20,
-                60,
-                60,
-                TextAnchor.MiddleCenter
-            );
-            var rectTransform = panel.GetComponent<RectTransform>();
-            rectTransform.anchorMin = new Vector2(0.0f, 0.0f);
-            rectTransform.anchorMax = new Vector2(1.0f, 1.0f);
-        }
-
-        var titleContainer = UIHelper.CreateUIObject("titleContainer", panel);
-        {
-            UIHelper.SetLayoutGroup<HorizontalLayoutGroup>(
-                titleContainer,
-                false,
-                false,
-                true,
-                true,
-                20,
-                0,
-                0,
-                0,
-                0,
-                TextAnchor.MiddleCenter
-            );
-            UIHelper.SetLayoutElement(titleContainer, ignoreLayout: true);
-            var rectTransform = titleContainer.GetComponent<RectTransform>();
-            rectTransform.anchorMin = new Vector2(0.0f, 0.7f);
-            rectTransform.anchorMax = new Vector2(1.0f, 0.9f);
-        }
-
-        _title = UIHelper.CreateText(titleContainer, "title", "Weapon Selection");
-        _title.fontSize = 36;
-        _title.alignment = TextAlignmentOptions.Center;
+        // Nine weapons side by side, at the Steam Deck's UI scale of 0.8 too.
+        var panel = CreateDialog(new Vector2(0.24f, 0.32f), new Vector2(0.76f, 0.64f), "Weapon Selection");
 
         var weapons = UIHelper.CreateUIObject("weapons", panel);
         {
@@ -160,26 +79,7 @@ public class WeaponDialog : BaseUI
         _selectedEquipment = choices.Contains(current) ? current : choices[0];
         OnWeaponChanged?.Invoke();
 
-        var buttons = UIHelper.CreateUIObject("buttons", panel);
-        {
-            UIHelper.SetLayoutGroup<HorizontalLayoutGroup>(
-                buttons,
-                false,
-                false,
-                true,
-                true,
-                20,
-                0,
-                0,
-                0,
-                0,
-                TextAnchor.MiddleCenter
-            );
-            UIHelper.SetLayoutElement(buttons, ignoreLayout: true);
-            var rectTransform = buttons.GetComponent<RectTransform>();
-            rectTransform.anchorMin = new Vector2(0.0f, 0.06f);
-            rectTransform.anchorMax = new Vector2(1.0f, 0.24f);
-        }
+        var buttons = CreateButtonRow(panel, 0.06f, 0.24f);
 
         _button = UIHelper.CreateButton(buttons, "button", "Confirm");
         UIHelper.SetLayoutElement(_button.gameObject, minHeight: 48);
@@ -192,7 +92,7 @@ public class WeaponDialog : BaseUI
             WeaponQuestion.Answer(_selectedEquipment);
         };
 
-        LayoutRebuilder.ForceRebuildLayoutImmediate(panelBorders.GetComponent<RectTransform>());
+        LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)panel.transform.parent);
     }
 
     // The weapons of the current content pack that can be picked; the base game's three were offered in Craaghelm too,

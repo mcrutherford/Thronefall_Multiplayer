@@ -5,17 +5,11 @@ using UnityEngine.UI;
 
 namespace ThronefallMP.UI.Dialogs;
 
-public class PasswordDialog : BaseUI
+public class PasswordDialog : BaseDialog
 {
     public override string Name => "Password Dialog";
     public override bool Interactive => true;
     public override Selectable DefaultSelection => _input;
-
-    public bool FadeScreen
-    {
-        get => _background.activeSelf;
-        set => _background.SetActive(value);
-    }
 
     public delegate void Confirm(string password);
     public delegate void Cancel();
@@ -23,114 +17,15 @@ public class PasswordDialog : BaseUI
     public Confirm OnConfirm;
     public Cancel OnCancel;
 
-    private GameObject _background;
     private TMP_InputField _input;
 
     public override void ConstructPanelContent()
     {
-        _background = UIHelper.CreateUIObject("background", PanelRoot);
-        {
-            var image = _background.AddComponent<Image>();
-            image.type = Image.Type.Sliced;
-            image.color = UIManager.TransparentBackgroundColor;
-            var rectTransform = _background.GetComponent<RectTransform>();
-            rectTransform.anchorMin = new Vector2(0, 0);
-            rectTransform.anchorMax = new Vector2(1, 1);
-        }
-
-        var panelBorders = UIHelper.CreateUIObject("panel", PanelRoot);
-        {
-            var image = panelBorders.AddComponent<Image>();
-            image.type = Image.Type.Sliced;
-            image.color = UIManager.DarkBackgroundColor;
-            UIHelper.SetLayoutGroup<VerticalLayoutGroup>(
-                panelBorders,
-                true,
-                true,
-                true,
-                true,
-                0,
-                5,
-                5,
-                5,
-                5,
-                TextAnchor.MiddleLeft
-            );
-            var rectTransform = panelBorders.GetComponent<RectTransform>();
-            rectTransform.anchorMin = new Vector2(0.35f, 0.4f);
-            rectTransform.anchorMax = new Vector2(0.65f, 0.6f);
-        }
-
-        var panel = UIHelper.CreateUIObject("panel", panelBorders);
-        {
-            var image = panel.AddComponent<Image>();
-            image.type = Image.Type.Sliced;
-            image.color = UIManager.BackgroundColor;
-            UIHelper.SetLayoutGroup<VerticalLayoutGroup>(
-                panel,
-                false,
-                false,
-                true,
-                true,
-                5,
-                20,
-                20,
-                60,
-                60,
-                TextAnchor.MiddleCenter
-            );
-            var rectTransform = panel.GetComponent<RectTransform>();
-            rectTransform.anchorMin = new Vector2(0.0f, 0.0f);
-            rectTransform.anchorMax = new Vector2(1.0f, 1.0f);
-        }
-
-        var titleContainer = UIHelper.CreateUIObject("titleContainer", panel);
-        {
-            UIHelper.SetLayoutGroup<HorizontalLayoutGroup>(
-                titleContainer,
-                false,
-                false,
-                true,
-                true,
-                20,
-                0,
-                0,
-                0,
-                0,
-                TextAnchor.MiddleCenter
-            );
-            UIHelper.SetLayoutElement(titleContainer, ignoreLayout: true);
-            var rectTransform = titleContainer.GetComponent<RectTransform>();
-            rectTransform.anchorMin = new Vector2(0.0f, 0.7f);
-            rectTransform.anchorMax = new Vector2(1.0f, 0.9f);
-        }
-
-        var title = UIHelper.CreateText(titleContainer, "title", "Password");
-        title.fontSize = 36;
-        title.alignment = TextAlignmentOptions.Center;
+        var panel = CreateDialog(new Vector2(0.35f, 0.4f), new Vector2(0.65f, 0.6f), "Password");
 
         _input = UIHelper.CreateInputField(panel, "password", null, "", 24);
 
-        var buttons = UIHelper.CreateUIObject("buttons", panel);
-        {
-            UIHelper.SetLayoutGroup<HorizontalLayoutGroup>(
-                buttons,
-                false,
-                false,
-                true,
-                true,
-                20,
-                0,
-                0,
-                0,
-                0,
-                TextAnchor.MiddleCenter
-            );
-            UIHelper.SetLayoutElement(buttons, ignoreLayout: true);
-            var rectTransform = buttons.GetComponent<RectTransform>();
-            rectTransform.anchorMin = new Vector2(0.0f, 0.1f);
-            rectTransform.anchorMax = new Vector2(1.0f, 0.3f);
-        }
+        var buttons = CreateButtonRow(panel);
 
         var connect = UIHelper.CreateButton(buttons, "connect", "Connect");
         UIHelper.SetLayoutElement(connect.gameObject, minHeight: 48);
@@ -144,7 +39,7 @@ public class PasswordDialog : BaseUI
         cancel.FitText(120);
         cancel.OnClick += OnBack;
 
-        LayoutRebuilder.ForceRebuildLayoutImmediate(panelBorders.GetComponent<RectTransform>());
+        LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)panel.transform.parent);
     }
 
     private void Accept()
