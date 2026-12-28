@@ -17,7 +17,8 @@ Both need Docker and an installed game in which BepInEx has run once; `THRONEFAL
 - `Tests/Unit`: what the mod does without the game (messages, saves, updates, menu navigation).
 - `Tests/CheckReferences`: everything the mod uses of the game exists in the installed version, also the names in
   `Traverse.Create(x).Field<T>("name")`. Keep those names literal, right in the call, or this test cannot see them.
-- `Tests/AttachPatches`: every patch attaches to the game's real code, in the order the plugin uses.
+- `Tests/AttachPatches`: every patch attaches to the game's real code, in the order the plugin uses, and every method of the
+  mod compiles with the game's files.
 
 What only shows in the running game (Unity, Steam, two machines) has to be played.
 

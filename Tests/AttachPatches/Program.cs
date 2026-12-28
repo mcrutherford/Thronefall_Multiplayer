@@ -4,11 +4,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 // Attaches every patch of the mod to the game's code, in Mono like the game and in the same order as the plugin.
 //  - A patch whose target has changed its parameters compiles, but throws when the game starts and takes the whole mod
 //    with it.
 //  - A patch on a tiny method never runs if a method that calls it was patched before (see PatchList).
+//  - And every method of the mod compiles there.
 // Arguments: the mod's DLL, then the folders to look for other DLLs in.
 internal static class Program
 {
@@ -38,9 +40,24 @@ internal static class Program
         var classes = AttachClasses(mod, harmony);
         hooks += AttachHooks(mod, "AfterHarmony");
         CheckOrder();
+        CompileEverything(mod);
         Console.WriteLine("Harmony: " + classes + " classes, On.*: " + hooks + " classes, " + Patched.Count +
                           " methods, failed: " + _failed);
         return _failed == 0 ? 0 : 1;
+    }
+
+    // Mono compiles a method when it is first called. One that needs something the game does not have fails only then, in the
+    // middle of a match.
+    private static void CompileEverything(Assembly mod)
+    {
+        foreach (var type in mod.GetTypes().Where(t => !t.ContainsGenericParameters))
+        {
+            foreach (var method in type.GetMethods(Any).Cast<MethodBase>().Concat(type.GetConstructors(Any))
+                         .Where(m => !m.IsAbstract && !m.ContainsGenericParameters && m.GetMethodBody() != null))
+            {
+                Try(type.FullName + "." + method.Name, () => RuntimeHelpers.PrepareMethod(method.MethodHandle));
+            }
+        }
     }
 
     private static int AttachClasses(Assembly mod, Assembly harmony)

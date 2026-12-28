@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Steamworks;
@@ -89,7 +90,19 @@ public partial class Network
         var friend = request.m_steamIDFriend.IsValid()
             ? SteamFriends.GetFriendPersonaName(request.m_steamIDFriend)
             : "the invited lobby";
-        UIManager.LobbyListPanel.Join(request.m_steamIDLobby, friend);
+        StartCoroutine(JoinInvited(request.m_steamIDLobby, friend));
+    }
+
+    // On the way to the title screen the session is closed once more, which would end the new one as well.
+    private static IEnumerator JoinInvited(CSteamID lobby, string friend)
+    {
+        while (SceneTransitionManagerPatch.CurrentScene == "_StartMenu" && SceneTransitionManager.instance != null &&
+               SceneTransitionManager.instance.SceneTransitionIsRunning)
+        {
+            yield return null;
+        }
+
+        UIManager.LobbyListPanel.Join(lobby, friend);
     }
 
     private void OnLobbyEntered(LobbyEnter_t entered, bool ioFailure)
