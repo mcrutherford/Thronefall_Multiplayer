@@ -118,6 +118,7 @@ Menus
 - The box after an update has a "Later" button.
 - Frostsee's Great Wall: buildings can be built.
 - Alone, the "Change Timescale" key works.
+- The game's control groups work, alone and together. Every player has their own. They are switched on in the game's settings.
 - Scores of levels played alone go to Steam's leaderboards again. Those of online games still do not.
 
 ## 1.3.9.12: updates from GitHub

@@ -31,6 +31,7 @@ BloodWandPassiveAttEffect.Effect 99075C87E233
 BonusLevelInteractor.InteractionBegin A70F102FB1C6
 BuildSlot.TryToBuildOrUpgradeAndPay 9836CD69BAA3
 CommandUnits.OnUnitAdd 4139326A0D2D
+CommandUnits.TryToSelectUnits F1706F3059AC
 CurseEffect.Effect 9800DF9BA0D2
 DamagePlayerWhenEnteringRange.Update 137222BDBBAA
 ElectricCurse.Effect 386ECB678FAB

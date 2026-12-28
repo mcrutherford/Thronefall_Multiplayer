@@ -56,4 +56,5 @@ public enum PacketId
     PowerUp,
     Bolt,
     EnemyMove,
+    SelectUnits,
 }

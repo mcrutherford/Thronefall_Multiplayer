@@ -62,6 +62,7 @@ public static class PacketHandler
 
         Register<TeleportPlayerPacket>(PlayerHandlers.Teleport);
         Register<OutfitPacket>(PlayerHandlers.Outfit);
+        Register<SelectUnitsPacket>(PlayerHandlers.SelectUnits);
         Register<CommandAddPacket>(PlayerHandlers.CommandAdd);
         Register<CommandPlacePacket>(PlayerHandlers.CommandPlace);
         Register<CommandHoldPositionPacket>(PlayerHandlers.CommandHoldPosition);

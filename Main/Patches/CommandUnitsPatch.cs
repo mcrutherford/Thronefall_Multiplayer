@@ -71,6 +71,7 @@ public static class CommandUnitsPatch
             data.CommandUnitsButtonLast = false;
         }
 
+        ControlGroupPatch.Update(self, data);
         if (self.commanding)
         {
             HandleCommanding(self, data);

@@ -1,4 +1,6 @@
+using System.Linq;
 using HarmonyLib;
+using Steamworks;
 using ThronefallMP.Components;
 using ThronefallMP.Network.Packets.Game;
 using ThronefallMP.Network.Packets.PlayerCommand;
@@ -27,6 +29,21 @@ internal static class PlayerHandlers
             // OutfitSync puts it on.
             player.Outfit = packet;
         }
+    }
+
+    public static void SelectUnits(CSteamID sender, SelectUnitsPacket packet)
+    {
+        var player = Plugin.Instance.PlayerManager.Get(sender);
+        if (player?.Data == null || !LevelLoadQueue.Ready)
+        {
+            return;
+        }
+
+        var units = packet.Units
+            .Select(unit => unit.Get())
+            .Where(unit => unit != null)
+            .Select(unit => unit.GetComponent<TaggedObject>());
+        ControlGroupPatch.Select(player.Data.GetComponent<CommandUnits>(), player.Data, units);
     }
 
     public static void CommandAdd(CommandAddPacket packet)
