@@ -128,6 +128,7 @@ public static class PartnerProgress
         traverse.Field("saveFileNameCraaghelm").SetValue($"mp_{key}_{_soloCraaghelm}");
         ActiveKey = key;
         _others = ids;
+        BackUp(key, profileBase, $"mp_{key}_{_soloCraaghelm}", _soloBase, _soloCraaghelm);
         SaveSync.GroupChanged();
         Reload(manager);
 
@@ -213,6 +214,26 @@ public static class PartnerProgress
             {
                 PerkManager.SetEquipped(item, false);
             }
+        }
+    }
+
+    private static void BackUp(string key, params string[] names)
+    {
+        try
+        {
+            var files = names.Select(name => SaveServicesLocator.Instance.GetFullSavePath(name)).ToList();
+            var folder = Path.GetDirectoryName(files[0]);
+            if (Directory.Exists(folder))
+            {
+                files.AddRange(Directory.GetFiles(folder, $"mp_{key}_*.json"));
+            }
+
+            ProgressBackup.Make(
+                string.Join(" ", _others.Select(id => SteamFriends.GetFriendPersonaName(new CSteamID(id)))), files);
+        }
+        catch (Exception e)
+        {
+            Plugin.Log.LogWarning($"Backup> failed: {e.Message}");
         }
     }
 

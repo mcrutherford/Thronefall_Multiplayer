@@ -63,6 +63,8 @@ public class PlayerNetworkData : MonoBehaviour
         }
     }
     
+    public const float NightFillSteps = 20f;
+
     public ushort id;
     public Network.PlayerManager.Player Player;
     
@@ -108,7 +110,12 @@ public class PlayerNetworkData : MonoBehaviour
         SharedData.SprintButton = !frozen && input.GetButton("Sprint");
         SharedData.InteractButton = !frozen && !menu && input.GetButton("Interact");
         SharedData.CallNightButton = !frozen && !menu && input.GetButton("Call Night");
-        SharedData.CallNightFill = frozen ? 0f : Traverse.Create(NightCall.instance).Field<float>("currentFill").Value;
+        // In steps, so that it is not a new message every frame.
+        SharedData.CallNightFill = frozen
+            ? 0f
+            // The game lets it run a little below zero after nightfall.
+            : Mathf.Round(Mathf.Clamp01(Traverse.Create(NightCall.instance).Field<float>("currentFill").Value) * NightFillSteps) /
+              NightFillSteps;
         if (!frozen && input.GetButtonDown("Command Units Toggle"))
         {
             CommandUnitsToggledOn = !CommandUnitsToggledOn;

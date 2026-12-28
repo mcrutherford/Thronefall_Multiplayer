@@ -62,6 +62,12 @@ public class RecentPartners : MonoBehaviour
         }
 
         var network = Plugin.Instance.Network;
+        if (network.Online || network.IsJoining)
+        {
+            // Pressed later, its Join would leave the session this machine is in by then.
+            CloseHostingDialog();
+        }
+
         Receive();
 
         if (network.Online && Time.realtimeSinceStartup >= _nextMemberScan)
@@ -195,7 +201,7 @@ public class RecentPartners : MonoBehaviour
 
         var lobby = new CSteamID(lobbyId);
         _hostedLobbies[sender.m_SteamID] = lobby;
-        if (network.Online)
+        if (network.Online || network.IsJoining)
         {
             return;
         }
@@ -204,9 +210,29 @@ public class RecentPartners : MonoBehaviour
         SteamMatchmaking.RequestLobbyData(lobby);
         if (_announcedLobbies.Add(lobbyId) && UIManager.TitleScreen != null && UIManager.TitleScreen.activeInHierarchy)
         {
-            UIManager.CreateMessageDialog("Friend is hosting",
-                $"{partner.Name} is hosting a game.\nOpen Multiplayer to join.");
+            CloseHostingDialog();
+            _hostingDialog = UIManager.CreateMessageDialog("Friend is hosting", $"{partner.Name} is hosting a game.", "Join",
+                onClick: () =>
+                {
+                    if (!network.Online && !network.IsJoining)
+                    {
+                        UIManager.LobbyListPanel.Join(lobby, partner.Name);
+                    }
+                });
+            _hostingDialog.SecondButtonText = "Later";
         }
+    }
+
+    private UI.Dialogs.MessageDialog _hostingDialog;
+
+    private void CloseHostingDialog()
+    {
+        if (_hostingDialog != null)
+        {
+            Destroy(_hostingDialog.gameObject);
+        }
+
+        _hostingDialog = null;
     }
 
     private void SendHost(CSteamID target)

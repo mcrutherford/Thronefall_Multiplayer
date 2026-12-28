@@ -247,6 +247,12 @@ public partial class LobbyListPanel
         ConnectToLobby(lobby, "the invited lobby", null);
     }
 
+    // Asks for the password by itself if the lobby has one.
+    public void Join(CSteamID lobby, string name)
+    {
+        ConnectToLobby(lobby, name, null);
+    }
+
     private void ConnectToLobby(CSteamID lobby, string name, string password)
     {
         // TODO: Add callbacks to this function for status of request.

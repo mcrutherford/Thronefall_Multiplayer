@@ -483,6 +483,9 @@ public class Network : MonoBehaviour
         _lastOrderedPackages.Clear();
     }
     
+    // Asked to join a lobby and not let in yet.
+    public bool IsJoining => _joining != CSteamID.Nil || PacketHandler.AwaitingConnectionApproval;
+
     public void Local()
     {
         // An open popup holds the co-op run, which playing on offline would write to the singleplayer save.

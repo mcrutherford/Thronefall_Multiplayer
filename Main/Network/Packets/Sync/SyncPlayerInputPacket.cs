@@ -24,6 +24,7 @@ public class SyncPlayerInputPacket : BasePacket
         writer.Write(Data.SprintButton);
         writer.Write(Data.InteractButton);
         writer.Write(Data.CallNightButton);
+        writer.Write((byte)Mathf.RoundToInt(Mathf.Clamp01(Data.CallNightFill) * PlayerNetworkData.NightFillSteps));
         writer.Write(Data.CommandUnitsButton);
         writer.Write(Data.Slowed);
         writer.Write(Data.SelectAllArmy);
@@ -42,6 +43,7 @@ public class SyncPlayerInputPacket : BasePacket
         Data.SprintButton = reader.ReadBoolean();
         Data.InteractButton = reader.ReadBoolean();
         Data.CallNightButton = reader.ReadBoolean();
+        Data.CallNightFill = reader.ReadByte() / PlayerNetworkData.NightFillSteps;
         Data.CommandUnitsButton = reader.ReadBoolean();
         Data.Slowed = reader.ReadBoolean();
         Data.SelectAllArmy = reader.ReadBoolean();

@@ -94,36 +94,36 @@ public static class NightCallPatch
 
     private static void HandleNightCallAudio(NightCall self)
     {
-        var active = Traverse.Create(self).Field<bool>("active");
-        var nightCallTargetVolume = Traverse.Create(self).Field<float>("nightCallTargetVolume");
-        var maxVolume = 0.0f;
-        if (active.Value)
+        var active = Traverse.Create(self).Field<bool>("active").Value;
+        var volume = 0f;
+        foreach (var data in Plugin.Instance.PlayerManager.GetAllPlayerData())
         {
-            foreach (var data in Plugin.Instance.PlayerManager.GetAllPlayerData())
+            // The same button builds and pays; only a rising fill calls the night.
+            var calling = active && data.SharedData.CallNightFill > 0f;
+            if (calling && !data.CallNightLast)
             {
-                if (!data.CallNightLast && data.SharedData.CallNightButton)
-                {
-                    self.nightCallAudio.Stop();
-                    self.nightCallAudio.PlayOneShot(ThronefallAudioManager.Instance.audioContent.NightCallStart, 0.45f);
-                }
-            
-                data.CallNightLast = data.SharedData.CallNightButton;
-                if (data.SharedData.CallNightFill > 0f)
-                {
-                    maxVolume = Mathf.Max(
-                        maxVolume,
-                        Mathf.Lerp(0f, nightCallTargetVolume.Value, Mathf.InverseLerp(0f, 0.3f, data.SharedData.CallNightFill))
-                    );
-                }
+                self.nightCallAudio.Stop();
+                self.nightCallAudio.PlayOneShot(ThronefallAudioManager.Instance.audioContent.NightCallStart, 0.45f);
+            }
+
+            data.CallNightLast = calling;
+            if (calling)
+            {
+                volume = Mathf.Max(volume, Mathf.InverseLerp(0f, 0.3f, data.SharedData.CallNightFill));
             }
         }
 
-        self.nightCallAudio.volume = maxVolume;
+        if (active)
+        {
+            // Not afterwards: the horn of nightfall is still sounding.
+            self.nightCallAudio.volume = volume * Traverse.Create(self).Field<float>("nightCallTargetVolume").Value;
+        }
     }
 
     public static void TriggerNightFall()
     {
         var nightCall = NightCall.instance;
+        nightCall.nightCallAudio.volume = Traverse.Create(nightCall).Field<float>("nightCallTargetVolume").Value;
         nightCall.nightCallAudio.PlayOneShot(ThronefallAudioManager.Instance.audioContent.NightCallComplete, 0.8f);
         DayNightCycle.Instance.SwitchToNight();
         nightCall.fullFeedback.PlayFeedbacks();
