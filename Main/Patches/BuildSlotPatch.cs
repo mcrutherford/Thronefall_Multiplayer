@@ -97,8 +97,6 @@ public static class BuildSlotPatch
                 .Field<List<TaggedObject>>("bufferedPlayers").Value;
             buffered?.RemoveAll(o => o == null);
         }
-
-        LevelLoadQueue.LevelReady();
     }
 
     private static void AssignId(BuildSlot self, ushort id)

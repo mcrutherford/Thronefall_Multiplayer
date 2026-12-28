@@ -13,6 +13,13 @@ public struct InternalGlobalData
 public static class GlobalData
 {
     public static InternalGlobalData Internal;
+
+    public static void Reset()
+    {
+        Internal = default;
+        LocalBalanceDelta = 0;
+        LocalEnergyCoreDelta = 0;
+    }
     
     // TODO: Add a set from Balance -> Player.balance in
     //       TutorialManager.Update

@@ -330,9 +330,15 @@ public static class SceneTransitionManagerPatch
             {
                 // Somebody who last played Eternal Trials keeps that mode, and a defeat would end the run there.
                 LocalGamestate.SelectedGameMode = LocalGamestate.GameMode.Classic;
-                if (!Plugin.Instance.Network.Server)
+                if (Plugin.Instance.Network.Server)
+                {
+                    Plugin.Instance.Network.CloseLobbyToOthers();
+                }
+                else
                 {
                     RememberLevel(scene);
+                    // The last level's gold, until the host has loaded and says how much there is.
+                    GlobalData.Reset();
                 }
             }
 

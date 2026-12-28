@@ -6,6 +6,9 @@ namespace ThronefallMP.Network.Sync;
 
 public class ResourceSync : BaseSync
 {
+    // A client forgets the gold when it enters a level, which can be after the host has sent it.
+    protected override float ForceUpdateTimer => 1f;
+
     protected override BasePacket CreateSyncPacket(CSteamID peer)
     {
         return new SyncResourcePacket

@@ -18,6 +18,9 @@ public static class LevelLoadQueue
         public bool Saved;
     }
 
+    // The game takes five.
+    private const int FramesToLoadASave = 10;
+
     private static readonly List<Entry> Waiting = new();
     private static bool _ready = true;
 
@@ -69,7 +72,6 @@ public static class LevelLoadQueue
         _ready = false;
     }
 
-    // Called once the buildings have their ids, and for a level without any shortly after it was loaded.
     public static void LevelReady()
     {
         if (_ready)
@@ -107,10 +109,17 @@ public static class LevelLoadQueue
         }
     }
 
+    // The buildings get their ids at the end of the first frame. A save is applied to them after that, and a building made
+    // in between counted twice.
     public static IEnumerator ReadyAfterLoad()
     {
         yield return null;
         yield return null;
+        for (var frame = 0; frame < FramesToLoadASave && LocalMatchSaveLoad.CurrentlyLoadingMatch; ++frame)
+        {
+            yield return null;
+        }
+
         yield return new WaitForEndOfFrame();
         LevelReady();
     }

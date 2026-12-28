@@ -47,18 +47,39 @@ public class EnemySpawnerPatch
 	    var balance = GlobalData.Internal.Balance + pendingCoins;
 	    MatchSaveLoadHandler.SaveValue(guid, "mpSharedBalance", balance);
 	    MatchSaveLoadHandler.SaveValue(guid, "mpSharedEnergyCores", GlobalData.Internal.EnergyCores + pendingCores);
+	    // Where the game itself keeps it, so that a run played alone goes on without the mod as well.
+	    var player = PlayerEntry(self);
+	    if (player != null)
+	    {
+		    MatchSaveLoadHandler.SaveValue(player, "balance", balance);
+		    MatchSaveLoadHandler.SaveValue(player, "energyCoreBalance", GlobalData.Internal.EnergyCores + pendingCores);
+	    }
+
 	    Plugin.Log.LogInfo($"[GoldDiag] saved mpSharedBalance={balance} (pending coins {pendingCoins}) wave={self.Wavenumber} score={(ScoreManager.Instance != null ? ScoreManager.Instance.CurrentScore : 0)}");
     }
 
     private static void OnLoad(On.EnemySpawner.orig_OnLoad original, EnemySpawner self, string guid)
     {
 	    original(self, guid);
+	    // A run saved without the mod has the game's own entries only, and one from an older version of the mod only ours.
+	    var player = PlayerEntry(self);
+	    _loadedBalance = Load(player, "balance") ?? Load(guid, "mpSharedBalance");
+	    _loadedEnergyCores = Load(player, "energyCoreBalance") ?? Load(guid, "mpSharedEnergyCores") ?? 0;
+    }
+
+    private static int? Load(string guid, string name)
+    {
 	    var value = 0;
-	    _loadedBalance = MatchSaveLoadHandler.TryLoadValue<int>(guid, "mpSharedBalance", ref value)
-		    ? value
-		    : (int?)null;
-	    var cores = 0;
-	    _loadedEnergyCores = MatchSaveLoadHandler.TryLoadValue<int>(guid, "mpSharedEnergyCores", ref cores) ? cores : 0;
+	    return guid != null && MatchSaveLoadHandler.TryLoadValue(guid, name, ref value) ? value : null;
+    }
+
+    // What the player is called in a save, which differs from level to level. The pawns have it from the level's own player.
+    // A save is loaded before those are made: the prefab of the last level is still there then, outside of this one.
+    private static string PlayerEntry(EnemySpawner self)
+    {
+	    var player = Object.FindObjectsOfType<PlayerInteraction>(true)
+		    .FirstOrDefault(p => p.gameObject.scene == self.gameObject.scene);
+	    return player != null && player.TryGetComponent<SaveLoadEntity>(out var entity) ? entity.GUID : null;
     }
 
     private static void Start(On.EnemySpawner.orig_Start original, EnemySpawner self)
