@@ -520,6 +520,7 @@ public static class PacketHandler
         // (auto-equip first weapon, etc.). Do not broadcast that rebuild as a local edit.
         LoadoutState.SuppressNextDiff = true;
         UIFrameManager.instance.ChangeActiveFrame(grid);
+        UIFramePatch.PauseUntilReleased();
     }
 
     private static void HandleLoadoutSelection(SteamNetworkingIdentity sender, BasePacket ipacket)
@@ -546,6 +547,7 @@ public static class PacketHandler
             return;
         }
 
+        LoadoutState.GridShown = true;
         // Replace the non-weapon portion of CurrentlyEquipped; keep the local player's weapon entries untouched.
         var equipped = PerkManager.instance.CurrentlyEquipped;
         for (var i = equipped.Count - 1; i >= 0; --i)

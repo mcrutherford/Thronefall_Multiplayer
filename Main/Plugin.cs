@@ -237,7 +237,7 @@ namespace ThronefallMP
             );
             
             SetSteamNetworkValue(
-                ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketDup_Send,
+                ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketDup_Recv,
                 ESteamNetworkingConfigDataType.k_ESteamNetworkingConfig_Float,
                 Config.Bind("Network", "PacketDuplicatePercentReceive", 0.1f).Value
             );

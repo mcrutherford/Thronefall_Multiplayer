@@ -29,6 +29,9 @@ public static class LoadoutState
     // This machine's player opened the popup, rather than following somebody else's.
     public static bool OpenedLocally;
 
+    // Somebody has been choosing in the grid since the popup opened, see LevelSelectLoadoutPatch.
+    public static bool GridShown;
+
     // Host only. Players changing perks at the same moment replace each other's selection, and each would keep the
     // other's. Once nobody has clicked for a moment the host sends the one it kept; equal selections change nothing.
     private static float _confirmSelectionAt = float.MaxValue;
@@ -75,6 +78,7 @@ public static class LoadoutState
         WeaponPicks.Clear();
         Ready.Clear();
         OpenedLocally = false;
+        GridShown = false;
         OpenRefused = false;
         _confirmSelectionAt = float.MaxValue;
         RemoteOpenPending = false;

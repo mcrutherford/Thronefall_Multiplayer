@@ -330,15 +330,10 @@ public partial class LobbyListPanel : BaseUI
             return;
         }
 
-        if (data.m_bSuccess == 0)
-        {
-            return;
-        }
-        
         var id = new CSteamID(data.m_ulSteamIDLobby);
         if (!_idToLobbies.TryGetValue(id, out var lobby))
         {
-            if (string.IsNullOrEmpty(SteamMatchmaking.GetLobbyData(id, "version")))
+            if (data.m_bSuccess == 0 || string.IsNullOrEmpty(SteamMatchmaking.GetLobbyData(id, "version")))
             {
                 return;
             }
@@ -354,6 +349,7 @@ public partial class LobbyListPanel : BaseUI
         }
         else if (data.m_bSuccess == 0)
         {
+            // It no longer exists.
             if (lobby == _currentlySelectedLobby)
             {
                 _currentlySelectedLobby = null;

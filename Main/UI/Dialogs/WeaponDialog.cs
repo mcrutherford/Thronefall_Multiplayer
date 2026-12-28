@@ -70,8 +70,9 @@ public class WeaponDialog : BaseUI
             );
             // TODO: Change this to fit content automatically.
             var rectTransform = panelBorders.GetComponent<RectTransform>();
-            rectTransform.anchorMin = new Vector2(0.28f, 0.32f);
-            rectTransform.anchorMax = new Vector2(0.72f, 0.64f);
+            // Nine weapons side by side, at the Steam Deck's UI scale of 0.8 too.
+            rectTransform.anchorMin = new Vector2(0.24f, 0.32f);
+            rectTransform.anchorMax = new Vector2(0.76f, 0.64f);
         }
         
         var panel = UIHelper.CreateUIObject("panel", panelBorders);

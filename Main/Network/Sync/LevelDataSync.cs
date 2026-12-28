@@ -451,8 +451,10 @@ public class LevelDataSync : BaseSync
             }
         }
 
-        SceneTransitionManagerPatch.Transition(_activeRequest.To, _activeRequest.From);
+        // First, so that nothing can keep the next level from being started.
+        var (to, from) = (_activeRequest.To, _activeRequest.From);
         _activeRequest = null;
+        SceneTransitionManagerPatch.Transition(to, from);
     }
 
     // A pick left over from the other content pack (a base game weapon in Craaghelm, e.g. a client's stale pick when the

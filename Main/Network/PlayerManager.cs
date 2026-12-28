@@ -198,6 +198,25 @@ public class PlayerManager
         ForgetTags(pawn);
     }
 
+    // The pawns go with the scene. What they were doing must not go on: a machine that has loaded earlier kept moving the
+    // other player's new pawn, and calling units for it, with the last input from before.
+    public void LeaveScene()
+    {
+        foreach (var player in _players.Values)
+        {
+            player.Shared.Set(new PlayerNetworkData.Shared());
+            if (player.Object == null)
+            {
+                continue;
+            }
+
+            // It is only gone at the end of the frame and would read the input once more.
+            player.Data.enabled = false;
+            ForgetTags(player.Object);
+            Object.Destroy(player.Object);
+        }
+    }
+
     // A TaggedObject only leaves the TagManager when it is disabled, which does not happen to one that is destroyed
     // while inactive, and never leaves its list of players: gates and pushing then trip over the destroyed pawn.
     public static void ForgetTags(GameObject pawn)

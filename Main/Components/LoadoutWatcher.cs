@@ -116,10 +116,12 @@ public class LoadoutWatcher : MonoBehaviour
         _lastPlayerCount = playerCount;
 
         var active = UIFrameManager.instance.ActiveFrame;
+        var inGrid = LoadoutFrames.HelperFor(active) != null;
+        LoadoutState.GridShown |= inGrid;
         if (LoadoutState.Ready.TryGetValue(Plugin.Instance.PlayerManager.LocalId, out var choice) &&
             (choice == LoadoutState.RunChoice.Continue
                 ? !LoadoutFrames.IsLevelSelectFrame(active)
-                : LoadoutFrames.HelperFor(active) == null))
+                : !inGrid))
         {
             // Went back from the screen the button was on.
             SetLocalReady(false);
@@ -302,6 +304,7 @@ public class LoadoutWatcher : MonoBehaviour
         LoadoutStatusStrip.Hide();
         LoadoutState.WeaponPicks.Clear();
         LoadoutState.Ready.Clear();
+        LoadoutState.GridShown = false;
         // The close path never reaches the suppress block, so a flag set by HandleLoadoutClose would
         // otherwise leak into the next open.
         LoadoutState.SuppressNextDiff = false;
@@ -388,6 +391,7 @@ public class LoadoutWatcher : MonoBehaviour
     {
         var parts = new List<string>();
         var choosing = new List<string>();
+        var waiting = new List<string>();
         var localId = Plugin.Instance.PlayerManager.LocalId;
         foreach (var player in Plugin.Instance.PlayerManager.GetAllPlayers())
         {
@@ -403,17 +407,17 @@ public class LoadoutWatcher : MonoBehaviour
 
             var ready = LoadoutState.Ready.ContainsKey(player.Id);
             parts.Add($"{name}: {weaponName}{(ready ? " (ready)" : "")}");
-            if (!ready && player.Id != localId)
+            if (player.Id != localId)
             {
-                choosing.Add(name);
+                (ready ? waiting : choosing).Add(name);
             }
         }
 
         string hint;
         if (!LoadoutState.Ready.ContainsKey(localId))
         {
-            hint = LoadoutState.Ready.Count > 0
-                ? "The others are waiting for you. Pick your weapon, then press Play."
+            hint = waiting.Count > 0
+                ? $"{string.Join(" and ", waiting)} {(waiting.Count == 1 ? "is" : "are")} waiting for you to press Play."
                 : "The level starts when everyone has pressed Play.";
         }
         else

@@ -28,7 +28,7 @@ public static class UIFrameManagerPatch
     // B, Esc and Start belong to the mod's screen while one is open, not to the game's menu underneath.
     private static void Cancel(On.UIFrameManager.orig_Cancel original, UIFrameManager self)
     {
-        if (!MenuNavigator.BlocksGameMenus)
+        if (!MenuNavigator.BlocksGameMenus && !UIFramePatch.Paused)
         {
             original(self);
         }
@@ -36,7 +36,7 @@ public static class UIFrameManagerPatch
 
     private static void OpenMenu(On.UIFrameManager.orig_OpenMenu original, UIFrameManager self)
     {
-        if (MenuNavigator.BlocksGameMenus)
+        if (MenuNavigator.BlocksGameMenus || UIFramePatch.Paused)
         {
             return;
         }

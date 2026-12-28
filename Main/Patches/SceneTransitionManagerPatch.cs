@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using HarmonyLib;
 using Steamworks;
 using ThronefallMP.Components;
@@ -184,7 +185,11 @@ public static class SceneTransitionManagerPatch
         {
             if (_deferredUntilSaved == null)
             {
-                Plugin.Instance.Network.SendServerMessage("The host is still on the end screen.");
+                if (Plugin.Instance.PlayerManager.GetAllPlayers().Count() > 1)
+                {
+                    Plugin.Instance.Network.SendServerMessage("The host is still on the end screen.");
+                }
+
                 Plugin.Log.LogInfo($"Waiting for the end screen to save before going to '{to}'");
                 Plugin.Instance.StartCoroutine(TransitionAfterMatchSave());
             }
@@ -352,17 +357,7 @@ public static class SceneTransitionManagerPatch
             LevelLoadQueue.LevelLoading();
         }
 
-        foreach (var data in Plugin.Instance.PlayerManager.GetAllPlayerData())
-        {
-            if (data == null)
-            {
-                continue;
-            }
-
-            Network.PlayerManager.ForgetTags(data.gameObject);
-            Object.Destroy(data.gameObject);
-        }
-        
+        Plugin.Instance.PlayerManager.LeaveScene();
         original(self, scene);
     }
 
@@ -378,6 +373,13 @@ public static class SceneTransitionManagerPatch
         {
             LevelInteractor.lastActiveLevelInfo = level;
         }
+    }
+
+    // The gate to the other map. Refused only in TransitionToScene, the game had already changed to that map's loadout.
+    [HarmonyPatch(typeof(SceneTransitionManager), nameof(SceneTransitionManager.TransitionFromLevelSelectToLevelSelect))]
+    private static class GatePatch
+    {
+        private static bool Prefix(string _levelname) => !DlcOwnership.BlockTransition(_levelname);
     }
 
     private static GameObject _networkRoot;

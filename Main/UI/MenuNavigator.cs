@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Rewired;
 using Steamworks;
 using ThronefallMP.UI.Controls;
@@ -339,6 +340,13 @@ public class MenuNavigator : MonoBehaviour
             ? FromController(input, action)
             // Clicks reach the buttons themselves.
             : !input.IsCurrentInputSource(action, ControllerType.Mouse));
+
+    public static bool AnyMenuInputHeld()
+    {
+        var input = ReInput.players.GetPlayer(0);
+        return AnyHeld(input, MenuButtons) || Input.GetMouseButton(0) ||
+               Directions.Any(d => d.Negative ? input.GetNegativeButton(d.Action) : input.GetButton(d.Action));
+    }
 
     private static bool AnyHeld(Player input, string[] actions)
     {

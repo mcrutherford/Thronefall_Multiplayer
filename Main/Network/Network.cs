@@ -483,6 +483,7 @@ public class Network : MonoBehaviour
             Lobby = CSteamID.Nil;
         }
 
+        _pendingPeers.Clear();
         _password = null;
         _joining = CSteamID.Nil;
         _failedLobbyChecks = 0;
@@ -1072,7 +1073,7 @@ public class Network : MonoBehaviour
         if (Owner == SteamUser.GetSteamID())
         {
             // We are now the host.
-            HandleMessage("Server", $"You are now hosting");
+            HandleMessage("Server", "You are hosting now");
             Server = true;
             PacketHandler.AwaitingConnectionApproval = false;
             DlcOwnership.Publish(Lobby);
@@ -1089,7 +1090,9 @@ public class Network : MonoBehaviour
             // Every dawn the old host sent its match save; keep it so the run continues from the last dawn.
             SaveSync.AdoptHostSaves();
             UIManager.CreateMessageDialog("You are now the host",
-                "The host left. Pick the level and press Continue to go on from the last dawn.\n" +
+                (SceneTransitionManagerPatch.InLevelSelect
+                    ? "The host left.\n"
+                    : "The host left. Pick the level and press Continue to go on from the last dawn.\n") +
                 "The old host can join again from Recent players in the Multiplayer menu.");
             if (!SceneTransitionManagerPatch.InLevelSelect)
             {
@@ -1098,9 +1101,13 @@ public class Network : MonoBehaviour
                 if (DlcOwnership.MembersMissingCraaghelm(Lobby).Count > 0)
                 {
                     SceneTransitionManager.instance.SetLastLevelSelectEntered(SceneTransitionManager.instance.levelSelectScene);
+                    SceneTransitionManager.instance.TransitionFromNullToLevelSelect();
                 }
-
-                SceneTransitionManager.instance.TransitionFromNullToLevelSelect();
+                else
+                {
+                    // The level's own map. The last one entered is only known on the machine that went through the gate.
+                    SceneTransitionManager.instance.TransitionToLevelSelect();
+                }
             }
             else
             {
@@ -1110,7 +1117,7 @@ public class Network : MonoBehaviour
         else
         {
             // Connect to new host.
-            HandleMessage("Server", $"Host disconnected migrating server to {SteamFriends.GetFriendPersonaName(Owner)}");
+            HandleMessage("Server", $"The host left. {SteamFriends.GetFriendPersonaName(Owner)} is hosting now");
             Connect(Lobby, _password);
         }
 

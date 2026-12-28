@@ -222,6 +222,8 @@ public class ModUpdater : MonoBehaviour
             (UnderWine ? "Start the game again to use it." : "The game restarts to use it."),
             UnderWine ? "Quit game" : "Restart game",
             onClick: Restart);
+        // The download can end while a level is running. The next start uses the new version in any case.
+        dialog.SecondButtonText = "Later";
         dialog.BackPressesButton = false;
     }
 

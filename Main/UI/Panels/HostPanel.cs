@@ -282,7 +282,7 @@ public class HostPanel : BaseUI
         {
             _currentRequest = null;
             UIManager.CreateMessageDialog("Error creating lobby",
-                $"Lobby creation failed with io error'");
+                "Steam did not answer. Please try again.");
             return;
         }
         
@@ -329,7 +329,7 @@ public class HostPanel : BaseUI
             _currentRequest = null;
             UIManager.CreateMessageDialog(
                 "Invite",
-                "The invite link is on your clipboard. Send it to your friend: they press Direct Connect (or Ctrl+V) in the Multiplayer menu.\n\nYou can copy it again from the Esc menu.",
+                "The invite link is on your clipboard. Send it to your friend: they press Direct Connect (or Ctrl+V) in the Multiplayer menu.\nThe Esc menu copies it again.",
                 "OK",
                 onClick: () => GUIUtility.systemCopyBuffer = joinLink
             );

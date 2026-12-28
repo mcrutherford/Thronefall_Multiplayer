@@ -261,7 +261,7 @@ public partial class LobbyListPanel
         Plugin.Instance.Network.ConnectLobby(lobby, password);
         _activeConnectionDialog = UIManager.CreateMessageDialog(
             "Connecting",
-            $"Connecting to {name} please wait...",
+            $"Connecting to {name}, please wait...",
             "Cancel",
             onClick: () =>
             {
