@@ -30,6 +30,9 @@ public abstract class BaseTargetSync
     protected virtual bool CaresAboutPeer => false;
     protected virtual float ForceUpdateTimer => float.MaxValue;
     protected virtual float MinWaitTimer => 0f;
+    // How often all targets are looked at; MinWaitTimer only counts from the last time a target was sent.
+    protected virtual float UpdateInterval => 0f;
+    private float _elapsed;
     protected virtual bool ShouldUpdate => Plugin.Instance.Network.Server;
     protected abstract IEnumerable<(IdentifierData id, GameObject target)> Targets();
     protected abstract BasePacket CreateSyncPacket(CSteamID peer, IdentifierData id, GameObject target);
@@ -46,8 +49,8 @@ public abstract class BaseTargetSync
 
     private BasePacket PacketToSend(State state, CSteamID peer, IdentifierData id, GameObject target)
     {
-        state.ForceTimer += Time.unscaledDeltaTime;
-        state.MinWaitTimer += Time.unscaledDeltaTime;
+        state.ForceTimer += _elapsed;
+        state.MinWaitTimer += _elapsed;
         if (state.MinWaitTimer < MinWaitTimer)
         {
             return null;
@@ -70,6 +73,12 @@ public abstract class BaseTargetSync
     public void Update()
     {
         if (!ShouldUpdate)
+        {
+            return;
+        }
+
+        _elapsed += Time.unscaledDeltaTime;
+        if (_elapsed < UpdateInterval)
         {
             return;
         }
@@ -141,6 +150,7 @@ public abstract class BaseTargetSync
             }
         }
 
+        _elapsed = 0f;
         var id = new SteamNetworkingIdentity();
         foreach (var pair in toSend)
         {

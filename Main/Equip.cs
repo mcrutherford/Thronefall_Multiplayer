@@ -277,18 +277,15 @@ public static class Equip
         _initialized = true;
         var metaLevels = Traverse.Create(PerkManager.instance).Field<List<MetaLevel>>("metaLevels");
         Plugin.Log.LogInfoFiltered("Equipment", "Initializing converter dictionary");
-        Plugin.Log.LogInfoFiltered("Equipment", "Meta levels");
         foreach (var meta in metaLevels.Value)
         {
             var equipment = Convert(meta.reward.name);
-            Plugin.Log.LogInfoFiltered("Equipment", $"- {equipment} = {meta.reward.name}");
             if (equipment == Equipment.Invalid)
             {
                 // An unmapped equippable must NOT occupy the Invalid slot: every unknown would
                 // overwrite it, and any Invalid that reaches EquipEquipment would silently equip
                 // whichever unknown perk registered last (e.g. picking Resilient Residence handed
-                // out Last Stand). Unmapped perks stay unsyncable until added to NameToEquip.
-                Plugin.Log.LogWarning($"Equippable '{meta.reward.name}' is not in the equipment table");
+                // out Last Stand). RegisterDynamicEquippables gives them an id.
                 continue;
             }
 
@@ -296,16 +293,13 @@ public static class Equip
             EquippableToEquipment[meta.reward] = equipment;
         }
         
-        Plugin.Log.LogInfoFiltered("Equipment", "Currently Unlocked");
         // game 2024+ renamed PerkManager.UnlockedEquippables -> allEquippables (the full, stable equippable
         // list). Using the complete list keeps the equipment<->id mapping identical across clients.
         foreach (var unlocked in PerkManager.instance.allEquippables)
         {
             var equipment = Convert(unlocked.name);
-            Plugin.Log.LogInfoFiltered("Equipment", $"- {equipment} = {unlocked.name}");
             if (equipment == Equipment.Invalid)
             {
-                Plugin.Log.LogWarning($"Equippable '{unlocked.name}' is not in the equipment table");
                 continue;
             }
 
@@ -363,7 +357,6 @@ public static class Equip
 
             EquipmentToEquippable[equipment] = pair.Value;
             EquippableToEquipment[pair.Value] = equipment;
-            Plugin.Log.LogInfoFiltered("Equipment", $"- {(int)equipment} = {pair.Key} (dynamic)");
         }
     }
 
@@ -399,7 +392,6 @@ public static class Equip
 
     public static void ClearEquipments()
     {
-        Plugin.Log.LogInfoFiltered("Equipment", "Clearing equipment");
         PerkManager.instance.CurrentlyEquipped.Clear();
     }
 
@@ -418,7 +410,6 @@ public static class Equip
             return;
         }
 
-        Plugin.Log.LogInfoFiltered("Equipment", $"Equipping {equipment} -> {equippable.name} (\"{equippable.displayName}\")");
         PerkManager.instance.CurrentlyEquipped.Add(equippable);
     }
     

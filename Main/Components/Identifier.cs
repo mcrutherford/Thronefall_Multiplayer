@@ -16,7 +16,7 @@ public enum IdentifierType
     Enemy
 }
 
-public struct IdentifierData
+public struct IdentifierData : System.IEquatable<IdentifierData>
 {
     public static readonly IdentifierData Invalid = new() { Type = IdentifierType.Invalid, Id = 0 };
     
@@ -30,6 +30,22 @@ public struct IdentifierData
             Type = identity.Type;
             Id = identity.Id;
         }
+    }
+
+    // A key in every sync's list, looked up for each object and frame: the default comparison is slow and allocates.
+    public bool Equals(IdentifierData other)
+    {
+        return Type == other.Type && Id == other.Id;
+    }
+
+    public override bool Equals(object other)
+    {
+        return other is IdentifierData data && Equals(data);
+    }
+
+    public override int GetHashCode()
+    {
+        return ((int)Type << 16) | Id;
     }
 
     [Pure]

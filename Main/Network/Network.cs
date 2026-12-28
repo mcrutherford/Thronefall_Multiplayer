@@ -615,14 +615,8 @@ public class Network : MonoBehaviour
         if (Online && _peers.Count > 0)
         {
             var buffer = new Buffer();
-            Plugin.Log.LogDebugFiltered("Network", $"Writing packet '{basePacket.TypeID}'");
             buffer.Write(basePacket.TypeID);
             basePacket.Send(buffer);
-            if (Ext.LogDebugFiltered("Network"))
-            {
-                Plugin.Log.LogDebug($"{buffer.Data.Length}:{BitConverter.ToString(buffer.Data).Replace('-', ' ')}");
-            }
-            
             var sid = new SteamNetworkingIdentity();
             foreach (var peer in _peers)
             {
@@ -769,12 +763,7 @@ public class Network : MonoBehaviour
             return;
         }
         
-        Plugin.Log.LogDebugFiltered("Network", $"Reading packet '{type}'");
         basePacket.Receive(buffer);
-        if (Ext.LogDebugFiltered("Network"))
-        {
-            Plugin.Log.LogDebug($"{buffer.Data.Length}:{BitConverter.ToString(buffer.Data).Replace('-', ' ')}");
-        }
 
         if (type == PacketId.Combined)
         {

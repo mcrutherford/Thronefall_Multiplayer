@@ -15,6 +15,8 @@ public class HpSync : BaseTargetSync
 {
     protected override bool HandleDisabledTargets => true;
     protected override float ForceUpdateTimer => 3f;
+    // Looking at every building, unit and enemy each frame costs more than a twentieth of a second is worth.
+    protected override float UpdateInterval => 0.05f;
 
     protected override IEnumerable<(IdentifierData id, GameObject target)> Targets()
     {
@@ -123,6 +125,13 @@ public class HpSync : BaseTargetSync
             else if (hp.KnockedOut && !sync.KnockedOut)
             {
                 hp.Revive(true, sync.Hp / hp.maxHp);
+                if (hp.TryGetComponent<AutoRevive>(out var revival) && DayNightCycle.Instance != null &&
+                    DayNightCycle.Instance.CurrentTimestate == DayNightCycle.Timestate.Night)
+                {
+                    // The Ring of Resurrection's quick revival is used up, also when the host was first to notice.
+                    Traverse.Create(revival).Field<bool>("quickReviveAvailable").Value = false;
+                }
+
                 if (sync.Target.Type == IdentifierType.Ally)
                 {
                     var component = hp.GetComponent<PathfindMovementPlayerunit>();

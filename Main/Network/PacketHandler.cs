@@ -117,14 +117,12 @@ public static class PacketHandler
     {
         if (SyncManager.HandlePacket(sender, packet))
         {
-            Plugin.Log.LogDebugFiltered("PacketHandler", $"Packet {packet.TypeID} handled by sync");
             return;
         }
         
         var found = Handlers.TryGetValue(packet.TypeID, out var handler);
         if (found)
         {
-            Plugin.Log.LogDebugFiltered("PacketHandler", $"Handling {packet.TypeID} packet");
             handler(sender, packet);
         }
         else

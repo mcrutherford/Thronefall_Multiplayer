@@ -33,11 +33,6 @@ public static class WeaponEquipperPatch
         var weapon = Plugin.Instance.PlayerManager.Get(id.Id)?.Weapon;
         if (weapon != equipment)
         {
-            if (id.Id == Plugin.Instance.PlayerManager.LocalId && weapon != null)
-            {
-                Plugin.Log.LogInfo($"[WeaponDiag] local pawn skips '{self.requiredWeapon?.name}' ({(int)equipment}), synced weapon {(int)weapon.Value} = {Equip.Convert(weapon.Value)?.name}");
-            }
-
             Object.Destroy(self.gameObject);
             return;
         }
