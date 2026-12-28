@@ -47,6 +47,10 @@ public class PlayerManager
         public Vector3 SpawnLocation => Helpers.GetSpawnLocation(Plugin.Instance.PlayerManager.SpawnLocation, SpawnID);
     }
 
+    // The edge of the screen is 25 to 35 away when zoomed out.
+    private const float HoofbeatsFullWithin = 4f;
+    private const float HoofbeatsSilentFrom = 50f;
+
     private ushort _localId;
     public ushort LocalId
     {
@@ -247,6 +251,10 @@ public class PlayerManager
                 PlayerMovement.instance = movement;
             }
         }
+        else
+        {
+            FadeHoofbeats(player.Object);
+        }
 
         var label = new GameObject($"player_{player.Id}_label");
         label.SetActive(false);
@@ -256,6 +264,25 @@ public class PlayerManager
         label.SetActive(true);
         OnPlayerInstantiated?.Invoke(player);
         return true;
+    }
+
+    // The game plays the king's hoofbeats equally loud everywhere, as there is only one king. Its listener is on the
+    // local pawn, so the other players' hoofbeats only have to become a sound with a place, like those of the units.
+    private static void FadeHoofbeats(GameObject pawn)
+    {
+        var audio = pawn.GetComponentInChildren<PlayerCharacterAudio>(true);
+        if (audio == null || audio.stepAudioSource == null)
+        {
+            return;
+        }
+
+        var hoofbeats = audio.stepAudioSource;
+        hoofbeats.spatialBlend = 1f;
+        hoofbeats.rolloffMode = AudioRolloffMode.Linear;
+        hoofbeats.minDistance = HoofbeatsFullWithin;
+        hoofbeats.maxDistance = HoofbeatsSilentFrom;
+        // Corrections of a remote pawn's position would bend the pitch.
+        hoofbeats.dopplerLevel = 0f;
     }
 
     public Player Get(int id)
