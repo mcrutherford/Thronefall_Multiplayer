@@ -5,14 +5,14 @@ using UnityEngine;
 namespace ThronefallMP.Network.Sync;
 
 // Something there is one of, sent by the host whenever it has changed.
-public abstract class BaseSync
+public abstract class BaseSync : ISync
 {
     private BasePacket _lastPacket;
     private float _sinceLast;
 
     protected BaseSync()
     {
-        SyncManager.RegisterSync(this);
+        SyncManager.Register(this);
     }
 
     protected virtual bool ShouldUpdate => Plugin.Instance.Network.Server;
@@ -42,7 +42,6 @@ public abstract class BaseSync
         }
     }
 
-    // The next update sends it to everybody.
     public void Reset()
     {
         _sinceLast = 0f;

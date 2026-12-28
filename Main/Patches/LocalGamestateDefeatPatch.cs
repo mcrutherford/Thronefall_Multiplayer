@@ -26,7 +26,7 @@ public static class LocalGamestateDefeatPatch
         if (network.Server)
         {
             // The host runs the authoritative simulation, so its vital-object death is the real defeat.
-            // Tell every client to follow (ResignPacket -> HandleResign sets AfterMatchDefeat), then let
+            // Tell every client to follow (ResignPacket ends their match as well), then let
             // vanilla apply the host's own defeat. Only meaningful while InMatch — vanilla guards on that
             // too, so mirror it to avoid a spurious broadcast during teardown. Not from a level that is being left.
             if (LevelLoadQueue.Ready && LocalGamestate.Instance != null &&

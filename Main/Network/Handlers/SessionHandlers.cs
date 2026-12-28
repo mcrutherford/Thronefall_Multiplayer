@@ -65,7 +65,7 @@ internal static class SessionHandlers
 
             UIManager.LobbyListPanel.CloseConnectingDialog();
             UIManager.CloseAllPanels();
-            Plugin.Instance.Network.AwaitingApproval = false;
+            Plugin.Instance.Network.ApprovalAnswered();
         }
         else
         {
@@ -93,7 +93,7 @@ internal static class SessionHandlers
 
     public static void Disconnect(DisconnectPacket packet)
     {
-        Plugin.Instance.Network.AwaitingApproval = false;
+        Plugin.Instance.Network.ApprovalAnswered();
         Plugin.Log.LogInfoFiltered("PacketHandler", $"Disconnected with reason {packet.DisconnectReason}");
         var message = packet.DisconnectReason switch
         {

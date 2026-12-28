@@ -252,11 +252,16 @@ public partial class Network : MonoBehaviour
         _joining = CSteamID.Nil;
         _failedLobbyChecks = 0;
         SaveSync.ForgetHostSaves();
-        _lastOrdered.Clear();
     }
 
     // In the lobby, and waiting for the host to let us in.
-    public bool AwaitingApproval { get; set; }
+    public bool AwaitingApproval { get; private set; }
+
+    // The host has answered.
+    public void ApprovalAnswered()
+    {
+        AwaitingApproval = false;
+    }
 
     // Asked to join a lobby and not let in yet.
     public bool IsJoining => _joining != CSteamID.Nil || AwaitingApproval;

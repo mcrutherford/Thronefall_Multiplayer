@@ -7,7 +7,7 @@ namespace ThronefallMP.Patches;
 // (the Corrupt King) in a tight while(!HasFinished) loop within one frame. The wave is boss-registered, so on a
 // client SpawnPatch leaves its Spawn unfinished until the host's BossSpawnPacket arrives, and that loop would never
 // end. The host runs vanilla; clients do nothing here and enable the stage from the King's packet instead
-// (HandleBossSpawn), so the King never becomes active on a client before he has his network id.
+// (MatchHandlers.BossSpawn), so the King never becomes active on a client before he has his network id.
 [HarmonyPatch(typeof(FinalBossDragon), "SpawnSecondBossStage")]
 internal static class FinalBossDragonPatch
 {

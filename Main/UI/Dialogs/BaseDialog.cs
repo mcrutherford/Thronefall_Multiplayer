@@ -8,24 +8,17 @@ namespace ThronefallMP.UI.Dialogs;
 public abstract class BaseDialog : BaseUI
 {
     protected TextMeshProUGUI TitleText { get; private set; }
-    private GameObject _background;
-
-    // Darkens what is behind.
-    public bool FadeScreen
-    {
-        get => _background.activeSelf;
-        set => _background.SetActive(value);
-    }
 
     // The anchors are the corners of the box, as a part of the screen.
     protected GameObject CreateDialog(Vector2 anchorMin, Vector2 anchorMax, string title)
     {
-        _background = UIHelper.CreateUIObject("background", PanelRoot);
+        // Darkens what is behind.
+        var background = UIHelper.CreateUIObject("background", PanelRoot);
         {
-            var image = _background.AddComponent<Image>();
+            var image = background.AddComponent<Image>();
             image.type = Image.Type.Sliced;
             image.color = UIManager.TransparentBackgroundColor;
-            var rectTransform = _background.GetComponent<RectTransform>();
+            var rectTransform = background.GetComponent<RectTransform>();
             rectTransform.anchorMin = new Vector2(0, 0);
             rectTransform.anchorMax = new Vector2(1, 1);
         }

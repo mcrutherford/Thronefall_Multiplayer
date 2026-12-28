@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using Steamworks;
 using ThronefallMP.Network.Packets;
@@ -15,7 +14,6 @@ public partial class Network
     // Indexed by Channel.
     private readonly SteamChannel[] _channels = Enum.GetValues(typeof(Channel)).Cast<Channel>()
         .Select(channel => new SteamChannel((int)channel, "Network", 100)).ToArray();
-    private readonly Dictionary<(int player, Channel channel), int> _lastOrdered = new();
     private Action<CSteamID, byte[]> _onMessage;
     private float _lastPeerMessage;
 
@@ -115,30 +113,25 @@ public partial class Network
 
     private void Handle(CSteamID sender, BasePacket packet)
     {
-        if (packet is BaseOrderedPacket ordered)
+        try
         {
-            var (player, count) = ordered.GetOrder();
-            if (_lastOrdered.TryGetValue((player, packet.Channel), out var last) && last >= count)
+            if (packet.CanHandle(sender))
             {
-                // Overtaken by a newer one.
-                return;
+                PacketHandler.Handle(sender, packet);
             }
-
-            _lastOrdered[(player, packet.Channel)] = count;
+            else
+            {
+                Plugin.Log.LogInfoFiltered(
+                    "Network", $"Received unauthorized packet from '{sender.m_SteamID}' (type: '{packet.TypeID}')");
+            }
         }
-
-        if (packet.CanHandle(sender))
+        finally
         {
-            PacketHandler.Handle(sender, packet);
-        }
-        else
-        {
-            Plugin.Log.LogInfoFiltered("Network", $"Received unauthorized packet from '{sender.m_SteamID}' (type: '{packet.TypeID}')");
-        }
-
-        if (Server && packet.ShouldPropagate)
-        {
-            Send(packet, false, sender);
+            // Also when it went wrong here: the others still need it.
+            if (Server && packet.ShouldPropagate)
+            {
+                Send(packet, false, sender);
+            }
         }
     }
 }

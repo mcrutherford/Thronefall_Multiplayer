@@ -9,7 +9,7 @@ using UnityEngine;
 namespace ThronefallMP.Network.Sync;
 
 // Something every player, enemy, unit or building has. Sent for each of them whenever it has changed.
-public abstract class BaseTargetSync
+public abstract class BaseTargetSync : ISync
 {
     private class State
     {
@@ -25,7 +25,7 @@ public abstract class BaseTargetSync
 
     protected BaseTargetSync()
     {
-        SyncManager.RegisterSync(this);
+        SyncManager.Register(this);
     }
 
     protected virtual bool ShouldUpdate => Plugin.Instance.Network.Server;
@@ -121,7 +121,6 @@ public abstract class BaseTargetSync
         return current;
     }
 
-    // The next update sends all of them to everybody.
     public void Reset()
     {
         _states.Clear();

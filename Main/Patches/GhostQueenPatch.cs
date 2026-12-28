@@ -36,6 +36,7 @@ internal static class GhostQueenPatch
         }
 
         // For the next time. By then the count may have started already.
+        BossWaveCount.Forget(wave);
         wave.Reset();
     }
 }

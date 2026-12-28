@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace ThronefallMP.Network;
 
-// Shared state for the synced pre-level loadout popup. Written by the packet handlers and the LoadoutWatcher
-// component; read by the Start gate (LevelSelectManagerPatch) and the host's level-start pre-fill (LevelDataSync).
+// Shared state for the synced pre-level loadout popup. Written by LoadoutHandlers and the LoadoutWatcher
+// component; read by the Play button (LevelStartGatePatch) and the host's level-start pre-fill (LevelDataSync).
 public static class LoadoutState
 {
     // What a ready player chose on the frame that offers a saved run. Players who followed somebody else's popup were
@@ -61,15 +61,15 @@ public static class LoadoutState
         Ready.Remove(player);
     }
 
-    // Set by HandleLoadoutOpen before it force-opens the popup, so the watcher's open-edge knows the open was
+    // Set by LoadoutHandlers.Open before it force-opens the popup, so the watcher's open-edge knows the open was
     // remote-initiated and must not rebroadcast a LoadoutOpenPacket (or the opener's selection).
     public static bool RemoteOpenPending;
 
-    // Set by HandleLoadoutClose/HandleLoadoutOpen before closing the frame, so the watcher's close-edge knows
+    // Set by LoadoutHandlers before closing the frame, so the watcher's close-edge knows
     // not to rebroadcast a LoadoutClosePacket.
     public static bool RemoteClosePending;
 
-    // Set by HandleLoadoutSelection after mutating CurrentlyEquipped, so the watcher re-snapshots once without
+    // Set by LoadoutHandlers.Selection after mutating CurrentlyEquipped, so the watcher re-snapshots once without
     // treating the remote change as a local edit (echo-loop guard).
     public static bool SuppressNextDiff;
 

@@ -16,7 +16,7 @@ public class ProgressSync : MonoBehaviour
 {
     private const string Magic = "TFMPPROG2";
 
-    private static readonly SteamChannel Channel = new(94, "ProgressSync");
+    private static readonly SteamChannel Messages = new(RawChannel.Progress, "ProgressSync");
     private static (string group, string baseSave, string craaghelmSave, CSteamID from)? _pending;
 
     private static bool IsHost => Plugin.Instance.Network.Online && Plugin.Instance.Network.Server;
@@ -37,7 +37,7 @@ public class ProgressSync : MonoBehaviour
 
         foreach (var partner in Plugin.Instance.Network.Partners)
         {
-            Channel.Send(partner, data);
+            Messages.Send(partner, data);
         }
 
         Plugin.Log.LogInfo("ProgressSync> sent group progress");
@@ -52,7 +52,7 @@ public class ProgressSync : MonoBehaviour
             return;
         }
 
-        Channel.Receive(OnMessage);
+        Messages.Receive(OnMessage);
 
         // Until this machine has switched to the same group its progress must not mix with theirs.
         if (_pending.HasValue && SceneTransitionManagerPatch.InLevelSelect && PartnerProgress.ActiveKey != null &&
@@ -97,7 +97,7 @@ public class ProgressSync : MonoBehaviour
                 var data = Pack();
                 if (data != null)
                 {
-                    Channel.Send(from, data);
+                    Messages.Send(from, data);
                 }
             }
         }

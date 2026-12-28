@@ -33,7 +33,7 @@ public class RecentPartners : MonoBehaviour
     private readonly List<Partner> _partners = new();
     private readonly Dictionary<ulong, CSteamID> _hostedLobbies = new();
     private readonly HashSet<ulong> _announcedLobbies = new();
-    private readonly SteamChannel _channel = new(92, "Partners");
+    private readonly SteamChannel _channel = new(RawChannel.Partners, "Partners");
     private CSteamID _lastHostedLobby = CSteamID.Nil;
     private float _nextMemberScan;
     private float _nextAsk;

@@ -20,12 +20,6 @@ public class WeaponDialog : BaseDialog
     // It opens in the middle of a level, whenever the other player starts over.
     public override float InputDelay => 0.4f;
 
-    public string ButtonText
-    {
-        get => _button.Text.text;
-        set => _button.Text.text = value;
-    }
-
     private delegate void WeaponChanged();
 
     private event WeaponChanged OnWeaponChanged;

@@ -294,7 +294,7 @@ public class LoadoutWatcher : MonoBehaviour
         LoadoutState.WeaponPicks.Clear();
         LoadoutState.Ready.Clear();
         LoadoutState.GridShown = false;
-        // The close path never reaches the suppress block, so a flag set by HandleLoadoutClose would
+        // The close path never reaches the suppress block, so a flag set by LoadoutHandlers.Close would
         // otherwise leak into the next open.
         LoadoutState.SuppressNextDiff = false;
     }

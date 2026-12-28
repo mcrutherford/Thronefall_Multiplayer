@@ -3,11 +3,7 @@ using UnityEngine;
 
 namespace ThronefallMP.Network.Packets.Game;
 
-// Host-authoritative spawn of a boss minion (Ghostqueen ghosts, Eismoloch/KeyframedBoss waves).
-// These spawns come from private Spawn instances inside the boss components, so they are addressed
-// through BossSpawnRegistry indices instead of EnemySpawner wave/spawn indices. DifficultyMulti is
-// the value the boss passed to Spawn.Update (1 for Ghostqueen, the private wave's difficultyMulti
-// for KeyframedBoss); the receiver cannot reconstruct it from the Spawn alone.
+// An enemy of a boss's own wave, see SpawnPatch. BossSpawnRegistry knows which Spawn is meant.
 public class BossSpawnPacket : BasePacket
 {
     public const PacketId PacketID = PacketId.BossSpawn;

@@ -82,5 +82,5 @@ version check refuses anything else.
 1. Set `<Version>` in `Main/ThronefallMP.csproj` and describe it in the README under `## <version>:` (tested). A fourth
    number marks this fork's versions; the first three are those of the original it is based on.
 2. `./test.sh`, `./build.sh`, and play it on two machines.
-3. Create a GitHub release with the tag `v<version>` and the DLL. Installed copies offer it on the title screen and refuse
-   files over 500 KB.
+3. Create a GitHub release with the tag `v<version>` and the DLL. Installed copies offer it on the title screen. Keep the DLL
+   under 500 KB: a host cannot pass on a larger one, and versions up to 1.3.9.12 do not download it either.

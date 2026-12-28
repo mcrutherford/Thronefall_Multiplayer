@@ -39,8 +39,9 @@ public static class PacketHandler
         RegisterForSync<SyncEnemyPathfinderPacket>();
         RegisterForSync<SyncPositionPacket>();
         RegisterForSync<SyncHpPacket>();
-        // The network takes these apart and handles what is inside.
-        RegisterForSync<CombinedPacket>();
+
+        // Taken apart by the network, which handles what is inside.
+        Register<CombinedPacket>((_, _) => { });
 
         Register<DayNightPacket>(MatchHandlers.DayNight);
         Register<EnemySpawnPacket>(MatchHandlers.EnemySpawn);
@@ -105,7 +106,7 @@ public static class PacketHandler
 
     public static void Handle(CSteamID sender, BasePacket packet)
     {
-        if (SyncManager.HandlePacket(sender, packet))
+        if (SyncManager.Handle(sender, packet))
         {
             return;
         }

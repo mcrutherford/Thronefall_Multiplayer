@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using ThronefallMP.Utils;
 
@@ -412,8 +413,8 @@ public static class Equip
         return selection;
     }
 
-    // Replaces everything that is equipped, weapons included.
-    public static void WearShared(IEnumerable<Equipment> selection)
+    // Replaces everything that is equipped. The weapon comes off as well and has to be put on again.
+    public static void WearOnlyShared(IEnumerable<Equipment> selection)
     {
         ClearEquipments();
         foreach (var equipment in selection)
@@ -423,6 +424,16 @@ public static class Equip
                 EquipEquipment(equipment);
             }
         }
+    }
+
+    // Replaces the perks and mutators and keeps the weapon. Returns the new ones, without those this machine does not know.
+    public static List<Equipment> ReplaceShared(IEnumerable<Equipment> selection)
+    {
+        PerkManager.instance.CurrentlyEquipped.RemoveAll(item => !Weapons.Contains(Convert(item.name)));
+        var known = selection
+            .Where(item => item != Equipment.Invalid && !Weapons.Contains(item) && Convert(item) != null).ToList();
+        known.ForEach(EquipEquipment);
+        return known;
     }
 
     public static void ClearEquipments()

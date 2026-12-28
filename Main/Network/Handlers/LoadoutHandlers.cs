@@ -188,29 +188,7 @@ internal static class LoadoutHandlers
         }
 
         LoadoutState.GridShown = true;
-        // Replace the non-weapon portion of CurrentlyEquipped; keep the local player's weapon entries untouched.
-        var equipped = PerkManager.instance.CurrentlyEquipped;
-        for (var i = equipped.Count - 1; i >= 0; --i)
-        {
-            if (!Equip.Weapons.Contains(Equip.Convert(equipped[i].name)))
-            {
-                equipped.RemoveAt(i);
-            }
-        }
-
-        var requested = new List<Equipment>();
-        foreach (var item in packet.Selection)
-        {
-            if (item == Equipment.Invalid || Equip.Weapons.Contains(item) || Equip.Convert(item) == null)
-            {
-                // Convert == null: unknown value from the wire — equipping it would throw deeper in.
-                continue;
-            }
-
-            Equip.EquipEquipment(item);
-            requested.Add(item);
-        }
-
+        var requested = Equip.ReplaceShared(packet.Selection);
         LoadoutState.SuppressNextDiff = true;
 
         // The grid caches per-button state (TFUIEquippable.selectedForLoadout is only written on user

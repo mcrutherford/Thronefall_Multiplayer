@@ -15,8 +15,8 @@ namespace ThronefallMP.Network;
 // packet protocol (own channels, fixed byte layout) so that it keeps working between any two mod versions.
 public class ModUpdater : MonoBehaviour
 {
-    private readonly SteamChannel _requests = new(90, "Updater");
-    private readonly SteamChannel _responses = new(91, "Updater");
+    private readonly SteamChannel _requests = new(RawChannel.UpdateRequest, "Updater");
+    private readonly SteamChannel _responses = new(RawChannel.Update, "Updater");
     private const string Magic = "TFMPDLL1";
     public const int MaxDllSize = 500 * 1024;
     private const float TimeoutSeconds = 30f;
@@ -207,29 +207,26 @@ public class ModUpdater : MonoBehaviour
         }
     }
 
+    // The DLL that is running cannot be overwritten or deleted on Windows, only renamed. The next start removes it.
+    internal static void Replace(string path, byte[] dll, ref bool installed)
+    {
+        var temp = path + ".new";
+        File.WriteAllBytes(temp, dll);
+        if (!installed)
+        {
+            File.Delete(path + ".old");
+            File.Move(path, path + ".old");
+            installed = true;
+        }
+
+        // Replaces the one of an earlier update that has not been started yet.
+        File.Copy(temp, path, true);
+        File.Delete(temp);
+    }
+
     public static void InstallDll(byte[] dll, string version)
     {
-        // A loaded DLL cannot be overwritten or deleted on Windows but can be renamed; the .old copy is removed on next start.
-        var temp = DllPath + ".new";
-        File.WriteAllBytes(temp, dll);
-        if (RunningDll == DllPath)
-        {
-            if (File.Exists(DllPath + ".old"))
-            {
-                File.Delete(DllPath + ".old");
-            }
-
-            File.Move(DllPath, DllPath + ".old");
-            _installed = true;
-        }
-        else
-        {
-            // The second update since the game was started.
-            File.Delete(DllPath);
-        }
-
-        File.Move(temp, DllPath);
-
+        Replace(DllPath, dll, ref _installed);
         Plugin.Log.LogInfo($"Updater> installed {version}");
         var dialog = UIManager.CreateMessageDialog("Updated",
             $"Installed Multiplayer v{version}.\n" +

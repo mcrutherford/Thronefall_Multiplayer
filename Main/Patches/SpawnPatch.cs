@@ -8,20 +8,9 @@ using UnityEngine;
 
 namespace ThronefallMP.Patches;
 
-// The mod's EnemySpawner.Update replacement routes every regular wave spawn through
-// EnemySpawnPacket and never calls vanilla Spawn.Update, but the two bosses drive their minion
-// waves through vanilla code on every peer: Ghostqueen's SpawnGhosts coroutine calls
-// Spawn.Reset/Spawn.Update(1) on its private Spawn, and KeyframedBoss.Update (Eismoloch) calls
-// Wave.Reset(true)/Wave.Update -> Spawn.Update on its private Wave. Left alone, every peer rolls
-// its own Random spawn positions and Instantiates Identifier-less minions that are invisible to
-// PositionSync/HpSync/EnemyPathfinderSync and survive the dawn cleanup. This prefix therefore only
-// fires for boss-driven spawns: the host reimplements the vanilla timer flow and broadcasts a
-// BossSpawnPacket (handled locally too, like EnemySpawnPacket), while clients suppress the
-// original entirely and let HandleBossSpawn advance spawnedUnits/finished, so Ghostqueen's
-// !Finished loop and KeyframedBoss' HasFinished()/waveRunning logic terminate once the
-// authoritative spawns have arrived (termination lags by network latency, which is fine).
-// The MMHOOK shipped with the game profile has no On.Spawn type, so this is a Harmony prefix in
-// the same style as ManualAttackPatch.
+// The waves that bosses call run through the game's own Spawn.Update, unlike those of the level (EnemySpawnerPatch). Left
+// alone, every machine placed its own enemies at random, and nobody else knew about them. The host keeps the time and sends
+// a BossSpawnPacket for each one; clients wait for that.
 [HarmonyPatch(typeof(Spawn), nameof(Spawn.Update))]
 internal static class SpawnPatch
 {
@@ -35,9 +24,7 @@ internal static class SpawnPatch
             return true;
         }
 
-        // Vanilla's TaggedObject-less branch just does enemyPrefab.SetActive(true) and marks the
-        // spawn finished; it consumes no Random and Instantiates nothing, so it stays
-        // deterministic when every peer runs it locally.
+        // Something of the scene that is only switched on, without an enemy in it: the same everywhere.
         if (__instance.enemyPrefab == null
             || __instance.enemyPrefab.GetComponentInChildren<TaggedObject>() == null)
         {
@@ -47,9 +34,7 @@ internal static class SpawnPatch
         var spawnRef = BossSpawnRegistry.GetRef(__instance);
         if (spawnRef < 0)
         {
-            // Not reachable from any boss; fall back to the vanilla local (unsynced) spawn
-            // rather than stalling the wave forever. Only Ghostqueen and KeyframedBoss call
-            // Spawn.Update in the current game version, so this should not happen.
+            // Of a boss that BossSpawnRegistry does not know. Better an enemy of our own than a wave that never ends.
             if (WarnedUnknownSpawns.Add(__instance))
             {
                 Plugin.Log.LogWarningFiltered(
@@ -68,16 +53,9 @@ internal static class SpawnPatch
         return false;
     }
 
-    // Vanilla Spawn.Update's timer flow, with the Random roll and Instantiate routed through
-    // BossSpawnPacket. handleLocal makes the host spawn through the same HandleBossSpawn path as
-    // the clients, which also advances this Spawn's spawnedUnits/finished bookkeeping.
+    // The game's Spawn.Update up to the point where the enemy appears.
     private static void UpdateOnHost(Spawn self, ushort spawnRef, float difficultyMulti)
     {
-        if (Traverse.Create(self).Field<bool>("finished").Value)
-        {
-            return;
-        }
-
         if (SceneTransitionManagerPatch.LeavingLevel)
         {
             // Nothing appears any more, but the wave has to end: Totend's dragon waits for its last one within a frame.
@@ -85,26 +63,15 @@ internal static class SpawnPatch
             return;
         }
 
-        var waitBeforeNextSpawn = Traverse.Create(self).Field<float>("waitBeforeNextSpawn");
-        waitBeforeNextSpawn.Value -= Time.deltaTime;
-        if (waitBeforeNextSpawn.Value > 0f)
+        if (!EnemySpawnerPatch.NextIsDue(self, out var coins))
         {
             return;
         }
 
-        waitBeforeNextSpawn.Value = self.interval;
         // The dragon's on-death King is a scene object, so the position is free to carry where the host placed the
         // stage 2 spawner: clients would otherwise sample it from their own, differently animated, dragon.
         var stage2 = BossSpawnRegistry.DeathStage(self);
         var position = stage2 != null ? stage2.transform.position : EnemySpawnerPatch.RollSpawnPosition(self);
-
-        var coins = 0;
-        var spawnedUnits = Traverse.Create(self).Field<int>("spawnedUnits");
-        var goldCoinsPerEnemy = Traverse.Create(self).Field<int[]>("goldCoinsPerEnemy");
-        if (goldCoinsPerEnemy.Value.Length > spawnedUnits.Value)
-        {
-            coins = goldCoinsPerEnemy.Value[spawnedUnits.Value];
-        }
 
         var packet = new BossSpawnPacket
         {
@@ -114,7 +81,7 @@ internal static class SpawnPatch
             Coins = coins,
             Elite = self.eliteEnemies,
             DifficultyMulti = difficultyMulti,
-            Number = (byte)spawnedUnits.Value
+            Number = (byte)self.SpawnedUnits
         };
 
         Plugin.Instance.Network.Send(packet, true);
@@ -127,22 +94,34 @@ internal static class SpawnPatch
 [HarmonyPatch(typeof(Spawn), nameof(Spawn.Reset))]
 internal static class BossWaveCount
 {
+    // Between the first enemy and our boss's own start of the wave.
     private const float SameWave = 1f;
 
-    private static readonly ConditionalWeakTable<Spawn, Last> Counted = new();
+    private static readonly ConditionalWeakTable<Spawn, Wave> Waves = new();
 
-    private class Last
+    private class Wave
     {
         public int Count;
-        public float At;
+        public float StartedAt;
     }
 
+    // An enemy has appeared, the count-th of its wave.
     public static void Set(Spawn spawn, int count)
     {
-        var last = Counted.GetOrCreateValue(spawn);
-        last.Count = count;
-        last.At = Time.time;
+        var wave = Waves.GetOrCreateValue(spawn);
+        wave.Count = count;
+        if (count == 1)
+        {
+            wave.StartedAt = Time.time;
+        }
+
         Apply(spawn, count);
+    }
+
+    // The wave is over, the next one counts from zero.
+    public static void Forget(Spawn spawn)
+    {
+        Waves.Remove(spawn);
     }
 
     private static void Apply(Spawn spawn, int count)
@@ -155,9 +134,9 @@ internal static class BossWaveCount
     private static void Postfix(Spawn __instance)
     {
         if (Plugin.Instance.Network.Online && !Plugin.Instance.Network.Server &&
-            Counted.TryGetValue(__instance, out var last) && Time.time - last.At < SameWave)
+            Waves.TryGetValue(__instance, out var wave) && Time.time - wave.StartedAt < SameWave)
         {
-            Apply(__instance, last.Count);
+            Apply(__instance, wave.Count);
         }
     }
 }

@@ -41,92 +41,97 @@ public static class UIFrameManagerPatch
             return;
         }
 
-        if (self.ActiveFrame == null && SceneTransitionManagerPatch.InLevelSelect)
+        if (self.ActiveFrame == null)
         {
-            if (_copyInviteButton == null)
+            if (SceneTransitionManagerPatch.InLevelSelect)
             {
-                _copyInviteButton = CreateCopyInviteButton(self);
-            }
-
-            if (_copyInviteButton != null)
-            {
-                _copyInviteButton.gameObject.SetActive(Plugin.Instance.Network.Online);
-                var text = _copyInviteButton.GetComponentInChildren<TextMeshProUGUI>(true);
-                if (text != null)
-                {
-                    text.text = "Copy Invite";
-                }
-            }
-        }
-
-        if (self.ActiveFrame == null && !SceneTransitionManagerPatch.InLevelSelect)
-        {
-            if (_disconnectButton == null)
-            {
-                _pauseUI = GameObject.Find("UI Canvas").transform.Find("InMatch Pause Frame").GetComponent<PauseUILoadoutHelper>();
-                var menu = _pauseUI.transform.Find("Title /Menu Items");
-                _menuItems = menu.GetComponent<VerticalLayoutGroup>();
-
-                _resignButton = menu.Find("Back To Menu").GetComponent<TFUITextButton>();
-
-                var disconnect = Helpers.InstantiateDisabled(_resignButton.gameObject, _resignButton.gameObject.transform.parent);
-                disconnect.name = "Disconnect";
-                _disconnectButton = disconnect.GetComponent<TFUITextButton>();
-                var textMesh = disconnect.GetComponent<TextMeshProUGUI>();
-                Object.DestroyImmediate(disconnect.GetComponent<Localize>());
-
-                Traverse.Create(_disconnectButton).Field<string>("originalString").Value = "Disconnect";
-                textMesh.text = "Disconnect";
-                textMesh.SetAllDirty();
-                Traverse.Create(_disconnectButton.onApply).Field("m_PersistentCalls").Method("Clear").GetValue();
-                _disconnectButton.onApply.AddListener(() =>
-                {
-                    Plugin.Instance.Network.Local();
-                    SceneTransitionManagerPatch.Transition("_StartMenu", SceneTransitionManagerPatch.CurrentScene);
-                });
-
-                _disconnectButton.topNav = _resignButton;
-                _disconnectButton.botNav = _resignButton.botNav;
-
-                var transform = _disconnectButton.GetComponent<RectTransform>();
-                transform.sizeDelta = transform.sizeDelta with { y = 80 };
-                _buttonTransforms = new[]
-                {
-                    menu.Find("Continue").GetComponent<RectTransform>(),
-                    menu.Find("Settings").GetComponent<RectTransform>(),
-                    _resignButton.GetComponent<RectTransform>()
-                };
-            }
-
-            if (Plugin.Instance.Network.Online)
-            {
-                foreach (var transform in _buttonTransforms)
-                {
-                    transform.sizeDelta = transform.sizeDelta with { y = 80 };
-                }
-
-                _disconnectButton.gameObject.SetActive(true);
-                _resignButton.botNav = _disconnectButton;
-                _pauseUI.botmostButton = _disconnectButton;
-                _menuItems.spacing = 5;
-                _pauseUI.Refresh();
+                ShowCopyInvite(self);
             }
             else
             {
-                foreach (var transform in _buttonTransforms)
-                {
-                    transform.sizeDelta = transform.sizeDelta with { y = 100 };
-                }
-
-                _disconnectButton.gameObject.SetActive(false);
-                _resignButton.botNav = _disconnectButton.botNav;
-                _pauseUI.botmostButton = _resignButton;
-                _menuItems.spacing = 10;
-                _pauseUI.Refresh();
+                ShowDisconnect(Plugin.Instance.Network.Online);
             }
         }
 
         original(self);
+    }
+
+    private static void ShowCopyInvite(UIFrameManager self)
+    {
+        if (_copyInviteButton == null)
+        {
+            _copyInviteButton = CreateCopyInviteButton(self);
+        }
+
+        if (_copyInviteButton == null)
+        {
+            return;
+        }
+
+        _copyInviteButton.gameObject.SetActive(Plugin.Instance.Network.Online);
+        var text = _copyInviteButton.GetComponentInChildren<TextMeshProUGUI>(true);
+        if (text != null)
+        {
+            // It says "Copied!" after a click.
+            text.text = "Copy Invite";
+        }
+    }
+
+    // One button more than the game's menu has room for, so the others move closer together.
+    private static void ShowDisconnect(bool online)
+    {
+        if (_disconnectButton == null)
+        {
+            CreateDisconnectButton();
+        }
+
+        foreach (var transform in _buttonTransforms)
+        {
+            transform.sizeDelta = transform.sizeDelta with { y = online ? 80 : 100 };
+        }
+
+        _disconnectButton.gameObject.SetActive(online);
+        _resignButton.botNav = online ? _disconnectButton : _disconnectButton.botNav;
+        _pauseUI.botmostButton = online ? _disconnectButton : _resignButton;
+        _menuItems.spacing = online ? 5 : 10;
+        _pauseUI.Refresh();
+    }
+
+    private static void CreateDisconnectButton()
+    {
+        _pauseUI = GameObject.Find("UI Canvas").transform.Find("InMatch Pause Frame").GetComponent<PauseUILoadoutHelper>();
+        var menu = _pauseUI.transform.Find("Title /Menu Items");
+        _menuItems = menu.GetComponent<VerticalLayoutGroup>();
+
+        _resignButton = menu.Find("Back To Menu").GetComponent<TFUITextButton>();
+
+        var disconnect = Helpers.InstantiateDisabled(_resignButton.gameObject, _resignButton.gameObject.transform.parent);
+        disconnect.name = "Disconnect";
+        _disconnectButton = disconnect.GetComponent<TFUITextButton>();
+        var textMesh = disconnect.GetComponent<TextMeshProUGUI>();
+        Object.DestroyImmediate(disconnect.GetComponent<Localize>());
+
+        Traverse.Create(_disconnectButton).Field<string>("originalString").Value = "Disconnect";
+        textMesh.text = "Disconnect";
+        textMesh.SetAllDirty();
+        Traverse.Create(_disconnectButton.onApply).Field("m_PersistentCalls").Method("Clear").GetValue();
+        _disconnectButton.onApply.AddListener(() =>
+        {
+            Plugin.Instance.Network.Local();
+            SceneTransitionManagerPatch.Transition("_StartMenu", SceneTransitionManagerPatch.CurrentScene);
+        });
+
+        _disconnectButton.topNav = _resignButton;
+        _disconnectButton.botNav = _resignButton.botNav;
+
+        var transform = _disconnectButton.GetComponent<RectTransform>();
+        transform.sizeDelta = transform.sizeDelta with { y = 80 };
+        _buttonTransforms = new[]
+        {
+            menu.Find("Continue").GetComponent<RectTransform>(),
+            menu.Find("Settings").GetComponent<RectTransform>(),
+            _resignButton.GetComponent<RectTransform>()
+        };
     }
 
     private static ThronefallUIElement CreateCopyInviteButton(UIFrameManager self)

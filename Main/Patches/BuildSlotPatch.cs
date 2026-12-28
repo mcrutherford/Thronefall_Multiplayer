@@ -52,53 +52,34 @@ public static class BuildSlotPatch
             return;
         }
 
-        if (!_disableNetworkHook && choice != null && !Plugin.Instance.Network.Server &&
-            Traverse.Create(self).Field<PlayerInteraction>("playerInteractionSelected").Value == null)
-        {
-            // A free build scripted by a perk (Outpost towers, Builders' Guild houses) with no player behind it. The
-            // host runs the same script and confirms the build; a request from here would be charged as a purchase.
-            return;
-        }
-
-        if (!_disableNetworkHook && choice != null && self.ActivatorUpgradesThis && !Plugin.Instance.Network.Server)
-        {
-            // Part of a group (wall pieces) that vanilla builds together with its activator. Only the activator is
-            // requested and paid for; the host builds the whole group like its own build (UpgradeDependents).
-            return;
-        }
-
-        if (!_disableNetworkHook && choice != null)
-        {
-            var buildingId = self.GetComponent<Identifier>().Id;
-            var upgradeIndex = self.upgrades.IndexOf(upgradeSelected);
-            var choiceIndex = upgradeSelected.upgradeBranches.FindIndex(b => b.choiceDetails == choice);
-            if (Plugin.Instance.Network.Server)
-            {
-                var packet = new ConfirmBuildPacket()
-                {
-                    BuildingId = buildingId,
-                    Level = (byte)upgradeIndex,
-                    Choice = (byte)choiceIndex,
-                    PlayerID = Plugin.Instance.PlayerManager.LocalId
-                };
-
-                Plugin.Instance.Network.Send(packet, true);
-            }
-            else
-            {
-                var packet = new BuildOrUpgradePacket
-                {
-                    BuildingId = buildingId,
-                    Level = (byte)upgradeIndex,
-                    Choice = (byte)choiceIndex
-                };
-
-                Plugin.Instance.Network.Send(packet);
-            }
-        }
-        else
+        if (_disableNetworkHook || choice == null)
         {
             original(self, choice);
+            return;
+        }
+
+        var buildingId = self.GetComponent<Identifier>().Id;
+        var level = (byte)self.upgrades.IndexOf(upgradeSelected);
+        var branch = (byte)upgradeSelected.upgradeBranches.FindIndex(b => b.choiceDetails == choice);
+        if (Plugin.Instance.Network.Server)
+        {
+            Plugin.Instance.Network.Send(new ConfirmBuildPacket
+            {
+                BuildingId = buildingId,
+                Level = level,
+                Choice = branch,
+                PlayerID = Plugin.Instance.PlayerManager.LocalId
+            }, true);
+            return;
+        }
+
+        // Nothing to ask for when nobody is behind it: a perk builds for free (Outpost towers, Builders' Guild houses), and
+        // the host runs the same script. And when it belongs to a group, like the pieces of a wall: that is asked and paid
+        // for once, and the host builds all of it (UpgradeDependents).
+        if (Traverse.Create(self).Field<PlayerInteraction>("playerInteractionSelected").Value != null &&
+            !self.ActivatorUpgradesThis)
+        {
+            Plugin.Instance.Network.Send(new BuildOrUpgradePacket { BuildingId = buildingId, Level = level, Choice = branch });
         }
     }
 

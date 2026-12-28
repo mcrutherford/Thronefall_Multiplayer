@@ -121,16 +121,16 @@ public class LevelDataSync : BaseSync
 
         if (packet.To == packet.From)
         {
-            RequestRestart(peer, packet);
+            HandleRestartRequest(peer, packet);
         }
         else
         {
-            RequestStart(peer, packet);
+            HandleStartRequest(peer, packet);
         }
     }
 
     // Retry or Start Over. The perks are those of the one who asked: the choice changed them on that machine only.
-    private void RequestRestart(CSteamID peer, RequestLevelPacket packet)
+    private void HandleRestartRequest(CSteamID peer, RequestLevelPacket packet)
     {
         var restart = new LevelRequest
         {
@@ -154,7 +154,7 @@ public class LevelDataSync : BaseSync
         AskForMissingWeapons();
     }
 
-    private void RequestStart(CSteamID peer, RequestLevelPacket packet)
+    private void HandleStartRequest(CSteamID peer, RequestLevelPacket packet)
     {
         _activeRequest = new LevelRequest
         {
@@ -170,7 +170,7 @@ public class LevelDataSync : BaseSync
         _freshLevel = packet.OverwriteSave ? packet.To : null;
         SaveSync.SendSave(packet.To, packet.OverwriteSave);
         // The game reads the difficulty and the bonus for a win from what the host has equipped.
-        Equip.WearShared(packet.Perks);
+        Equip.WearOnlyShared(packet.Perks);
         SelectWeaponFrom(packet, peer);
         // Chosen in the window before the level. Starts that go around it (Continue) still ask by dialog.
         foreach (var pick in LoadoutState.WeaponPicks)
@@ -279,7 +279,7 @@ public class LevelDataSync : BaseSync
             }
         }
 
-        Equip.WearShared(request.Perks);
+        Equip.WearOnlyShared(request.Perks);
         Equip.EquipEquipment(Plugin.Instance.PlayerManager.LocalPlayer.Weapon);
         EndlessWavesPatch.PickSeed();
         // The new weapons have to be there before the pawns of the restarted level arm themselves.
@@ -369,7 +369,7 @@ public class LevelDataSync : BaseSync
             // While this waited, somebody may have opened a level again, which loads that level's save and its loadout.
             MatchSaveLoadHandler.TryLoadRun(_activeRequest.To);
             MatchSaveLoadHandler.OverwriteCurrentSave = _activeRequest.OverwriteSave;
-            Equip.WearShared(_activeRequest.Perks);
+            Equip.WearOnlyShared(_activeRequest.Perks);
         }
 
         foreach (var weapon in _activeRequest.SelectedWeapons)
@@ -442,7 +442,7 @@ public class LevelDataSync : BaseSync
         var applyLoadout = !choosing || !LoadoutFrames.PopupOpen;
         if (applyLoadout)
         {
-            Equip.WearShared(packet.Perks);
+            Equip.WearOnlyShared(packet.Perks);
         }
 
         foreach (var data in packet.PlayerData)

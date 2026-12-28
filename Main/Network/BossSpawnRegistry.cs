@@ -10,6 +10,11 @@ namespace ThronefallMP.Network;
 // makes the same list when it first needs it: sorted by where the boss is in the level, and by the place in its wave.
 public static class BossSpawnRegistry
 {
+    // Keep the numbers of one boss's different waves apart.
+    private const int SpawnsPerWave = 1000;
+    private const int DeathWave = 1000 * SpawnsPerWave;
+    private const int TriggeredWaves = 2 * DeathWave;
+
     private static List<Spawn> _spawns;
     private static readonly Dictionary<Spawn, GameObject> DragonDeathSpawns = new();
 
@@ -79,7 +84,7 @@ public static class BossSpawnRegistry
         // Craaghelm's Scrapper and Construct Colossus do the same.
         foreach (var spawner in All<SpawnerWithTrigger>())
         {
-            AddAll(spawner, 2000000, Traverse.Create(spawner).Field<List<Wave>>("waves").Value);
+            AddAll(spawner, TriggeredWaves, Traverse.Create(spawner).Field<List<Wave>>("waves").Value);
         }
 
         // Totend's dragon calls a wave with each health segment it loses, and the Corrupt King when it dies.
@@ -87,7 +92,7 @@ public static class BossSpawnRegistry
         {
             AddAll(dragon, 0, Traverse.Create(dragon).Field<List<Wave>>("waves").Value);
             var onDeath = Traverse.Create(dragon).Field<Wave>("immediateWaveOnDeath").Value;
-            Add(dragon, 1000000, onDeath);
+            Add(dragon, DeathWave, onDeath);
             foreach (var spawn in onDeath?.spawns ?? new List<Spawn>())
             {
                 DragonDeathSpawns[spawn] = Traverse.Create(dragon).Field<GameObject>("stage2SpawnerObj").Value;
@@ -109,7 +114,7 @@ public static class BossSpawnRegistry
         {
             for (var i = 0; i < (waves?.Count ?? 0); ++i)
             {
-                Add(owner, first + i * 1000, waves[i]);
+                Add(owner, first + i * SpawnsPerWave, waves[i]);
             }
         }
 

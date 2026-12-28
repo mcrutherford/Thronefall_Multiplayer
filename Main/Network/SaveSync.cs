@@ -14,7 +14,7 @@ namespace ThronefallMP.Network;
 // and never write match saves themselves.
 public class SaveSync : MonoBehaviour
 {
-    private static readonly SteamChannel Channel = new(93, "SaveSync");
+    private static readonly SteamChannel Messages = new(RawChannel.Saves, "SaveSync");
     private const string Magic = "TFMPSAVE2";
     private const int MaxSize = 500 * 1024;
 
@@ -64,7 +64,7 @@ public class SaveSync : MonoBehaviour
 
         foreach (var partner in Plugin.Instance.Network.Partners)
         {
-            Channel.Send(partner, data);
+            Messages.Send(partner, data);
         }
 
         Plugin.Log.LogInfo($"SaveSync> sent {map} ({(json == null ? "no save" : $"{json.Length} chars")})");
@@ -169,7 +169,7 @@ public class SaveSync : MonoBehaviour
             return;
         }
 
-        Channel.Receive(OnMessage);
+        Messages.Receive(OnMessage);
     }
 
     private static void OnMessage(CSteamID sender, byte[] data)

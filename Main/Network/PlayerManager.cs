@@ -16,7 +16,6 @@ public class PlayerManager
     public delegate void PlayerDelegate(Player player);
 
     public event PlayerDelegate OnPlayerAdded;
-    public event PlayerDelegate OnPlayerInstantiated;
     public event PlayerDelegate OnPlayerRemoved;
     public event PlayerDelegate OnPlayerPingUpdated;
 
@@ -279,7 +278,6 @@ public class PlayerManager
         var follower = label.AddComponent<PlayerLabelFollower>();
         follower.TargetPlayer = player.Id;
         label.SetActive(true);
-        OnPlayerInstantiated?.Invoke(player);
         return true;
     }
 

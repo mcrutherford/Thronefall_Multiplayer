@@ -84,7 +84,7 @@ public static class AfterMatchSave
             {
                 // The screen between two Eternal Trials stages saves nothing.
                 _saved = __instance.CurrentState == LocalGamestate.State.AfterMatchVictory &&
-                                   LocalGamestate.SelectedGameMode == LocalGamestate.GameMode.EternalTrial;
+                         LocalGamestate.SelectedGameMode == LocalGamestate.GameMode.EternalTrial;
             }
         }
     }

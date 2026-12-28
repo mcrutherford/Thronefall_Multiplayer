@@ -165,9 +165,7 @@ public static class EnemySpawnerPatch
         treasureHunterActive.Value = false;
         original(self);
         treasureHunterActive.Value = old;
-        // game 2024+ replaced the single PerkManager.treasureHunterGoldAmount with per-wave amounts surfaced
-        // through EnemySpawner.GetTreasureHunterBonus(wave, out amount) (covers the two-before/one-before/final
-        // waves). Route the bonus through the synced GlobalData.Balance on the server, as before.
+        // Once, for the gold all players share.
         if (Plugin.Instance.Network.Server)
         {
             var bonus = TreasureHunterBonus(self);
@@ -228,9 +226,7 @@ public static class EnemySpawnerPatch
         }
     }
 
-    // Shared by the regular pipeline (UpdateSpawn) and the boss minion pipeline (SpawnPatch).
-    // game 2024+ added a required NNConstraint param to GetRandomPointOnSpawnLine; pick the constraint with
-    // the same 3-way priority as vanilla Spawn.Update (LargeUnit > Flying > ground).
+    // As in the game's Spawn.Update, also for the waves of bosses (SpawnPatch).
     internal static Vector3 RollSpawnPosition(Spawn self)
     {
         var tags = self.enemyPrefab.GetComponentInChildren<TaggedObject>().Tags;
@@ -276,44 +272,52 @@ public static class EnemySpawnerPatch
         }
     }
 
+    // Counts down to the next enemy, as the game does, and says how many coins that one carries.
+    internal static bool NextIsDue(Spawn self, out int coins)
+    {
+        coins = 0;
+        if (self.Finished)
+        {
+            return false;
+        }
+
+        self.waitBeforeNextSpawn -= Time.deltaTime;
+        if (self.waitBeforeNextSpawn > 0f)
+        {
+            return false;
+        }
+
+        self.waitBeforeNextSpawn = self.interval;
+        var coinsPerEnemy = Traverse.Create(self).Field<int[]>("goldCoinsPerEnemy").Value;
+        if (coinsPerEnemy == null)
+        {
+            // Bought after nightfall: Moorweg's summoning circles add to the wave that is already running. Without its gold
+            // the wave never ended.
+            self.Reset();
+            return false;
+        }
+
+        if (self.SpawnedUnits < coinsPerEnemy.Length)
+        {
+            coins = coinsPerEnemy[self.SpawnedUnits];
+        }
+
+        return true;
+    }
+
     private static void UpdateSpawn(Spawn self, int waveNumber, int spawnIndex)
     {
-        var finished = Traverse.Create(self).Field<bool>("finished");
-        if (finished.Value)
+        if (!NextIsDue(self, out var coins))
         {
             return;
         }
 
-        var waitBeforeNextSpawn = Traverse.Create(self).Field<float>("waitBeforeNextSpawn");
-        waitBeforeNextSpawn.Value -= Time.deltaTime;
-        if (waitBeforeNextSpawn.Value > 0f)
-        {
-            return;
-        }
-
-        waitBeforeNextSpawn.Value = self.interval;
         // Boss waves also "spawn" plain scene objects with no TaggedObject (Moorweg's final wave: the intro camera
         // animation, a screen shake and an empty delay before Elara herself). Rolling a position for them threw,
         // they never finished, so the wave never ended and killing the boss did not bring dawn or victory.
         var randomPointOnSpawnLine = IsSceneActivation(self)
             ? self.enemyPrefab.transform.position
             : RollSpawnPosition(self);
-
-        var coins = 0;
-        var spawnedUnits = Traverse.Create(self).Field<int>("spawnedUnits");
-        var goldCoinsPerEnemy = Traverse.Create(self).Field<int[]>("goldCoinsPerEnemy");
-        if (goldCoinsPerEnemy.Value == null)
-        {
-            // Bought after nightfall: Moorweg's summoning circles add to the wave that is already running. Without its gold
-            // the wave never ended.
-            self.Reset();
-            return;
-        }
-
-        if (goldCoinsPerEnemy.Value.Length > spawnedUnits.Value)
-        {
-            coins = goldCoinsPerEnemy.Value[spawnedUnits.Value];
-        }
 
         var packet = new EnemySpawnPacket
         {
