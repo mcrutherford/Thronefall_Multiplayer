@@ -13,6 +13,27 @@ ThronefallMultiplayerContinued 1.2.2), stopped working with Thronefall v2.13. It
 Bemno's fork (1.2.6 to 1.3.9) was developed with the help of Claude (Anthropic), an AI assistant, which wrote much of
 the code and documentation under human direction and in-game testing.
 
+## 1.3.9.9: the rest of the known bugs
+
+All players need this version.
+
+- Saved runs: Start Over followed by another player's Retry no longer brings the old run back. Leaving the session inside
+  a level goes to the title screen and saves nothing to your singleplayer files. A host who leaves the end screen open
+  still gets the win.
+- Groups of three or more: everyone switches to the same progress when somebody joins, and the rest goes on with it when
+  somebody leaves or the host changes. Runs and progress of different groups no longer mix.
+- Enemies that appear while your machine is still loading are there when it is ready.
+- Moorweg: the Ghost Queen's fire storms are visible for all players, and her bolts fall around each of them in turn.
+- The Ice and Fire temple's bolts fall near each living player in turn and look the same for everyone.
+- Risk Taker uses the health of the player whose trap, mine, lightning strike or horse it is.
+- A lost message no longer keeps another player running.
+- The Long Bow's stab and hits on shields sound right for all players.
+- A failed join says why.
+- Craaghelm: hosting works when its map was open last, the Ancient Cannon is shared, armoured units and players die in
+  time, Absolute Order and Tower Order follow every player's target, Lead by Example and the Moth God count every player,
+  platforms and drawbridges move everyone to safety, tunnels always get both entrances, and the Arc Pylon slows only the
+  player it hits.
+
 ## 1.3.9.8: connection, saved runs, victory
 
 All players need this version.
