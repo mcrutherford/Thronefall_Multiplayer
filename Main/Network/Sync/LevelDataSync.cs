@@ -28,6 +28,8 @@ public class LevelDataSync : BaseSync
     private const float ResendWeaponRequestTime = 4f;
     // Nobody can leave the level while a restart waits, so a player who is away keeps their weapon.
     private const float RestartWeaponTimeout = 30f;
+    // Normally everyone has a weapon when a level starts. Somebody whose machine stopped answering keeps the last one.
+    private const float StartWeaponTimeout = 60f;
     // A repeated request can cross the answer to the first one; asking again would leave a dialog open in the level.
     private const float RepeatAnswerTime = 10f;
     
@@ -332,7 +334,7 @@ public class LevelDataSync : BaseSync
         var waited = 0f;
         while (
             _activeRequest != null &&
-            (!_activeRequest.Restart || waited < RestartWeaponTimeout) &&
+            waited < (_activeRequest.Restart ? RestartWeaponTimeout : StartWeaponTimeout) &&
             !Plugin.Instance.PlayerManager.GetAllPlayers().All(
                 p => _activeRequest.SelectedWeapons.ContainsKey(p.Id)
             ))

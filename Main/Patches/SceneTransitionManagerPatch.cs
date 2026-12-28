@@ -34,7 +34,7 @@ public static class SceneTransitionManagerPatch
     private static (string to, string from)? _deferredUntilSaved;
     private const float AfterMatchSaveTimeout = 30f;
 
-    private static bool WaitingForAfterMatchSave =>
+    public static bool WaitingForAfterMatchSave =>
         !_afterMatchSaved && LocalGamestate.Instance != null &&
         LocalGamestate.Instance.CurrentState is LocalGamestate.State.AfterMatchVictory or LocalGamestate.State.AfterMatchDefeat;
 

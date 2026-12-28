@@ -193,7 +193,9 @@ namespace ThronefallMP
             SetSteamNetworkValue(
                 ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_TimeoutConnected,
                 ESteamNetworkingConfigDataType.k_ESteamNetworkingConfig_Int32,
-                3200
+                // A connection that timed out starts over, and builds or a nightfall sent in between are lost. Players
+                // who really left are reported by the lobby.
+                15000
             );
             
             // This is in bytes.

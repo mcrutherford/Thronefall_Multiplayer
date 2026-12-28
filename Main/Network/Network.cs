@@ -285,10 +285,18 @@ public class Network : MonoBehaviour
         }
 
         _peers.Remove(id);
+        if (!Server && Online && id != Owner)
+        {
+            // Not our host: another player, or a remembered partner who is offline and was asked for a lobby before we
+            // joined this one. That must not make us a second host.
+            return;
+        }
+
         if (!Server && Online && id == Owner && Lobby.IsValid())
         {
             // The host dropped. Stay online so the lobby's owner change can hand hosting to someone who is left.
-            if (SteamMatchmaking.GetLobbyOwner(Lobby) != Owner)
+            var owner = SteamMatchmaking.GetLobbyOwner(Lobby);
+            if (owner.IsValid() && owner != Owner)
             {
                 MigrateServer();
             }
@@ -322,6 +330,7 @@ public class Network : MonoBehaviour
                 var message = Marshal.PtrToStructure<SteamNetworkingMessage_t>(_messages[i]);
                 if (_peers.Contains(message.m_identityPeer.GetSteamID()))
                 {
+                    _lastPeerMessage = Time.realtimeSinceStartup;
                     var buffer = new Buffer(message.m_cbSize);
                     Marshal.Copy(message.m_pData, buffer.Data, 0, buffer.Data.Length);
                     HandlePacket(ref message.m_identityPeer, buffer, PacketTypes);
@@ -349,8 +358,53 @@ public class Network : MonoBehaviour
         return received != 0;
     }
     
+    private const float LobbyCheckInterval = 1f;
+    private const int LobbyChecksUntilLost = 10;
+    private float _nextLobbyCheck;
+    private float _lastPeerMessage;
+    private int _failedLobbyChecks;
+
+    // Steam drops a machine from the lobby when it loses its connection, for example a Steam Deck that was asleep. The
+    // others are told that it left; nobody tells the machine itself.
+    private void CheckOwnMembership()
+    {
+        if (!Online || !Lobby.IsValid() || Time.realtimeSinceStartup < _nextLobbyCheck)
+        {
+            return;
+        }
+
+        _nextLobbyCheck = Time.realtimeSinceStartup + LobbyCheckInterval;
+        if (SceneTransitionManagerPatch.WaitingForAfterMatchSave || (Server && !SceneTransitionManagerPatch.InLevelSelect))
+        {
+            // The end screen still saves the group's progress. And a host's level needs nobody else; without a lobby it
+            // ends on the way back to the level select.
+            _failedLobbyChecks = 0;
+            return;
+        }
+
+        // As long as the others still talk to us the game goes on, whatever Steam says about the lobby.
+        if (IsLobbyMember(SteamUser.GetSteamID()) || Time.realtimeSinceStartup - _lastPeerMessage < LobbyChecksUntilLost)
+        {
+            _failedLobbyChecks = 0;
+            return;
+        }
+
+        if (++_failedLobbyChecks < LobbyChecksUntilLost)
+        {
+            return;
+        }
+
+        _failedLobbyChecks = 0;
+        Plugin.Log.LogWarning($"Network> no longer in lobby {Lobby.m_SteamID}, leaving the game");
+        Local();
+        SceneTransitionManagerPatch.Transition("_StartMenu", SceneTransitionManagerPatch.CurrentScene);
+        UIManager.CreateMessageDialog("Connection lost",
+            "Steam lost the connection to the lobby.\nOpen Multiplayer to join or host again.");
+    }
+
     private void Update()
     {
+        CheckOwnMembership();
         if (_peers.Count > 0 || _pendingPeers.Count > 0 || (Online && Server))
         {
             foreach (var channel in Enum.GetValues(typeof(Channel)))
@@ -401,6 +455,8 @@ public class Network : MonoBehaviour
 
         _password = null;
         _joining = CSteamID.Nil;
+        _failedLobbyChecks = 0;
+        SaveSync.ForgetHostSaves();
         _lastOrderedPackages.Clear();
     }
     
@@ -480,7 +536,8 @@ public class Network : MonoBehaviour
         while (PacketHandler.AwaitingConnectionApproval)
         {
             SendSingle(approvalPacket, id);
-            yield return new WaitForSeconds(2f);
+            // Realtime: an invite can be accepted from a paused singleplayer game.
+            yield return new WaitForSecondsRealtime(2f);
         }
     }
 

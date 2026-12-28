@@ -44,8 +44,8 @@ public abstract class BaseSync
 
     private BasePacket PacketToSend(State state, CSteamID peer)
     {
-        state.ForceTimer += Time.deltaTime;
-        state.MinWaitTimer += Time.deltaTime;
+        state.ForceTimer += Time.unscaledDeltaTime;
+        state.MinWaitTimer += Time.unscaledDeltaTime;
         if (state.MinWaitTimer < MinWaitTimer)
         {
             return null;
