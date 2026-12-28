@@ -94,8 +94,9 @@ internal static class SpawnPatch
 [HarmonyPatch(typeof(Spawn), nameof(Spawn.Reset))]
 internal static class BossWaveCount
 {
-    // Between the first enemy and our boss's own start of the wave.
-    private const float SameWave = 1f;
+    // Between the first enemy and our boss's own start of the wave, which comes late on a slow machine. No boss calls two
+    // waves within 6 seconds.
+    private const float SameWave = 3f;
 
     private static readonly ConditionalWeakTable<Spawn, Wave> Waves = new();
 

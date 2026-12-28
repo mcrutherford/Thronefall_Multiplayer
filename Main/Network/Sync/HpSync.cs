@@ -90,8 +90,14 @@ public class HpSync : BaseTargetSync
             return;
         }
 
+        var wasDown = hp.KnockedOut;
         hp.maxHp = sync.MaxHp;
         HpPatch.WithHealthChangesAllowed(() => Apply(hp, sync));
+        if (wasDown && !hp.KnockedOut && hp.TryGetComponent<AutoRevive>(out var revival))
+        {
+            // Not while health may change: its blast is only for show here.
+            HostWasFirst(revival);
+        }
     }
 
     // This machine counts the time until a hero gets up as well. What it does then is still missing.
@@ -127,11 +133,6 @@ public class HpSync : BaseTargetSync
             else if (hp.KnockedOut && !sync.KnockedOut)
             {
                 hp.Revive(true, sync.Hp / hp.maxHp);
-                if (hp.TryGetComponent<AutoRevive>(out var revival))
-                {
-                    HostWasFirst(revival);
-                }
-
                 if (sync.Target.Type == IdentifierType.Ally)
                 {
                     var component = hp.GetComponent<PathfindMovementPlayerunit>();

@@ -86,10 +86,16 @@ public static class CommandUnitsPatch
             unit.HomePosition = self.transform.position;
             // Knocked-out units otherwise stayed in the list and counted as taken by this player after respawning.
             var unitHp = unit.GetComponent<Hp>();
-            if (!unit.enabled || (unitHp != null && unitHp.KnockedOut) || DroppedByHost(unit))
+            var dropped = DroppedByHost(unit);
+            if (!unit.enabled || (unitHp != null && unitHp.KnockedOut) || dropped)
             {
                 units.Value.RemoveAt(i);
                 self.OnUnitRemove(unit);
+            }
+
+            if (dropped)
+            {
+                LetAttack(unit);
             }
         }
 
@@ -478,19 +484,24 @@ public static class CommandUnitsPatch
         }
 
         unit.FollowPlayer(false);
+        LetAttack(unit);
+        unit.HomePosition = home;
+        if (DayNightCycle.Instance.CurrentTimestate == DayNightCycle.Timestate.Day)
+        {
+            unit.transform.position = home;
+            unit.ClearCurrentPath();
+        }
+    }
+
+    // It does not while it is led.
+    private static void LetAttack(PathfindMovementPlayerunit unit)
+    {
         foreach (var autoAttack in unit.GetComponents<AutoAttack>())
         {
             if (autoAttack.GetComponent<Hp>().HpValue > 0f)
             {
                 autoAttack.enabled = true;
             }
-        }
-
-        unit.HomePosition = home;
-        if (DayNightCycle.Instance.CurrentTimestate == DayNightCycle.Timestate.Day)
-        {
-            unit.transform.position = home;
-            unit.ClearCurrentPath();
         }
     }
 
@@ -511,6 +522,7 @@ public static class CommandUnitsPatch
 
         PlaySound(self, set => set.AddedUnitToCommanding, 0.55f, 0.7f + units.Value.Count * 0.025f, 50);
         units.Value.Add(unit);
+        NotLedSince.Remove(unit);
         unit.FollowPlayer(true);
         var componentInChildren = unit.GetComponentInChildren<MaterialFlasherFX>();
         if (componentInChildren)

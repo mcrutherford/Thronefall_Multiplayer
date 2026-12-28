@@ -172,7 +172,9 @@ public static class SceneTransitionManagerPatch
 
         var (to, from) = _queuedTransition.Value;
         _queuedTransition = null;
-        if (CurrentScene != "_StartMenu" && (to != CurrentScene || to == from))
+        // Back on the title screen what was queued belongs to the level that was left. Online it is the way into a game that
+        // was joined while the clouds were still opening: Local() has cleared everything older.
+        if ((CurrentScene != "_StartMenu" || Plugin.Instance.Network.Online) && (to != CurrentScene || to == from))
         {
             Transition(to, from);
         }
