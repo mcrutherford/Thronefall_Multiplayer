@@ -13,13 +13,41 @@ ThronefallMultiplayerContinued 1.2.2), stopped working with Thronefall v2.13. It
 Bemno's fork (1.2.6 to 1.3.9) was developed with the help of Claude (Anthropic), an AI assistant, which wrote much of
 the code and documentation under human direction and in-game testing.
 
-## 1.3.9.13: buttons and sounds
+## 1.3.9.13: 25 more bugs
 
-All players need this version.
+All players need this version. Found by reading the code against the game's; most were not seen in a match.
 
-- The text of selected buttons no longer breaks in the middle of a word ("Updat e").
+Playing
+- Long spear enemies hurt and slow every player who rides into them. They ignored everybody but the host.
+- In a level the game had lost track of "the player". Building tooltips, gold interest, the Empire upgrade, Craaghelm's
+  thieves and the gold bonus at a victory work again, and sounds are heard from your king instead of the middle of the map.
+- Two players who pay for the same upgrade at once: the slower one gets the coins back.
+- Quests that ask for a weapon count when any of the players carried it.
 - The other players' hoofbeats, weapons, abilities and hits get quieter with distance. The hoofbeats are silent from a
   little beyond the edge of the screen. A player falling or coming back is still heard everywhere.
+- The other players' target markers are hidden, they looked like your own.
+- Snow, rain and embers are back, and so is the burst of coins when paying.
+- A new building does not close around a player who stands in it.
+
+Runs and restarts
+- "Try Again" pressed by a player who had joined without seeing the loadout screen threw the run away without asking.
+- "Start Over" keeps the chosen perks when both players had the perk screen open.
+- Whoever hosts a saved run next keeps their own weapon.
+- A level that is being restarted does not start the next one at night.
+- Joining from an invite while standing on the map shows the group's progress right away.
+- After a broken connection the Interact button works again.
+
+Craaghelm
+- The Royal Forge keeps its research. It could be bought again and again, and was gone after a reload.
+- The Lava Golem and the Crystal Dragon change at the same time for everybody, and the dragon hunts every player.
+- Light Spear, Pickaxe and Falchion heal by your own bonuses, and the Royal Spanner's wrench flies back to its owner.
+
+Menus
+- Esc closes the chat box instead of opening the menu behind it.
+- The text of selected buttons no longer breaks in the middle of a word ("Updat e"), and the invite text fits its box.
+- The player list goes away with the session.
+- Frostsee's Great Wall: buildings can be built.
+- Alone, the "Change Timescale" key works.
 
 ## 1.3.9.12: updates from GitHub
 
