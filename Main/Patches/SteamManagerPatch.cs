@@ -1,5 +1,6 @@
 namespace ThronefallMP.Patches;
 
+// Steam's leaderboards compare scores of people who played alone.
 public static class SteamManagerPatch
 {
     public static void Apply()
@@ -9,6 +10,12 @@ public static class SteamManagerPatch
 
     private static void UploadHighscore(On.SteamManager.orig_UploadHighscore orig, SteamManager self, int _score, string _leaderboardname)
     {
-        // We don't want to upload scores we get while playing multiplayer.
+        if (SceneTransitionManagerPatch.EnteredOnline)
+        {
+            Plugin.Log.LogInfo($"Played online, the score {_score} is not sent to Steam");
+            return;
+        }
+
+        orig(self, _score, _leaderboardname);
     }
 }

@@ -21,7 +21,6 @@ PlayerInteraction.SpendCoins A81CEFB2F1CB
 PlayerMovement.Awake DCC8AC69D34E
 PlayerMovement.Update AD6532C8B7A4
 PlayerScept.Update DA9B9F4A1243
-SteamManager.UploadHighscore DD071D5ADBDD
 TreasuryUI.Start 199EAF96F357
 UpgradeAssassinsTraining.OnEnable 5EBD06FB1BBF
 

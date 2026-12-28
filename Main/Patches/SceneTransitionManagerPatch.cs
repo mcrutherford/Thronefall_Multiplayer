@@ -44,6 +44,7 @@ public static class SceneTransitionManagerPatch
     // saved any more: the files are the singleplayer ones again.
     private static bool _enteredOnline;
     private static bool _enteringOnline;
+    public static bool EnteredOnline => _enteredOnline;
     public static bool LeftOnlineLevel => _enteredOnline && !Plugin.Instance.Network.Online;
 
     // The host's level goes on behind the clouds. What still happens in it must not reach the clients' next one.
