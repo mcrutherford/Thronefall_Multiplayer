@@ -125,8 +125,8 @@ static class PlayerMovementPatch
 		// Slow sources (e.g. the Blood Wand self-slow) call PlayerMovement.Slow locally on the machine they run on,
 		// writing slowedFor. The OWNER derives Slowed from its own slowedFor and the input sync carries it to the
 		// host and other peers; the server also derives it for its own view. NOTE: a slow applied host-side to a
-		// REMOTE pawn does not reach that pawn's owner (input sync never echoes a player's own data back) — that
-		// needs a dedicated packet and is handled with the DamagePlayerWhenEnteringRange rework.
+		// REMOTE pawn does not reach that pawn's owner (input sync never echoes a player's own data back), so what slows
+		// a pawn has to run on its owner's machine as well (see SpearPatch).
 		var slowedFor = fields.Field<float>("slowedFor");
 		if (Plugin.Instance.Network.Server || playerNetworkData.IsLocal)
 		{
