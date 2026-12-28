@@ -1,108 +1,86 @@
-# AGENTS.md — ThronefallMultiplayer
+# Working on this mod
 
-Community fork of BadWolf's Thronefall multiplayer mod (BepInEx 5 plugin, C#, Steamworks
-networking), updated for the current (2024+) game. Upstream archived Feb 2024; this fork lives at
-`Bwarhness/thronefall_multiplayer` (git remote `fork`; `origin` is the archived upstream — never
-push there). All work goes directly on `main`.
+A BepInEx 5 plugin (C#) that adds co-op to Thronefall. BadWolf wrote it, Bemno and others kept it alive, and
+`mcrutherford/Thronefall_Multiplayer` is the fork this file describes. Work goes directly on `main`.
 
-## Architecture (the 60-second version)
+## Commands
 
-- **Host-authoritative co-op**: the host runs the real simulation (enemy spawns, gold, difficulty,
-  victory); clients predict locally and receive corrections. Shared gold lives in
-  `GlobalData.Internal.Balance` (`Main/GlobalData.cs`), mirrored onto vanilla
-  `PlayerInteraction.balance` every frame by patches.
-- **Packets**: `Main/Network/Packets/**`. A packet must be registered in TWO places:
-  `PacketHandler.Handlers` (dispatch) and `Network.PacketTypes` (deserialization). The `PacketId`
-  enum order IS the wire format — **append new values at the END only**. Any enum or
-  `Send`/`Receive` change means both players must update (the version check refuses mismatches).
-- `Network.Send(packet, handleLocal, except)`: `handleLocal:true` loops the packet through the
-  local handler; `ShouldPropagate => true` makes the server auto-rebroadcast received packets to
-  everyone EXCEPT the original sender (never re-Send manually in a handler). `SendSingle` targets
-  one peer. Clients only peer with the host.
-- **Patching**: MonoMod HookGen `On.Type.Method += ...` where available, HarmonyLib
-  `[HarmonyPatch]` attribute classes otherwise (auto-applied via `Harmony.CreateAndPatchAll` in
-  `Plugin.Awake`). Private members via `Traverse.Create(obj).Field<T>("name")`.
-- **Identifier system** (`Main/Components/Identifier.cs`): every synced entity needs one
-  (Player/Ally/Enemy/Building/BuildSlot). Enemies without an Identifier are invisible to all syncs
-  and survive dawn cleanup.
+| | |
+|---|---|
+| `./test.sh` | Builds the mod and tests it without starting the game. Run it before every commit. |
+| `./build.sh` | Builds `bin/Release/com.badwolf.thronefall_mp.dll`. |
+| `./build.sh --install` | Also copies it into the game, unless the game is running. |
 
-## The MMHOOK trap (most important gotcha)
+Both need Docker and an installed game in which BepInEx has run once; `THRONEFALL_DIR` points to a game in another place.
+`test.sh` has three parts:
 
-The repo's compile-time `lib/MMHOOK_Assembly-CSharp.dll` contains `On.*` hooks that the RUNTIME
-profile MMHOOK does **not** — code can compile and then silently fail to hook in-game. Before
-using any new `On.Type.X`, verify it exists in the PROFILE MMHOOK:
+- `Tests/Unit`: what the mod does without the game (messages, saves, updates, menu navigation).
+- `Tests/CheckReferences`: everything the mod uses of the game exists in the installed version, also the names in
+  `Traverse.Create(x).Field<T>("name")`. Keep those names literal, right in the call, or this test cannot see them.
+- `Tests/AttachPatches`: every patch attaches to the game's real code, in the order the plugin uses.
 
-```
-./tf_api.exe "$APPDATA/Thunderstore Mod Manager/DataFolder/Thronefall/profiles/Default/BepInEx/plugins/MMHOOK/MMHOOK_Assembly-CSharp.dll" "T:On.TypeName"
-```
+What only shows in the running game (Unity, Steam, two machines) has to be played.
 
-If absent, use a Harmony attribute patch instead. Known absent: `On.Spawn`, `On.ManualAttack`,
-`On.LocalMatchSaveLoad`, `On.MatchSave`, `On.EndscreenRetryHelper`, `On.ScoreManager`,
-`On.TransitionToSelectedLevelHelper`, `On.LevelSelectUIFrameHelper`.
+## How it works
 
-## Dead vanilla APIs (do not build on these)
+- **The host decides.** It runs the enemies, the gold, the nights and the victory. The others show what it says and send
+  requests. Every machine has a pawn for every player.
+- **Gold and energy cores** are shared and live in `GlobalData`. A client keeps what it has spent and the host has not yet
+  confirmed apart from that.
+- **Perks and mutators are shared, a weapon belongs to one player** (`Player.Weapon`).
+- **`Identifier`** numbers players, enemies, units, buildings and build slots the same way on all machines. The host hands
+  out the enemies' numbers (`EnemyIds`); the rest follows the order in the level (`BuildingIds`). Something without one
+  exists on its own machine only.
+- **`LevelLoadQueue`** holds messages about a level back until this machine has loaded it.
 
-Verified dead in the current game build — they compile fine and do nothing at runtime:
-- `LevelSelectManager.openedLevel` is never written → `PreLevelMenuIsOpen` is always false.
-- `LevelSelectManager.PlayButtonPressed` / `PlayLevelButton` chain is vestigial.
-- Real level-start paths are UnityEvent-wired: `TransitionToSelectedLevelHelper.TransitionToSelectedLevel`
-  and `LevelSelectUIFrameHelper.TransitionToSelectedLevel`. The pre-level popup is TWO frames:
-  `UIFrameManager.levelSelectFrame` + a grid frame owned by `LoadoutUIHelper` (see
-  `Main/UI/LoadoutFrames.cs`).
+| Folder | |
+|---|---|
+| `Main/Network` | Lobby, connection, sending and receiving (`Network*.cs`), saves and progress of a group, updates |
+| `Main/Network/Packets` | One class per message |
+| `Main/Network/Handlers` | What happens when a message arrives |
+| `Main/Network/Sync` | State that is sent again whenever it changes: positions, health, paths, input, gold, level |
+| `Main/Patches` | Changes to the game's own methods, one file per class or subject |
+| `Main/Components` | Our own components on pawns and enemies |
+| `Main/UI` | Our screens, dialogs and controller support |
 
-## Build & verify (no .NET SDK on this machine)
+## Adding things
 
-- Build: `bash /c/Users/nalar/build_mod.sh` → must end `EXIT: 0`. Compiles against the real game
-  DLLs + the PROFILE MMHOOK, so a clean build validates every hook signature and game API ref —
-  this is the test suite; there is no other.
-- Output: `C:\Users\nalar\build_out\com.badwolf.thronefall_mp.dll`.
-- `Main/PluginInfo.cs` is a LOCAL-ONLY shim (gitignored). Never commit it; an SDK build would
-  regenerate it from the csproj `<Version>`.
-- Verify tools in `C:\Users\nalar` (game DLL:
-  `C:\Program Files (x86)\Steam\steamapps\common\Thronefall\Thronefall_Data\Managed\Assembly-CSharp.dll`):
-  - `tf_api.exe <dll> "T:Type"|"M:Type.Method"` — list members / dump readable IL. Ground every
-    claim about vanilla behavior in IL, not memory.
-  - `tf_callers.exe <dll> "Type::Method"` — find all call sites.
-  - `tf_fieldrefs.exe <dll> "fieldName"` — find all field reads/writes with stored values.
-  - `tf_traverse.exe <gameDll> <modDll>` — verify every `Traverse("...")` string target exists;
-    must end `MISSING (0)`. (Arg order: game first.)
-  - `tf_attr.exe <modDll>` — BepInPlugin version stamp.
-  - `tf_scan.exe` is BROKEN (crashes) — don't use; the build supersedes it.
-- Deploy target (game must be CLOSED — it locks the DLL):
-  `%APPDATA%\Thunderstore Mod Manager\DataFolder\Thronefall\profiles\Default\BepInEx\plugins\Mods_for_the_Throne-ThronefallMultiplayer\ThronefallMultiplayer\com.badwolf.thronefall_mp.dll`
+**A message**
+1. A number at the **end** of `PacketId`. The number is what is sent.
+2. A class in `Packets`. `Send` and `Receive` must agree on every field; `Tests/Unit` checks that for all of them.
+3. A line in `PacketHandler`, with the method that handles it.
 
-## Releasing
+`ShouldPropagate` makes the host pass a client's message on to the others, so a handler never does that itself.
+`Send(packet, handleLocal: true)` handles it here as well. Changing a message means everybody needs the new version; the
+version check refuses anything else.
 
-Follow the `/tf-release` skill (`~/.claude/skills/tf-release/SKILL.md`): bump
-`Main/ThronefallMP.csproj` + the local `PluginInfo.cs` shim, changelog in
-`PackageAssets/README.md`, build, deploy, Thunderstore zip (repo `manifest.json` keeps its
-`{VERSION}` placeholder), commit/push, `gh release create`. The user uploads the zip to
-Thunderstore manually (`biggestBlackest-ThronefallMultiplayerContinued`). Plugin GUID
-`com.badwolf.thronefall_mp` must never change.
+**A patch**
+- A Harmony attribute class, or an `On.Type.Method +=` hook in an `Apply` method that is listed in `PatchList`.
+- Mono builds tiny methods into their callers as soon as a caller is patched, and a patch on the tiny method then does
+  nothing. `PatchList.BeforeHarmony` is for those; `Tests/AttachPatches` finds them.
+- Prefer calling the game's method and correcting around it. The bugs in this mod came mostly from copies of game methods
+  that the game has changed since.
 
-## Hard-won domain facts
+## What usually goes wrong
 
-- Vanilla match saves are per-machine local files (`persistentDataPath/{map}.json`), written at
-  dawn on EVERY peer independently; `MatchSaveLoadHandler.OverwriteCurrentSave` is per-machine
-  state — the mod syncs it across the restart flow (`RestartLevelPacket.OverwriteSave`). The
-  shared balance is persisted as `"mpSharedBalance"` on the EnemySpawner save entity (per-pawn
-  `"balance"` keys are enumeration-order luck in MP).
-- `EnemySpawner.OnLoad` zeroes `goldBalanceAtStart` before `Start` runs; `loadedBalanceFromSave`
-  means "the wavenumber key loaded". Loan adds to the field unconditionally, Royal Mint only on
-  fresh runs — the mod reuses vanilla's own gating via the field delta (`EnemySpawnerPatch.Start`).
-- Vanilla grid UI (`TFUIEquippable`) caches selection state; after mutating
-  `PerkManager.CurrentlyEquipped` remotely you must call `LoadoutUIHelper.OnShow()` (full
-  destroy+rebuild). Closing the grid fires `ResetLoadoutOnCancel` (loadout revert) unless
-  `LockInLoadout()` ran — programmatic closes must lock in first (`LoadoutFrames.CloseAllPopupFrames`).
-- Joining clients have `InLevelSelect == false` until the first scene sync completes — packets
-  needing UI context are silently dropped in that window; use request/replay
-  (`LoadoutStateRequestPacket`) rather than fire-once broadcasts.
-- Audit of remaining known sync gaps: `docs/superpowers/audits/2026-06-10-sync-coverage-audit.json`.
+- `X.instance`, statics and `GetComponentInParent` that mean "the player". There are two of them.
+- The level contains its own player object. It wakes up after the pawns made from it and is destroyed at the end of the
+  first frame.
+- Messages that arrive before the slower machine has loaded, or after it has left the level.
+- State that is not reset between levels, retries and sessions.
+- An exception in one handler or list that skips the rest of a frame.
 
 ## Conventions
 
-- Read each file before editing; files mix tabs/spaces — match the file you're in.
-- Comments state constraints the code can't show; no narration.
-- Commit per logical change directly to `main`; push to `fork`. Releases only when the user asks.
-- No test framework: build = validation, plus live 2-player testing by the user. Don't add
-  speculative verification runs — ship and let the user confirm.
+- Comments say why, where the code cannot. They are short and in plain English.
+- No file of the game goes into this repository: no DLLs, no decompiled code. `lib/` is ignored.
+- The plugin's id `com.badwolf.thronefall_mp` never changes; saves, settings and the updater depend on it.
+- One change per commit. The first line says what is different for a player or a developer.
+
+## Releasing
+
+1. Set `<Version>` in `Main/ThronefallMP.csproj` and describe it in the README under `## <version>:` (tested). A fourth
+   number marks this fork's versions; the first three are those of the original it is based on.
+2. `./test.sh`, `./build.sh`, and play it on two machines.
+3. Create a GitHub release with the tag `v<version>` and the DLL. Installed copies offer it on the title screen and refuse
+   files over 500 KB.
