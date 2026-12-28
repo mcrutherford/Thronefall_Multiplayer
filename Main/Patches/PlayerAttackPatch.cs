@@ -38,6 +38,11 @@ public static class PlayerAttackPatch
             // Most of a weapon's damage. Without this the host kept hitting the closest enemy for a client.
             BroadcastTargetLock(automatic, pawn, true, ref _lastAutomaticTarget);
         }
+
+        if (pawn != null && pawn.IsLocal)
+        {
+            LockedTargetTags.Refresh();
+        }
     }
 
     private static void BroadcastTargetLock(ManualAttack attack, PlayerNetworkData data, bool automatic, ref TaggedObject last)

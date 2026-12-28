@@ -670,6 +670,7 @@ public class Network : MonoBehaviour
         { LoadoutClosePacket.PacketID, typeof(LoadoutClosePacket) },
         { LoadoutReadyPacket.PacketID, typeof(LoadoutReadyPacket) },
         { OutfitPacket.PacketID, typeof(OutfitPacket) },
+        { BoltPacket.PacketID, typeof(BoltPacket) },
         { LoadoutStateRequestPacket.PacketID, typeof(LoadoutStateRequestPacket) },
         { HostUnlocksPacket.PacketID, typeof(HostUnlocksPacket) },
         { CombinedPacket.PacketID, typeof(CombinedPacket) },
@@ -693,6 +694,7 @@ public class Network : MonoBehaviour
         { ConfirmBuildPacket.PacketID, typeof(ConfirmBuildPacket) },
         { BoostBuildingPacket.PacketID, typeof(BoostBuildingPacket) },
         { TogglePathPacket.PacketID, typeof(TogglePathPacket) },
+        { PowerUpPacket.PacketID, typeof(PowerUpPacket) },
         { DeathSpawnPacket.PacketID, typeof(DeathSpawnPacket) },
         { ManualAttackPacket.PacketID, typeof(ManualAttackPacket) },
     };

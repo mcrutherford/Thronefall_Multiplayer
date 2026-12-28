@@ -68,6 +68,8 @@ public enum PacketId
     TogglePath,
     LoadoutReady,
     Outfit,
+    PowerUp,
+    Bolt,
 }
 
 public static class PacketHandler
@@ -92,7 +94,8 @@ public static class PacketHandler
         { DamageFeedbackPacket.PacketID, HandleDamageFeedback },
         { DayNightPacket.PacketID, HandleDayNight },
         { EnemySpawnPacket.PacketID, HandleEnemySpawn },
-        { DeathSpawnPacket.PacketID, (_, packet) => DeathSpawnPatch.Handle((DeathSpawnPacket)packet) },
+        { DeathSpawnPacket.PacketID, HandleDeathSpawn },
+        { BoltPacket.PacketID, HandleBolt },
         { LockTargetPacket.PacketID, HandleLockTarget },
         { TeleportPlayerPacket.PacketID, HandlePlayerTeleport },
         { ResignPacket.PacketID, HandleResign },
@@ -104,8 +107,9 @@ public static class PacketHandler
         { CommandPlacePacket.PacketID, HandleCommandPlace },
         { CommandHoldPositionPacket.PacketID, HandleCommandHoldPosition },
         { ConfirmBuildPacket.PacketID, HandleConfirmBuild },
-        { BoostBuildingPacket.PacketID, (sender, packet) => BuildingBoostPatch.Handle(sender.GetSteamID(), (BoostBuildingPacket)packet) },
-        { TogglePathPacket.PacketID, (sender, packet) => CutOpenPathPatch.Handle(sender.GetSteamID(), (TogglePathPacket)packet) },
+        { BoostBuildingPacket.PacketID, HandleBoostBuilding },
+        { TogglePathPacket.PacketID, HandleTogglePath },
+        { PowerUpPacket.PacketID, HandlePowerUp },
         { ManualAttackPacket.PacketID, HandleManualAttack },
     };
 
@@ -237,15 +241,75 @@ public static class PacketHandler
         }
     }
 
+    // The host's own spawns are never held back: its spawner counts them as they are handled.
+    private static bool WaitsForLevel(string what, System.Action apply) =>
+        !Plugin.Instance.Network.Server && LevelLoadQueue.Defer(what, apply);
+
+    private static void HandleDeathSpawn(SteamNetworkingIdentity sender, BasePacket ipacket)
+    {
+        if (!WaitsForLevel("a death spawn", () => HandleDeathSpawn(sender, ipacket)))
+        {
+            DeathSpawnPatch.Handle((DeathSpawnPacket)ipacket);
+        }
+    }
+
+    private static void HandleBolt(SteamNetworkingIdentity sender, BasePacket ipacket)
+    {
+        var packet = (BoltPacket)ipacket;
+        if (packet.GhostQueen)
+        {
+            GhostQueenBoltPatch.Show(packet.Position);
+        }
+        else
+        {
+            TemplePatch.Show(packet.Position);
+        }
+    }
+
+    // Requests from the clients, and the host's answers.
+    private static void HandleBoostBuilding(SteamNetworkingIdentity sender, BasePacket ipacket)
+    {
+        if (!LevelLoadQueue.Defer("a building boost", () => HandleBoostBuilding(sender, ipacket)))
+        {
+            BuildingBoostPatch.Handle(sender.GetSteamID(), (BoostBuildingPacket)ipacket);
+        }
+    }
+
+    private static void HandleTogglePath(SteamNetworkingIdentity sender, BasePacket ipacket)
+    {
+        if (!LevelLoadQueue.Defer("a bridge", () => HandleTogglePath(sender, ipacket)))
+        {
+            CutOpenPathPatch.Handle(sender.GetSteamID(), (TogglePathPacket)ipacket);
+        }
+    }
+
+    private static void HandlePowerUp(SteamNetworkingIdentity sender, BasePacket ipacket)
+    {
+        if (!LevelLoadQueue.Defer("a power up", () => HandlePowerUp(sender, ipacket)))
+        {
+            PowerUpPatch.Handle((PowerUpPacket)ipacket);
+        }
+    }
+
     private static void HandleEnemySpawn(SteamNetworkingIdentity sender, BasePacket ipacket)
     {
         var packet = (EnemySpawnPacket)ipacket;
+        if (WaitsForLevel($"enemy {packet.Id}", () => HandleEnemySpawn(sender, ipacket)))
+        {
+            return;
+        }
+
         EnemySpawnerPatch.SpawnEnemy(packet.Wave, packet.Spawn, packet.Position, packet.Id, packet.Coins, packet.Elite);
     }
 
     private static void HandleBossSpawn(SteamNetworkingIdentity sender, BasePacket ipacket)
     {
         var packet = (BossSpawnPacket)ipacket;
+        if (WaitsForLevel($"boss enemy {packet.Id}", () => HandleBossSpawn(sender, ipacket)))
+        {
+            return;
+        }
+
         var spawn = BossSpawnRegistry.Resolve(packet.SpawnRef);
         if (spawn == null)
         {

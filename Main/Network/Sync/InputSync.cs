@@ -13,6 +13,8 @@ public class InputSync : BaseTargetSync
 {
     protected override bool ShouldUpdate => true;
     protected override bool HandleDisabledTargets => true;
+    // Sent unreliably: without repeating it, a lost "released" kept a player running until the next key press.
+    protected override float ForceUpdateTimer => 0.25f;
 
     protected override IEnumerable<(IdentifierData id, GameObject target)> Targets()
     {

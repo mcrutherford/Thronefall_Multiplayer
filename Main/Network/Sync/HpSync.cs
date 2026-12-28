@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using HarmonyLib;
 using Steamworks;
 using ThronefallMP.Components;
 using ThronefallMP.Network.Packets;
@@ -133,14 +134,38 @@ public class HpSync : BaseTargetSync
             }
             else if (!sync.KnockedOut)
             {
-                hp.Heal(difference);
+                // Healing Spirits has already been counted by the host.
+                hp.Heal(difference / Mathf.Max(0.01f, Traverse.Create(hp).Field<float>("healingMultiplyer").Value));
             }
         }
         else
         {
             // _damageComingFrom does not matter as it calls a pathfinding function that is only handled on the server.
             // causedByPlayer and invokeFeedbackEvents handled by DamageFeedbackPacket
-            hp.TakeDamage(-difference, invokeFeedbackEvents: false);
+            // The host has already taken off what armour and shields hold back.
+            var armoured = hp as HpPlayerUnitExt;
+            if (armoured != null && armoured.DamageReductionRate <= 0f)
+            {
+                armoured = null;
+            }
+
+            if (armoured != null)
+            {
+                armoured.DamageReductionRate = 0f;
+            }
+
+            try
+            {
+                hp.TakeDamage(-difference, invokeFeedbackEvents: false);
+            }
+            finally
+            {
+                if (armoured != null)
+                {
+                    // From what still applies: dying takes it all away.
+                    Traverse.Create(armoured).Method("RecalculateDamageReduction").GetValue();
+                }
+            }
         }
 
         hp.invulnerable = sync.Invulnerable;

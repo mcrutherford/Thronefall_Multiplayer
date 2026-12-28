@@ -36,8 +36,14 @@ internal static class ManualAttackPatch
         }
 
         var traverse = Traverse.Create(__instance);
+        var chosen = traverse.Field<TaggedObject>("preferredTarget").Value;
         traverse.Field<TaggedObject>("preferredTarget").Value = __state.target;
         traverse.Field<bool>("preferredTargetPreviouslySet").Value = __state.set;
+        if (chosen != __state.target)
+        {
+            LockedTargetTags.Refresh();
+        }
+
         // The lock marker is for the player who pressed the button.
         if (__instance.preferredTargetMarkerPosition != null)
         {

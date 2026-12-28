@@ -73,7 +73,8 @@ internal static class CutOpenPathPatch
         {
             // Our prediction spent the coins locally; the host's balance now holds the charge, or no charge if it
             // refused.
-            GlobalData.LocalBalanceDelta += traverse.Field<int>("toggleCost").Value;
+            GlobalData.LocalBalanceDelta =
+                Mathf.Min(0, GlobalData.LocalBalanceDelta + traverse.Field<int>("toggleCost").Value);
         }
 
         SetState(interactor, packet.Opened, packet.ToggledToday);
@@ -115,7 +116,7 @@ internal static class CutOpenPathPatch
             .ToList();
     }
 
-    private static string HierarchyKey(Transform transform)
+    internal static string HierarchyKey(Transform transform)
     {
         var parts = new List<string>();
         for (var t = transform; t != null; t = t.parent)
