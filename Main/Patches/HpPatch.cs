@@ -48,13 +48,15 @@ public static class HpPatch
         
         if (Plugin.Instance.Network.Server)
         {
-            var packet = new DamageFeedbackPacket
+            // Healing weapons deal negative damage; that is not a hit.
+            if (amount > 0f)
             {
-                Target = new IdentifierData(identifier),
-                CausedByPlayer = causedByPlayer,
-            };
-            
-            Plugin.Instance.Network.Send(packet);
+                Plugin.Instance.Network.Send(new DamageFeedbackPacket
+                {
+                    Target = new IdentifierData(identifier),
+                    CausedByPlayer = causedByPlayer,
+                });
+            }
         }
         else if (!AllowHealthChangeOnClient)
         {

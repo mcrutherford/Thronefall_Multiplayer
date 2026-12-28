@@ -134,6 +134,7 @@ public static class Equip
         Equipment.BloodWand,
         Equipment.CursedBlowpipe,
         Equipment.FalchionAndTrap,
+        Equipment.PotionVials,
     };
 
     private static readonly Dictionary<string, Equipment> NameToEquip = new()
@@ -306,6 +307,12 @@ public static class Equip
             {
                 Plugin.Log.LogWarning($"Equippable '{unlocked.name}' is not in the equipment table");
                 continue;
+            }
+
+            if (unlocked is EquippableWeapon && Weapons.Add(equipment))
+            {
+                // Counted as a perk, a weapon goes to every player.
+                Plugin.Log.LogWarning($"Weapon '{unlocked.name}' was not in the weapon list");
             }
 
             EquipmentToEquippable[equipment] = unlocked;
