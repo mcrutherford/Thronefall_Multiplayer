@@ -13,6 +13,16 @@ ThronefallMultiplayerContinued 1.2.2), stopped working with Thronefall v2.13. It
 Bemno's fork (1.2.6 to 1.3.9) was developed with the help of Claude (Anthropic), an AI assistant, which wrote much of
 the code and documentation under human direction and in-game testing.
 
+## 1.3.9.7: Potion Vials, early builds
+
+All players need this version.
+
+- Potion Vials belong to the player who picked them. They counted as a perk, so every player carried them next to their
+  own weapon, and the line at the bottom of the screen showed no weapon for that player.
+- Healing no longer looks like a hit on the other players' screens.
+- What the host builds while another player is still loading shows up there too. That player was missing it for the
+  whole level, usually the castle.
+
 ## 1.3.9.6: controller support, wardrobe
 
 All players need this version.
