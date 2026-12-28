@@ -1,11 +1,9 @@
 using System;
 using Steamworks;
 using ThronefallMP.Components;
-using ThronefallMP.Utils;
 using UnityEngine;
 using Xunit;
 using Buffer = ThronefallMP.Network.Buffer;
-using Half = ThronefallMP.Utils.Half;
 
 namespace ThronefallMP.Tests;
 
@@ -19,7 +17,6 @@ public class BufferTests
         buffer.Write(ushort.MaxValue);
         buffer.Write(int.MinValue);
         buffer.Write(uint.MaxValue);
-        buffer.Write(long.MinValue);
         buffer.Write(ulong.MaxValue);
         buffer.Write(float.MinValue);
         buffer.Write(true);
@@ -31,7 +28,6 @@ public class BufferTests
         Assert.Equal(ushort.MaxValue, buffer.ReadUInt16());
         Assert.Equal(int.MinValue, buffer.ReadInt32());
         Assert.Equal(uint.MaxValue, buffer.ReadUInt32());
-        Assert.Equal(long.MinValue, buffer.ReadInt64());
         Assert.Equal(ulong.MaxValue, buffer.ReadUInt64());
         Assert.Equal(float.MinValue, buffer.ReadFloat());
         Assert.True(buffer.ReadBoolean());
@@ -40,6 +36,20 @@ public class BufferTests
         Assert.Equal(new IdentifierData { Type = IdentifierType.Enemy, Id = ushort.MaxValue }, buffer.ReadIdentifierData());
         Assert.False(buffer.LastReadFailed);
         Assert.Equal(buffer.WriteHead, buffer.ReadHead);
+    }
+
+    // What is on the wire must not change by accident: both players' versions have to agree.
+    [Fact]
+    public void WritesTheLowestByteFirst()
+    {
+        var buffer = new Buffer();
+        buffer.Write((ushort)0x0102);
+        buffer.Write(0x03040506);
+        buffer.Write(1f);
+        buffer.Write("ab");
+
+        Assert.Equal(new byte[] { 2, 1, 6, 5, 4, 3, 0, 0, 0x80, 0x3f, 2, 0, (byte)'a', (byte)'b' },
+            buffer.Data[..buffer.WriteHead]);
     }
 
     [Theory]
@@ -81,27 +91,6 @@ public class BufferTests
         buffer.ReadUInt64();
         Assert.True(buffer.LastReadFailed);
     }
-
-    [Fact]
-    public void HalvesKeepPositionsToAFewCentimetres()
-    {
-        var buffer = new Buffer();
-        var position = new Vector3(121.23f, 7.41f, -90.52f);
-        buffer.Write(position, half: true);
-
-        var read = buffer.ReadVector3Half();
-
-        Assert.InRange(Math.Abs(read.x - position.x), 0f, 0.05f);
-        Assert.InRange(Math.Abs(read.y - position.y), 0f, 0.05f);
-        Assert.InRange(Math.Abs(read.z - position.z), 0f, 0.05f);
-    }
-
-    [Theory]
-    [InlineData(0f)]
-    [InlineData(1f)]
-    [InlineData(-2.5f)]
-    [InlineData(65504f)]
-    public void HalfKeepsExactValues(float value) => Assert.Equal(value, HalfHelper.HalfToSingle((Half)value));
 }
 
 public class IdentifierTests

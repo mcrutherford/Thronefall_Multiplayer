@@ -7,6 +7,7 @@ using UnityEngine;
 
 namespace ThronefallMP.Network;
 
+// The bytes of a message. Numbers are written lowest byte first. Reading past the end gives zeros and sets LastReadFailed.
 public class Buffer
 {
     public byte[] Data;
@@ -23,211 +24,16 @@ public class Buffer
         Data = new byte[capacity];
     }
 
-    private void EnsureSize(int extra)
-    {
-        if (WriteHead + extra <= Data.Length)
-        {
-            return;
-        }
-
-        // A single doubling is not enough for a write larger than the current capacity (chat messages over ~60 chars).
-        Array.Resize(ref Data, Math.Max(Data.Length * 2, WriteHead + extra));
-    }
-
-    public bool CanRead(int size)
-    {
-        return ReadHead + size <= Data.Length;
-    }
-
-    private bool CanReadInternal(int size)
-    {
-        var canRead = CanRead(size);
-        LastReadFailed = !canRead;
-        return canRead;
-    }
-
-    public void Write(bool value)
-    {
-        var output = BitConverter.GetBytes(value);
-        EnsureSize(output.Length);
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(output);
-        }
-
-        output.CopyTo(Data, WriteHead);
-        WriteHead += output.Length;
-    }
-
-    public void Write(byte value)
-    {
-        EnsureSize(1);
-        Data[WriteHead] = value;
-        WriteHead += 1;
-    }
-
-    public void Write(short value)
-    {
-        var output = BitConverter.GetBytes(value);
-        EnsureSize(output.Length);
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(output);
-        }
-
-        output.CopyTo(Data, WriteHead);
-        WriteHead += output.Length;
-    }
-
-    public void Write(ushort value)
-    {
-        var output = BitConverter.GetBytes(value);
-        EnsureSize(output.Length);
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(output);
-        }
-
-        output.CopyTo(Data, WriteHead);
-        WriteHead += output.Length;
-    }
-
-    public void Write(int value)
-    {
-        var output = BitConverter.GetBytes(value);
-        EnsureSize(output.Length);
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(output);
-        }
-
-        output.CopyTo(Data, WriteHead);
-        WriteHead += output.Length;
-    }
-
-    public void Write(uint value)
-    {
-        var output = BitConverter.GetBytes(value);
-        EnsureSize(output.Length);
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(output);
-        }
-
-        output.CopyTo(Data, WriteHead);
-        WriteHead += output.Length;
-    }
-
-    public void Write(long value)
-    {
-        var output = BitConverter.GetBytes(value);
-        EnsureSize(output.Length);
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(output);
-        }
-
-        output.CopyTo(Data, WriteHead);
-        WriteHead += output.Length;
-    }
-
-    public void Write(ulong value)
-    {
-        var output = BitConverter.GetBytes(value);
-        EnsureSize(output.Length);
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(output);
-        }
-
-        output.CopyTo(Data, WriteHead);
-        WriteHead += output.Length;
-    }
-
-    public void Write(float value)
-    {
-        var output = BitConverter.GetBytes(value);
-        EnsureSize(output.Length);
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(output);
-        }
-
-        output.CopyTo(Data, WriteHead);
-        WriteHead += output.Length;
-    }
-
-    public void Write(Half value)
-    {
-        var output = Half.GetBytes(value);
-        EnsureSize(output.Length);
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(output);
-        }
-
-        output.CopyTo(Data, WriteHead);
-        WriteHead += output.Length;
-    }
-
-    public void Write(string value)
-    {
-        if (value == null)
-        {
-            Write((ushort)0);
-            return;
-        }
-
-        var output = Encoding.UTF8.GetBytes(value);
-        Write((ushort)output.Length);
-        EnsureSize(output.Length);
-        output.CopyTo(Data, WriteHead);
-        WriteHead += output.Length;
-    }
-
-    public void Write(Vector3 value, bool half = false)
-    {
-        if (half)
-        {
-            Write((Half)value.x);
-            Write((Half)value.y);
-            Write((Half)value.z);
-        }
-        else
-        {
-            Write(value.x);
-            Write(value.y);
-            Write(value.z);
-        }
-    }
-
-    public void Write(Quaternion value, bool half = false)
-    {
-        if (half)
-        {
-            Write((Half)value.x);
-            Write((Half)value.y);
-            Write((Half)value.z);
-            Write((Half)value.w);
-        }
-        else
-        {
-            Write(value.x);
-            Write(value.y);
-            Write(value.z);
-            Write(value.w);
-        }
-    }
-
-    public void Write(PacketId value)
-    {
-        Write((byte)value);
-    }
-
-    public void Write(Equipment value)
-    {
-        Write((byte)value);
-    }
+    public void Write(byte value) => WriteNumber(value, sizeof(byte));
+    public void Write(bool value) => WriteNumber(value ? 1u : 0u, sizeof(byte));
+    public void Write(ushort value) => WriteNumber(value, sizeof(ushort));
+    public void Write(int value) => WriteNumber((uint)value, sizeof(int));
+    public void Write(uint value) => WriteNumber(value, sizeof(uint));
+    public void Write(ulong value) => WriteNumber(value, sizeof(ulong));
+    public void Write(float value) => Write(BitConverter.SingleToInt32Bits(value));
+    public void Write(PacketId value) => Write((byte)value);
+    public void Write(Equipment value) => Write((byte)value);
+    public void Write(CSteamID value) => Write(value.m_SteamID);
 
     public void Write(IdentifierData value)
     {
@@ -235,230 +41,85 @@ public class Buffer
         Write(value.Id);
     }
 
-    public void Write(CSteamID value)
+    public void Write(Vector3 value)
     {
-        var output = BitConverter.GetBytes(value.m_SteamID);
-        EnsureSize(output.Length);
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(output);
-        }
+        Write(value.x);
+        Write(value.y);
+        Write(value.z);
+    }
 
+    public void Write(Quaternion value)
+    {
+        Write(value.x);
+        Write(value.y);
+        Write(value.z);
+        Write(value.w);
+    }
+
+    public void Write(string value)
+    {
+        var output = Encoding.UTF8.GetBytes(value ?? "");
+        Write((ushort)output.Length);
+        EnsureSize(output.Length);
         output.CopyTo(Data, WriteHead);
         WriteHead += output.Length;
     }
 
-    public byte ReadByte()
+    private void WriteNumber(ulong value, int size)
     {
-        if (!CanReadInternal(1))
+        EnsureSize(size);
+        for (var i = 0; i < size; ++i)
         {
-            Plugin.Log.LogInfoFiltered("Buffer", "Failed to read byte");
-            return 0;
+            Data[WriteHead++] = (byte)(value >> (8 * i));
         }
-
-        ReadHead += 1;
-        return Data[ReadHead - 1];
     }
 
-    public bool ReadBoolean()
+    private void EnsureSize(int extra)
     {
-        if (!CanReadInternal(sizeof(bool)))
+        if (WriteHead + extra > Data.Length)
         {
-            Plugin.Log.LogInfoFiltered("Buffer", "Failed to read bool");
-            return false;
+            // Doubling once is not enough for a long text.
+            Array.Resize(ref Data, Math.Max(Data.Length * 2, WriteHead + extra));
         }
-
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(Data, ReadHead, sizeof(bool));
-        }
-
-        var output = BitConverter.ToBoolean(Data, ReadHead);
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(Data, ReadHead, sizeof(bool));
-        }
-
-        ReadHead += sizeof(bool);
-        return output;
     }
 
-    public ushort ReadUInt16()
+    public byte ReadByte() => (byte)ReadNumber(sizeof(byte), "byte");
+    public bool ReadBoolean() => ReadNumber(sizeof(byte), "bool") != 0;
+    public ushort ReadUInt16() => (ushort)ReadNumber(sizeof(ushort), "ushort");
+    public int ReadInt32() => (int)ReadNumber(sizeof(int), "int");
+    public uint ReadUInt32() => (uint)ReadNumber(sizeof(uint), "uint");
+    public ulong ReadUInt64() => ReadNumber(sizeof(ulong), "ulong");
+    public float ReadFloat() => BitConverter.Int32BitsToSingle(ReadInt32());
+    public PacketId ReadPacketId() => (PacketId)ReadByte();
+    public Equipment ReadEquipment() => (Equipment)ReadByte();
+    public CSteamID ReadSteamID() => new(ReadUInt64());
+
+    public IdentifierData ReadIdentifierData()
     {
-        if (!CanReadInternal(sizeof(ushort)))
-        {
-            Plugin.Log.LogInfoFiltered("Buffer", "Failed to read int");
-            return 0;
-        }
-
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(Data, ReadHead, sizeof(ushort));
-        }
-
-        var output = BitConverter.ToUInt16(Data, ReadHead);
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(Data, ReadHead, sizeof(ushort));
-        }
-
-        ReadHead += sizeof(ushort);
-        return output;
+        return CanRead(sizeof(byte) + sizeof(ushort), "identifier")
+            ? new IdentifierData { Type = (IdentifierType)ReadByte(), Id = ReadUInt16() }
+            : IdentifierData.Invalid;
     }
 
-    public int ReadInt32()
+    public Vector3 ReadVector3()
     {
-        if (!CanReadInternal(sizeof(int)))
-        {
-            Plugin.Log.LogInfoFiltered("Buffer", "Failed to read int");
-            return 0;
-        }
-
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(Data, ReadHead, sizeof(int));
-        }
-
-        var output = BitConverter.ToInt32(Data, ReadHead);
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(Data, ReadHead, sizeof(int));
-        }
-
-        ReadHead += sizeof(int);
-        return output;
+        return CanRead(3 * sizeof(float), "vector") ? new Vector3(ReadFloat(), ReadFloat(), ReadFloat()) : default;
     }
 
-    public uint ReadUInt32()
+    public Quaternion ReadQuaternion()
     {
-        if (!CanReadInternal(sizeof(uint)))
-        {
-            Plugin.Log.LogInfoFiltered("Buffer", "Failed to read int");
-            return 0;
-        }
-
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(Data, ReadHead, sizeof(uint));
-        }
-
-        var output = BitConverter.ToUInt32(Data, ReadHead);
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(Data, ReadHead, sizeof(uint));
-        }
-
-        ReadHead += sizeof(uint);
-        return output;
-    }
-
-    public long ReadInt64()
-    {
-        if (!CanReadInternal(sizeof(long)))
-        {
-            Plugin.Log.LogInfoFiltered("Buffer", "Failed to read long");
-            return 0;
-        }
-
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(Data, ReadHead, sizeof(long));
-        }
-
-        var output = BitConverter.ToInt64(Data, ReadHead);
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(Data, ReadHead, sizeof(long));
-        }
-
-        ReadHead += sizeof(long);
-        return output;
-    }
-
-    public ulong ReadUInt64()
-    {
-        if (!CanReadInternal(sizeof(ulong)))
-        {
-            Plugin.Log.LogInfoFiltered("Buffer", "Failed to read long");
-            return 0;
-        }
-
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(Data, ReadHead, sizeof(ulong));
-        }
-
-        var output = BitConverter.ToUInt64(Data, ReadHead);
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(Data, ReadHead, sizeof(ulong));
-        }
-
-        ReadHead += sizeof(ulong);
-        return output;
-    }
-
-    public Half ReadHalf()
-    {
-        if (!CanReadInternal(sizeof(ushort)))
-        {
-            Plugin.Log.LogInfoFiltered("Buffer", "Failed to read half");
-            return new Half(0);
-        }
-
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(Data, ReadHead, sizeof(ushort));
-        }
-
-        var output = Half.ToHalf(Data, ReadHead);
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(Data, ReadHead, sizeof(float));
-        }
-
-        ReadHead += sizeof(ushort);
-        return output;
-    }
-
-    public float ReadFloat()
-    {
-        if (!CanReadInternal(sizeof(float)))
-        {
-            Plugin.Log.LogInfoFiltered("Buffer", "Failed to read float");
-            return 0;
-        }
-
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(Data, ReadHead, sizeof(float));
-        }
-
-        var output = BitConverter.ToSingle(Data, ReadHead);
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(Data, ReadHead, sizeof(float));
-        }
-
-        ReadHead += sizeof(float);
-        return output;
+        return CanRead(4 * sizeof(float), "quaternion")
+            ? new Quaternion(ReadFloat(), ReadFloat(), ReadFloat(), ReadFloat())
+            : default;
     }
 
     public string ReadString()
     {
-        var old = ReadHead;
+        var start = ReadHead;
         var size = ReadUInt16();
-        if (LastReadFailed)
+        if (LastReadFailed || !CanRead(size, "text"))
         {
-            Plugin.Log.LogInfoFiltered("Buffer", $"Failed to read string length ({old}:{Data.Length})");
-            ReadHead = old;
-            return "";
-        }
-
-        if (!CanReadInternal(size))
-        {
-            Plugin.Log.LogInfoFiltered("Buffer", $"Failed to read string of length {size} ({old}:{Data.Length})");
-            ReadHead = old;
+            ReadHead = start;
             return "";
         }
 
@@ -467,100 +128,30 @@ public class Buffer
         return output;
     }
 
-    public Vector3 ReadVector3Half()
+    private ulong ReadNumber(int size, string what)
     {
-        var output = new Vector3();
-        if (!CanReadInternal(3 * sizeof(ushort)))
+        if (!CanRead(size, what))
         {
-            Plugin.Log.LogInfoFiltered("Buffer", "Failed to read half vector3");
-            return output;
+            return 0;
         }
 
-        output.x = ReadHalf();
-        output.y = ReadHalf();
-        output.z = ReadHalf();
-        return output;
-    }
-
-    public Vector3 ReadVector3()
-    {
-        var output = new Vector3();
-        if (!CanReadInternal(3 * sizeof(float)))
+        ulong value = 0;
+        for (var i = 0; i < size; ++i)
         {
-            Plugin.Log.LogInfoFiltered("Buffer", "Failed to read vector3");
-            return output;
+            value |= (ulong)Data[ReadHead++] << (8 * i);
         }
 
-        output.x = ReadFloat();
-        output.y = ReadFloat();
-        output.z = ReadFloat();
-        return output;
+        return value;
     }
 
-    public Quaternion ReadQuaternionHalf()
+    private bool CanRead(int size, string what)
     {
-        var output = new Quaternion();
-        if (!CanReadInternal(4 * sizeof(ushort)))
+        LastReadFailed = ReadHead + size > Data.Length;
+        if (LastReadFailed)
         {
-            Plugin.Log.LogInfoFiltered("Buffer", "Failed to read half quaternion");
-            return output;
+            Plugin.Log.LogInfoFiltered("Buffer", $"No {what} left to read at {ReadHead} of {Data.Length}");
         }
 
-        output.x = ReadHalf();
-        output.y = ReadHalf();
-        output.z = ReadHalf();
-        output.w = ReadHalf();
-        return output;
-    }
-
-    public Quaternion ReadQuaternion()
-    {
-        var output = new Quaternion();
-        if (!CanReadInternal(4 * sizeof(float)))
-        {
-            Plugin.Log.LogInfoFiltered("Buffer", "Failed to read quaternion");
-            return output;
-        }
-
-        output.x = ReadFloat();
-        output.y = ReadFloat();
-        output.z = ReadFloat();
-        output.w = ReadFloat();
-        return output;
-    }
-
-    public PacketId ReadPacketId()
-    {
-        return (PacketId)ReadByte();
-    }
-
-    public Equipment ReadEquipment()
-    {
-        return (Equipment)ReadByte();
-    }
-
-    public IdentifierData ReadIdentifierData()
-    {
-        if (!CanReadInternal(sizeof(byte) + sizeof(short)))
-        {
-            Plugin.Log.LogInfoFiltered("Buffer", "Failed to read identifier");
-            return IdentifierData.Invalid;
-        }
-
-        IdentifierData data;
-        data.Type = (IdentifierType)ReadByte();
-        data.Id = ReadUInt16();
-        return data;
-    }
-
-    public CSteamID ReadSteamID()
-    {
-        if (!CanReadInternal(sizeof(ulong)))
-        {
-            Plugin.Log.LogInfoFiltered("Buffer", "Failed to read identifier");
-            return CSteamID.Nil;
-        }
-
-        return new CSteamID(ReadUInt64());
+        return !LastReadFailed;
     }
 }
