@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using ThronefallMP.UI;
 using UnityEngine;
 
 namespace ThronefallMP.Patches;
@@ -20,4 +21,11 @@ public static class CameraRigPatch
             original(self);
         }
     }
+}
+
+// The zoom key is a letter.
+[HarmonyPatch(typeof(CameraRig), "UpdateZoom")]
+internal static class CameraZoomPatch
+{
+    private static bool Prefix() => !MenuNavigator.ChatKeepsKeyboard;
 }

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using Pathfinding.RVO;
+using Rewired;
 using Steamworks;
 using ThronefallMP.Components;
 using ThronefallMP.Network.Packets.Game;
@@ -104,6 +105,13 @@ static class PlayerMovementPatch
 	    if (playerNetworkData.IsLocal && PlayerMovement.instance != self)
 	    {
 		    PlayerMovement.instance = self;
+	    }
+
+	    // Only alone: the speed of the others would stay as it is.
+	    if (playerNetworkData.IsLocal && !Plugin.Instance.Network.Online &&
+	        ReInput.players.GetPlayer(0).GetButtonDown("Change Timescale"))
+	    {
+		    PlayerMovement.ToggleTimeScale();
 	    }
 
         var fields = Traverse.Create(self);

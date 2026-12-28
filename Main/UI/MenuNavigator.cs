@@ -35,10 +35,12 @@ public class MenuNavigator : MonoBehaviour
     private static int _lastActiveFrame = -10;
     private static bool _blocksWorldButtons;
 
-    // True while a mod screen is open, and in the frame it closes: the press that closed it is still "down" for the
-    // game's menus in that frame.
+    // True while a mod screen is open or a chat message is typed, and in the frame that ends: the press that closed it is
+    // still "down" for the game's menus in that frame.
     public static bool BlocksGameMenus =>
-        UIManager.TopScreen != null || Time.frameCount - _lastActiveFrame <= 1;
+        UIManager.TopScreen != null || Time.frameCount - _lastActiveFrame <= 1 || ChatKeepsKeyboard;
+
+    public static bool ChatKeepsKeyboard => UIManager.ChatPanel != null && UIManager.ChatPanel.KeepsKeyboard;
 
     // The buttons that operate a mod screen also build, attack, start the night and call units. They count for the game
     // again once they were released.
@@ -79,7 +81,9 @@ public class MenuNavigator : MonoBehaviour
 
         if (top == null || EventSystem.current == null)
         {
-            _blocksWorldButtons = _blocksWorldButtons && (BlocksGameMenus || AnyHeld(input, WorldButtons));
+            // Also after a chat message: the controller's B closes the box and calls units.
+            _blocksWorldButtons = ChatKeepsKeyboard ||
+                                  (_blocksWorldButtons && (BlocksGameMenus || AnyHeld(input, WorldButtons)));
             return;
         }
 

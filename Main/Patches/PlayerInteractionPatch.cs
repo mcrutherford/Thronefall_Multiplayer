@@ -151,5 +151,9 @@ public static class PlayerInteractionPatch
         }
 
         GlobalData.Balance -= amount;
+        if (self.coinSpendFX != null && self.coinSpendFXOrigin != null)
+        {
+            Object.Instantiate(self.coinSpendFX, self.coinSpendFXOrigin.position, self.coinSpendFXOrigin.rotation, self.transform);
+        }
     }
 }

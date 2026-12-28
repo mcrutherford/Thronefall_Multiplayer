@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.IO;
+using Rewired;
 using ThronefallMP.Patches;
 using TMPro;
 using UnityEngine;
@@ -22,6 +23,7 @@ public class ChatPanel : BaseUI
     private const int MaxLines = 8;
     private const float MessageTimeout = 3f;
     private const float MessageFadeTime = 0.5f;
+    private const float ClosingTime = 0.15f;
     
     private static readonly Color BackgroundColor = new(0.07f, 0.07f, 0.07f, 1f);
     private static readonly Color InputColor = new(0.9f, 0.9f, 0.9f, 1f);
@@ -32,13 +34,17 @@ public class ChatPanel : BaseUI
 
     public bool Typing => _chatBoxContainer.activeSelf;
 
+    // The key that closed the box is still "down" for whoever looks at it later. The game's input can report it a frame
+    // after Unity's does.
+    public bool KeepsKeyboard => Typing || Time.unscaledTime - _closedAt < ClosingTime;
+
     private GameObject _container;
     private GameObject _chatBoxContainer;
     private TMP_InputField _chatBox;
     private readonly List<Message> _lines = new();
     private TMP_FontAsset _chatBoxFont;
     private TMP_FontAsset _chatFont;
-    private int _closedFrame = -1;
+    private float _closedAt = -ClosingTime;
 
     private Font CreateFont()
     {
@@ -180,6 +186,11 @@ public class ChatPanel : BaseUI
             }
             
             _lines.Clear();
+            if (Typing)
+            {
+                Close();
+            }
+
             return;
         }
         
@@ -200,20 +211,45 @@ public class ChatPanel : BaseUI
 
         switch (_chatBoxContainer.activeSelf)
         {
-            // The Enter that submitted the message is still "down" this frame; don't let it reopen the box.
-            case false when ModKeybinds.Pressed(ModKeybinds.OpenChat) && Time.frameCount != _closedFrame:
+            case false when ModKeybinds.Pressed(ModKeybinds.OpenChat):
                 _chatBoxContainer.SetActive(true);
-                if (LocalGamestate.Instance != null)
+                FreezePlayer();
+                break;
+            case true when CancelPressed():
+                Close();
+                break;
+            case true:
+                // Another level, or a menu that closed meanwhile, has let the player go.
+                FreezePlayer();
+                if (!_chatBox.isFocused)
                 {
-                    LocalGamestate.Instance.SetPlayerFreezeState(true);
+                    _chatBox.Select();
+                    _chatBox.ActivateInputField();
                 }
 
                 break;
-            case true when !_chatBox.isFocused:
-                _chatBox.Select();
-                _chatBox.ActivateInputField();
-                break;
         }
+    }
+
+    private static void FreezePlayer()
+    {
+        if (LocalGamestate.Instance != null)
+        {
+            LocalGamestate.Instance.SetPlayerFreezeState(true);
+        }
+    }
+
+    // The game's Cancel can be a letter on the keyboard.
+    private static bool CancelPressed()
+    {
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            return true;
+        }
+
+        var input = ReInput.isReady ? ReInput.players.GetPlayer(0) : null;
+        return input != null && input.GetButtonDown("Cancel") &&
+               input.IsCurrentInputSource("Cancel", ControllerType.Joystick);
     }
 
     private void OnSendMessage(string text)
@@ -223,6 +259,11 @@ public class ChatPanel : BaseUI
             Plugin.Instance.Network.SendChatMessage(text);
         }
         
+        Close();
+    }
+
+    private void Close()
+    {
         _chatBox.text = "";
         _chatBoxContainer.SetActive(false);
         // A menu opened while typing (victory, a level-up choice) keeps its own player freeze.
@@ -231,7 +272,7 @@ public class ChatPanel : BaseUI
         {
             LocalGamestate.Instance.SetPlayerFreezeState(false);
         }
-        _closedFrame = Time.frameCount;
+        _closedAt = Time.unscaledTime;
     }
 
     private bool OnMessageReceived(string user, string message)

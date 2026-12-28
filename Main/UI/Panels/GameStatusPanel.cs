@@ -124,6 +124,13 @@ public class GameStatusPanel : BaseUI
 
     private void Update()
     {
+        if (!Plugin.Instance.Network.Online && _playerList.activeSelf)
+        {
+            // The key does nothing without a session.
+            _playerList.SetActive(false);
+            _copyInvite.gameObject.SetActive(false);
+        }
+
         if (Plugin.Instance.Network.Online && ModKeybinds.Pressed(ModKeybinds.PlayerList))
         {
             _playerList.SetActive(!_playerList.activeSelf);

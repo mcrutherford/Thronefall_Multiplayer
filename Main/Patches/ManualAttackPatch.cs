@@ -1,5 +1,6 @@
 using HarmonyLib;
 using ThronefallMP.Components;
+using UnityEngine;
 
 namespace ThronefallMP.Patches;
 
@@ -55,5 +56,29 @@ internal static class ManualAttackPatch
     private static void Finalizer()
     {
         WeaponSoundPatch.Partner = null;
+    }
+
+    // What another player's weapon aims at looks like our own target. The markers themselves stay: the game moves them
+    // and LockedTargetTags asks for them.
+    public static void HideMarkers(GameObject pawn)
+    {
+        foreach (var attack in pawn.GetComponentsInChildren<ManualAttack>(true))
+        {
+            HideMarker(attack.attackMarkerPosition);
+            HideMarker(attack.preferredTargetMarkerPosition);
+        }
+    }
+
+    private static void HideMarker(Transform marker)
+    {
+        if (marker == null)
+        {
+            return;
+        }
+
+        foreach (var canvas in marker.GetComponentsInChildren<Canvas>(true))
+        {
+            canvas.enabled = false;
+        }
     }
 }

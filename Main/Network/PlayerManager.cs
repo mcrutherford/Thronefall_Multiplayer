@@ -250,6 +250,7 @@ public class PlayerManager
         else
         {
             PartnerSounds.AddTo(player.Object);
+            ManualAttackPatch.HideMarkers(player.Object);
         }
 
         var label = new GameObject($"player_{player.Id}_label");

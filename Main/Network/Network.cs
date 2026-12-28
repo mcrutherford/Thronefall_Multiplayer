@@ -527,6 +527,7 @@ public class Network : MonoBehaviour
         Owner = SteamUser.GetSteamID();
         Server = true;
         Online = true;
+        PlayAtNormalSpeed();
         Plugin.Instance.PlayerManager.Clear();
         Plugin.Instance.PlayerManager.LocalId = Plugin.Instance.PlayerManager.GenerateID();
         var player = Plugin.Instance.PlayerManager.CreateOrGet(Owner, Plugin.Instance.PlayerManager.LocalId);
@@ -534,6 +535,16 @@ public class Network : MonoBehaviour
         Plugin.Instance.PlayerManager.InstantiatePlayer(player, player.SpawnLocation);
         SteamMatchmaking.SetLobbyJoinable(lobby, true);
         DlcOwnership.Publish(lobby);
+    }
+
+    // The game's double speed, which only works alone, stays on until it is switched off.
+    private static void PlayAtNormalSpeed()
+    {
+        PlayerMovement.gameplayTimeScale = 1f;
+        if (Time.timeScale != 0f)
+        {
+            Time.timeScale = 1f;
+        }
     }
 
     public void ConnectLobby(CSteamID lobby, string password)
@@ -551,6 +562,7 @@ public class Network : MonoBehaviour
         Lobby = lobby;
         Server = false;
         Online = true;
+        PlayAtNormalSpeed();
         DlcOwnership.Publish(lobby);
         Plugin.Instance.PlayerManager.Clear();
         Owner = SteamMatchmaking.GetLobbyOwner(lobby);
