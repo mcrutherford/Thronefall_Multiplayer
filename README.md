@@ -13,6 +13,24 @@ ThronefallMultiplayerContinued 1.2.2), stopped working with Thronefall v2.13. It
 Bemno's fork (1.2.6 to 1.3.9) was developed with the help of Claude (Anthropic), an AI assistant, which wrote much of
 the code and documentation under human direction and in-game testing.
 
+## 1.3.9.8: connection, saved runs, victory
+
+All players need this version.
+
+- A joining player no longer becomes a second host when a message to somebody else fails at the wrong moment.
+- Every dawn is saved on all machines right away. When the player who left first hosted the next time, the run went back
+  to an older day.
+- A short connection gap no longer loses builds or the start of the night. A machine that drops out of the lobby, for
+  example a Steam Deck that was asleep, returns to the title screen with a message instead of being stuck.
+- Your outfit stays your own when the host's progress is taken over.
+- Lock Target works for every player, not only for the host.
+- Victory waits for the last sunrise, so that morning's income counts for the score again. This was also missing in
+  singleplayer.
+- Menus pause the game in singleplayer again.
+- Glass Cannon no longer cuts the health twice after Continue or Retry Day.
+- The Heavy Sword's extra health goes to the player who carries it.
+- Hold position markers disappear in the morning for all players.
+
 ## 1.3.9.7: Potion Vials, early builds
 
 All players need this version.
