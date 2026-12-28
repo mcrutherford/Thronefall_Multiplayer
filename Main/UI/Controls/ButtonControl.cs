@@ -161,7 +161,7 @@ public class ButtonControl : MonoBehaviour
             return;
         }
 
-        _lerpSize = Math.Min(_lerpSize + Time.deltaTime / SizeChangeTime, 1.0f);
+        _lerpSize = Math.Min(_lerpSize + Time.unscaledDeltaTime / SizeChangeTime, 1.0f);
         // UnityEngine.UIElements.Experimental.Lerp became inaccessible; its Interpolate is a plain linear lerp.
         Text.fontSize = Mathf.Lerp(_startSize, _endSize, _lerpSize);
     }

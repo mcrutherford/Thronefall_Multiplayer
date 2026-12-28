@@ -1,4 +1,5 @@
-﻿using HarmonyLib;
+﻿using System.Collections.Generic;
+using HarmonyLib;
 using I2.Loc;
 using ThronefallMP.UI;
 using ThronefallMP.Utils;
@@ -202,6 +203,9 @@ public static class UIFrameManagerPatch
         return button;
     }
 
+    // What the game itself set for each frame.
+    private static readonly Dictionary<UIFrame, bool> FreezesTime = new();
+
     private static void ProcessFrameChange(
         On.UIFrameManager.orig_ProcessFrameChange original,
         UIFrameManager self,
@@ -212,7 +216,14 @@ public static class UIFrameManagerPatch
     {
         if (nextframe != null)
         {
-            nextframe.freezeTime = false;
+            if (!FreezesTime.TryGetValue(nextframe, out var freezes))
+            {
+                freezes = nextframe.freezeTime;
+                FreezesTime[nextframe] = freezes;
+            }
+
+            // The game goes on for the others, but in singleplayer a menu pauses it.
+            nextframe.freezeTime = freezes && !Plugin.Instance.Network.Online;
         }
         
         original(
