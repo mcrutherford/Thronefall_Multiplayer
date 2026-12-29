@@ -4,21 +4,6 @@ using UnityEngine;
 
 namespace ThronefallMP.Patches;
 
-// Lead by Example: units close to the player deal more damage.
-[HarmonyPatch(typeof(PerkDamageModifyInPlayerRange), "UpdateDamageMultuplier")]
-internal static class LeadByExamplePatch
-{
-    private static void Prefix(PerkDamageModifyInPlayerRange __instance, out PlayerMovement __state)
-    {
-        __state = Pawns.Pretend(Plugin.Instance.Network.Online ? Pawns.Of(Pawns.Closest(__instance.transform.position)) : null);
-    }
-
-    private static void Finalizer(PlayerMovement __state)
-    {
-        PlayerMovement.instance = __state;
-    }
-}
-
 // Moth God: enemies are faster away from light, and every player is one. The other players are added to the buildings'
 // lights for the check.
 [HarmonyPatch(typeof(MutatorMothGod), "RefreshEnemyStates")]

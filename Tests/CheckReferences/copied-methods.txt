@@ -39,6 +39,8 @@ EnemySpawner.SpawnDeathSpawn 90D6438BAF30
 Ghostqueen.SpawnGhosts 91BA1C3C6CDA
 LevelInteractor.InteractionBegin D7E6E1116E67
 PacifistPact.EnablePacifistPact D1203D157EF7
+PerkDamageModifyInPlayerRange.ResetDamageMultiplier CDB91A8869D3
+PerkDamageModifyInPlayerRange.UpdateDamageMultuplier BF56F2AC93CF
 PerkHpModifyer.Execute A92FCC5AABFA
 PerkPlayerHealthRegen.Execute 49E731639D4A
 PerkWeaponModifyer.Start D54C01115A33

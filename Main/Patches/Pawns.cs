@@ -20,6 +20,9 @@ internal static class Pawns
         }
     }
 
+    // Alone it is one, also before the first king is there.
+    public static int Count => Mathf.Max(1, All().Count());
+
     public static PlayerInteraction Closest(Vector3 position, bool living = false)
     {
         PlayerInteraction closest = null;
