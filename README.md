@@ -61,6 +61,13 @@ The DLL ends up in `bin/Main/Release/netstandard2.1/`; copy it to `BepInEx/plugi
 
 # Versions
 
+## 1.3.9.15: descriptions of the shared perks
+
+All players need this version.
+
+- With several kings, the descriptions of Power Tower, Lead by Example and the Ring of Resurrection say what each king
+  brings, on the perk screen and in the pause menu. What the mod adds to them is in English in every language.
+
 ## 1.3.9.14: perks shared between kings
 
 All players need this version.
