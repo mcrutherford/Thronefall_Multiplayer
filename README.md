@@ -61,6 +61,21 @@ The DLL ends up in `bin/Main/Release/netstandard2.1/`; copy it to `BepInEx/plugi
 
 # Versions
 
+## 1.3.9.14: perks shared between kings
+
+All players need this version.
+
+Three perks were worth more with every player, because each king brought the whole of it to the same tower or the same
+units. Now every king brings a share: half with two kings, a third with three. Alone nothing changes. The game's own
+descriptions still show the numbers for one king.
+
+- Power Tower: the tower closest to each king gets +133% attack speed with two kings instead of +266%. Two kings at the same
+  tower give it the whole bonus.
+- Lead by Example: units deal +15% damage for each of two kings close to them, +30% close to both. It was +30% close to
+  either. Units also keep what they gain from Experience Gain and the Commander upgrade when a king rides off.
+- Ring of Resurrection: every king is still back at once the first time it falls in a night, but only the first one of the
+  night brings the units back.
+
 ## 1.3.9.13: many more bugs
 
 All players need this version. Found by reading the code against the game's; most were not seen in a match.
