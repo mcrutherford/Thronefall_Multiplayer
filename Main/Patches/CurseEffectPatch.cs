@@ -1,7 +1,5 @@
-using System.Collections.Generic;
 using HarmonyLib;
 using ThronefallMP.Components;
-using UnityEngine;
 
 namespace ThronefallMP.Patches;
 
@@ -24,27 +22,5 @@ internal static class CurseEffectPatch
 
         blast.AddCursedHp(_hpHit, ___weaponToDamageEverybody, _attacked, _damageMultiplyer);
         return false;
-    }
-}
-
-// The circle on a cursed enemy tells whom your own blast will hit. With two Shadow Codexes nobody could tell the circles
-// apart, so each player sees only their own. The curse itself is not touched.
-[HarmonyPatch(typeof(CurseBlastMA), nameof(CurseBlastMA.AddCursedHp))]
-internal static class CurseMarkPatch
-{
-    private static void Postfix(CurseBlastMA __instance, List<GameObject> ___cursedMarkers)
-    {
-        var pawn = __instance.GetComponentInParent<PlayerNetworkData>(true);
-        if (pawn == null || pawn.IsLocal || ___cursedMarkers.Count == 0)
-        {
-            return;
-        }
-
-        // The newest one; those before it were hidden when they were added.
-        var marker = ___cursedMarkers[___cursedMarkers.Count - 1];
-        if (marker != null)
-        {
-            marker.SetActive(false);
-        }
     }
 }
