@@ -61,6 +61,13 @@ The DLL ends up in `bin/Main/Release/netstandard2.1/`; copy it to `BepInEx/plugi
 
 # Versions
 
+## 1.3.9.17: the Challenge of the Thistle
+
+All players need this version.
+
+- Craaghelm's Challenge of the Thistle: only your own hits hurt you. When two kings had the same weapon, a hit of either one
+  could take health off both.
+
 ## 1.3.9.16: every king's own marks
 
 All players need this version.
