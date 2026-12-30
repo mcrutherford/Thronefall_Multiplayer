@@ -61,6 +61,14 @@ The DLL ends up in `bin/Main/Release/netstandard2.1/`; copy it to `BepInEx/plugi
 
 # Versions
 
+## 1.3.9.16: every king's own marks
+
+All players need this version.
+
+- Shadow Codex and Craaghelm's Stormcoil: you see only the circles of your own marks, no longer those of the other players.
+- Both weapons go by their own king's marks when they choose whom to hit next. They passed over enemies that another king
+  had marked, and forgot their own marks when that king used the ability.
+
 ## 1.3.9.15: descriptions of the shared perks
 
 All players need this version.
