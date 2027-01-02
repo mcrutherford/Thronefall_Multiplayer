@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using ThronefallMP.Network;
 using TMPro;
@@ -5,16 +7,16 @@ using UnityEngine;
 
 namespace ThronefallMP.Patches;
 
-// The game's leaderboard, showing the groups' scores while online. The game fills it in as usual and looks for the player's
-// own name to find the own row; a group's row has several names.
+// The game's leaderboard, showing groups and people who played alone in one list while online. The game's own list stays
+// empty then: it has one name per row, and looks for the player's own to find the own row.
 [HarmonyPatch]
 internal static class HighscoreTablePatch
 {
-    // A name's box is higher than its row. Two lines have to fit into the row.
-    private static readonly Vector4 RowMargin = new(0, 21, 0, 0);
+    // A name's box is higher than its row. Two lines of names have to fit into the row.
+    private static readonly Vector4 GroupMargin = new(0, 21, 0, 0);
     private static bool _fitted;
 
-    private const string Coop = "<size=20><style=Subheader>Co-op</style></size>";
+    private const string Coop = "<size=20><style=Subheader>with co-op</style></size>";
 
     [HarmonyPatch(typeof(HighscoreTable), nameof(HighscoreTable.UpdateLevelTitle))]
     [HarmonyPostfix]
@@ -44,21 +46,24 @@ internal static class HighscoreTablePatch
         }
 
         _fitted = group;
-        foreach (var row in __instance.scoreTagParent.GetComponentsInChildren<ScoreTag>(true))
+        var tags = __instance.scoreTagParent.GetComponentsInChildren<ScoreTag>(true);
+        var lines = group ? CoopScores.Lines(tags.Length) : new List<CoopScores.Line>();
+        for (var i = 0; i < tags.Length; ++i)
         {
-            row.username.margin = group ? RowMargin : Vector4.zero;
-            row.username.overflowMode = group ? TextOverflowModes.Ellipsis : TextOverflowModes.Overflow;
-            if (group)
+            var several = i < lines.Count && lines[i].Group;
+            tags[i].username.margin = several ? GroupMargin : Vector4.zero;
+            tags[i].username.overflowMode = several ? TextOverflowModes.Ellipsis : TextOverflowModes.Overflow;
+            if (i < lines.Count)
             {
-                row.highlight.SetActive(CoopScores.IsOwn(row.username.text));
+                tags[i].gameObject.SetActive(true);
+                tags[i].SetNameAndScore(lines[i].Names, lines[i].Score, lines[i].Place, lines[i].Own);
             }
         }
 
         if (group)
         {
-            __instance.noScore.SetActive(CoopScores.OwnRank() == 0);
-            // A group with a friend in it is on the list already.
-            __instance.noFriends.SetActive(false);
+            __instance.noScore.SetActive(!lines.Any(line => line.Own));
+            __instance.noFriends.SetActive(lines.All(line => line.Own && !line.Group));
         }
     }
 
@@ -66,7 +71,7 @@ internal static class HighscoreTablePatch
     [HarmonyPostfix]
     private static void Rank(HighscorePreviewUI __instance)
     {
-        var rank = CoopScores.Showing ? CoopScores.OwnRank() : 0;
+        var rank = CoopScores.Showing ? CoopScores.Place() : 0;
         if (rank > 0)
         {
             __instance.friendsRank.text = TextTranslator.Translate("Menu/Friends Rank") + ": <style=Body Light>#" + rank;
