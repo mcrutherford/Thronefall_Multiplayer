@@ -297,6 +297,10 @@ public static class SceneTransitionManagerPatch
         {
             _enteredOnline |= _enteringOnline;
             Plugin.Instance.StartCoroutine(LevelLoadQueue.ReadyAfterLoad());
+            if (_enteringOnline)
+            {
+                CoopScores.LevelStarted();
+            }
         }
     }
 }

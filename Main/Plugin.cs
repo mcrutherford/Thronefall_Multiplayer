@@ -48,6 +48,7 @@ namespace ThronefallMP
 
             Instance = this;
             ThronefallMP.Network.PartnerProgress.Bind(Config);
+            ThronefallMP.Network.CoopScores.Bind(Config);
             TextureRepository = new TextureRepository();
             Network = Instance.gameObject.AddComponent<Network.Network>();
             Updater = Instance.gameObject.AddComponent<Network.ModUpdater>();

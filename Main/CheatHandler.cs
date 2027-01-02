@@ -6,7 +6,7 @@ namespace ThronefallMP;
 
 public class CheatHandler
 {
-    private static bool CheatsEnabled => !Plugin.Instance.Network.Online || (
+    public static bool CheatsEnabled => !Plugin.Instance.Network.Online || (
         SteamManager.Initialized && SteamMatchmaking.GetLobbyData(Plugin.Instance.Network.Lobby, "cheats_enabled") == "yes");
 
     private delegate bool CheatMessageHandler(string user, string[] parts);
