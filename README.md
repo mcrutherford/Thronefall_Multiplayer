@@ -61,6 +61,18 @@ The DLL ends up in `bin/Main/Release/netstandard2.1/`; copy it to `BepInEx/plugi
 
 # Versions
 
+## 1.3.9.18: leaderboards for groups
+
+All players need this version.
+
+- Scores of levels played together go to Steam leaderboards of their own, with the names of everyone who played. They never
+  count for the game's own leaderboards.
+- In a lobby, a level's leaderboard shows groups and solo scores in one ranked list. Every group is there once, with its best
+  score. Offline it shows the solo scores as always.
+- "Friends Rank" in a lobby is the place of the players who are in it.
+- Not sent: scores from playing alone in a lobby, and from lobbies with cheats allowed. An entry holds the Steam accounts of
+  everyone who played; `UploadCoopScores` under `[Leaderboards]` in the mod's config turns sending yours off.
+
 ## 1.3.9.17: the Challenge of the Thistle
 
 All players need this version.
