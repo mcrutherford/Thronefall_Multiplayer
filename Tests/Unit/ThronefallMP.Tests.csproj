@@ -22,7 +22,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Main\ThronefallMP.csproj" />
     <Reference Include="Assembly-CSharp" HintPath="..\..\lib\Assembly-CSharp.dll" Private="false" />
-    <Reference Include="com.rlabrecque.steamworks.net" HintPath="..\..\lib\com.rlabrecque.steamworks.net.dll" Private="false" />
+    <!-- Copied: the test runner looks at the test classes, and what Steam types they mention, before TestSetup can help. -->
+    <Reference Include="com.rlabrecque.steamworks.net" HintPath="..\..\lib\com.rlabrecque.steamworks.net.dll" Private="true" />
     <Reference Include="Newtonsoft.Json" HintPath="..\..\lib\Newtonsoft.Json.dll" Private="false" />
     <Reference Include="UnityEngine.UI" HintPath="..\..\lib\UnityEngine.UI.dll" Private="false" />
   </ItemGroup>

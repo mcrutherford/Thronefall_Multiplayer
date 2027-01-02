@@ -17,7 +17,8 @@ mkdir -p "$out"
 echo "== Unit tests and references"
 "${sdk[@]}" -v "$bepinex:/bepinex:ro" -v "$out:/out" -e THRONEFALL_DLLS=/tmp/src/lib:/game:/bepinex "$sdk_image" bash -euc "$copy_sources"'
     cp -r /repo/Tests /repo/README.md .
-    dotnet test Tests/Unit/ThronefallMP.Tests.csproj -c Release -v quiet --nologo -p:WarningLevel=0 -p:RunAnalyzers=false --logger "console;verbosity=minimal"
+    dotnet test Tests/Unit/ThronefallMP.Tests.csproj -c Release -v quiet --nologo -p:WarningLevel=0 -p:RunAnalyzers=false --logger "console;verbosity=minimal" \
+        -- RunConfiguration.TreatNoTestsAsError=true
     cp Tests/Unit/bin/Release/*/com.badwolf.thronefall_mp.dll /out/
     dotnet run --project Tests/CheckReferences -c Release -v quiet -- /out/com.badwolf.thronefall_mp.dll Tests/CheckReferences/copied-methods.txt /game /bepinex lib
 '
